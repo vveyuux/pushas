@@ -1,45 +1,163 @@
+<div align="center">
+
+<img src="icon.svg" alt="" width="128">
+
 # PushAs
 
-Give each git repo an account. Git then commits and pushes as that account from any terminal or editor, whether PushAs is open or not.
+**The right git account in every repo, without switching.**
 
-Runs on macOS, Windows and Linux. Needs `git` 2.30 or newer and `ssh`.
+Work, personal and open source on one computer. Choose an account for each repo once,<br>and git commits and pushes as that account from then on.
+
+[**Download**](#download) · [Use it](#use-it) · [What it does](#what-it-does) · [Questions](#questions) · [How it works](#how-it-works)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/main-dark.webp">
+  <img src="docs/main-light.webp" alt="PushAs showing a list of repos, each with its account, and the commits of the last 30 days as colored dots">
+</picture>
+
+</div>
+
+## Download
+
+### [Get the latest version](https://github.com/vveyuux/pushas/releases/latest)
+
+Open **Assets** on that page and take the file for your computer.
+
+| | Your computer | File that ends in |
+|---|---|---|
+| **macOS** | Apple silicon and Intel | `_universal.dmg` |
+| **Windows** | 64-bit (x64) | `_x64-setup.exe` |
+| **Ubuntu, Debian** | 64-bit (x64) | `_amd64.deb` |
+| **Fedora** | 64-bit (x64) | `.x86_64.rpm` |
+| **Other Linux** | 64-bit (x64) | `_amd64.AppImage` |
+
+It works with GitHub, GitLab, Bitbucket, Codeberg and other git hosts that take SSH keys. You also need `git` 2.30 or newer and `ssh`. The `.deb` and `.rpm` packages install them if they are missing.
+
+### The first time you open it
+
+PushAs has no paid certificate from Apple or Microsoft, so your computer may warn you once.
+
+- **macOS:** close the warning, open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+- **Windows:** press **More info**, then **Run anyway**.
+- **AppImage:** make it runnable first with `chmod +x PushAs_*.AppImage`.
+
+After that PushAs tells you when there is a new version, and installs it when you press **Update**.
 
 ## Use it
 
 1. **Add account.** Pick an SSH key you have, or let PushAs create one.
-2. **Connect it.** Copy the public key, add it on your git host, then press *Check connection*. The host answers with the username your pushes will use. It can't say who owns the email on your commits, so PushAs asks you to compare that once and marks the account orange until you do.
-3. **Add folder.** Choose the folder you keep code in. PushAs shows the repos it finds, submodules too, grouped by folder, and you pick which to add.
+2. **Connect it.** Copy the public key, add it on your git host, then press **Check connection**. PushAs shows the username your pushes will use, and asks you once if the email belongs to that same account.
+3. **Add folder.** Choose the folder you keep code in, and pick which of the repos in it to add.
 4. **Choose an account** on each repo's tag.
 
-**Automatic accounts**, in Settings, gives a whole folder an account. Every repo in it uses that account, also the ones you clone later, and those show up in the list by themselves. A repo with its own account keeps it. There you can also make git refuse commits in repos that have no account yet.
+That's all. It works in any terminal, editor or AI agent, also while PushAs is closed.
 
-The dots under the list are your commits, one column per day, in the color of the account that made them. Orange dots were committed as one of your other accounts. Commits by anyone else are not counted. Switch to **Year** for one square per day, in the color of the account you used most, with an orange mark if some commits were wrong.
+## What it does
 
-**Click a day** to see which repos you worked on and each commit. Click a repo there, or the branch icon in the list, for its **git graph**: one color per branch, teammates' commits as rings, orange for a wrong account. Click a commit for its description and files. Search by message, description, person, day, branch, commit ID or file name, or show only the current branch.
+### One account for a whole folder
 
-When a repo has commits with the wrong account that you haven't pushed, its git graph has a **Fix** button. It puts the right name and email on them. Messages, dates and files stay the same, the commits get new IDs, and pushed commits are never touched.
+Give a folder an account, and every repo in it uses that account, also the ones you clone later. A repo with its own account keeps it. You can also make git refuse commits in repos that have no account yet.
 
-**Storage** shows how much disk space each project takes, and how much of that is git history, dependencies and builds. It only reads sizes and never deletes anything.
+<div align="center">
 
-**Appearance** sets the theme, the background, the app icon and the language, English or Thai. The theme follows your computer until you change it. The icon you pick shows only while PushAs is open.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/auto-dark.webp">
+  <img src="docs/auto-light.webp" alt="The Automatic accounts window with three folders, each with its own account" width="640">
+</picture>
 
-These are in **Settings**, the last button in the dock, together with the sound and the opening screen.
+</div>
 
-**How it works**, also in Settings, answers the common questions with your own repos as the example.
+### See your commits, and fix the wrong ones
 
-## Submodules, agents and gh
+The dots in the main window are your commits, one column per day, in the color of the account that made them. **Orange means the wrong account.** Click a day to see its repos and commits, or switch to **Year**.
 
-- A submodule is its own repo with its own account. When a listed repo has submodules that aren't listed, PushAs says so under it and adds them with one click. Worktrees use the account of the repo they belong to.
-- AI agents need no setup. They run git, and git reads the account from the repo.
-- `gh` commands use the account signed in to `gh`, not the one on the repo. Change it with `gh auth switch`.
+Every repo has a git graph with one color per branch. Search it by message, person, day, branch, commit ID or file name. If you haven't pushed the wrong commits yet, **Fix** puts the right name and email on them. The messages, dates and files stay the same, and the commits get new IDs.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graph-dark.webp">
+  <img src="docs/graph-light.webp" alt="The git graph of a repo, with one commit in orange and a button to fix it">
+</picture>
+
+</div>
+
+### Make it yours
+
+Light or dark, six backgrounds, nine app icons, English or Thai. All of it is in **Settings**, the last button in the dock.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/look-dark.webp">
+  <img src="docs/look-light.webp" alt="The Appearance window with app icons, backgrounds, theme and language" width="640">
+</picture>
+
+</div>
+
+### And also
+
+- **Storage** shows how much disk space each project takes, and how much of that is git history, dependencies and builds. It only reads sizes and never deletes anything.
+- **Submodules** have their own account. If one isn't in the list yet, PushAs tells you and adds it with one click.
+- **How it works**, in Settings, answers the common questions with your own repos as the example.
+
+## Questions
+
+<details>
+<summary><b>Do my accounts leave my computer?</b></summary>
+<br>
+
+No. PushAs has no server and saves no passwords or tokens. It remembers where an SSH key is and never copies it. When it opens, it asks GitHub which version is the latest. **Check connection** connects to your git host with your key.
+
+</details>
+
+<details>
+<summary><b>Does it work with AI agents?</b></summary>
+<br>
+
+Yes, with no setup. They run git, and git reads the account from the repo. The exception is a tool that sets its own identity, for example with `git -c user.email=…` or `GIT_SSH_COMMAND`. That wins over PushAs.
+
+</details>
+
+<details>
+<summary><b>Why does <code>gh</code> still use my other account?</b></summary>
+<br>
+
+`gh` commands, like opening a pull request, use the account signed in to `gh`, not the one on the repo. Change it with `gh auth switch`.
+
+</details>
+
+<details>
+<summary><b>Can two accounts share an SSH key?</b></summary>
+<br>
+
+Not on the same git host. There a key belongs to one account, so a second account needs its own. PushAs can create it for you.
+
+</details>
+
+<details>
+<summary><b>Git says <code>empty ident name</code>. What now?</b></summary>
+<br>
+
+The repo has no account, and you told git to refuse such commits. Choose an account for it in PushAs.
+
+</details>
+
+<details>
+<summary><b>How do I uninstall it?</b></summary>
+<br>
+
+First set your repos to **No account** and turn off automatic accounts, then remove the app. If the settings folder disappears before that, git skips the missing file and uses your global identity without a warning.
+
+</details>
 
 ## How it works
 
-Each account is a small gitconfig file in the PushAs settings folder. It sets `user.name`, `user.email` and `core.sshCommand`, and sends `https://` remotes on that host over SSH. Assigning a repo adds one `include.path` line to its `.git/config`. Choosing *No account* removes that line and leaves the rest of the file as it was.
+PushAs only writes normal git settings, so git does the work itself.
 
-Automatic accounts are `includeIf` rules in one file in that same folder. Your global `.gitconfig` gets a single `include.path` line for it, which goes away when you turn everything off.
-
-Before you uninstall PushAs, set repos to *No account* and turn off automatic accounts. If the settings folder disappears, git skips the missing file and uses your global identity.
+- **An account** is a small gitconfig file in the PushAs settings folder. It sets `user.name`, `user.email` and `core.sshCommand`, and sends `https://` remotes on that host over SSH.
+- **A repo with an account** gets one `include.path` line in its `.git/config`. *No account* removes that line and leaves the rest of the file as it was. Worktrees use the account of the repo they belong to.
+- **Automatic accounts** are `includeIf` rules in one file in that same folder. Your global `.gitconfig` gets a single `include.path` line for it, which goes away when you turn everything off.
 
 ## Develop
 
@@ -69,3 +187,7 @@ Add these secrets to the repo on GitHub:
 ## Credits
 
 Git host logos come from [Simple Icons](https://simpleicons.org) (CC0). They stay trademarks of their owners.
+
+## License
+
+[MIT](LICENSE)
