@@ -1,0 +1,316 @@
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#1c1c1e, #f1f1f3);
+  --on-ink: light-dark(#ffffff, #161618);
+  --quiet: light-dark(#66666c, #a5a5ad);
+  --alert: light-dark(#e8743b, #f0834c);
+  --alert-text: light-dark(#a8481a, #ffae85);
+  --alert-well: light-dark(#fbe9e0, #40271a);
+  --unlit: light-dark(rgb(28 28 30 / 0.07), rgb(255 255 255 / 0.09));
+  --ring: light-dark(#b4b4bb, #66666e);
+  --grid: light-dark(rgb(28 28 30 / 0.1), rgb(255 255 255 / 0.1));
+  --edge: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06));
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  font: 14px/1.45 'Prompt', system-ui, sans-serif;
+  color: var(--ink);
+}
+
+/* Each look is a tint and how strongly the surfaces take it on. Previews set it on themselves. */
+:root,
+[data-look] {
+  --desk: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #e9e9eb), color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #131315));
+  --panel: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #f3f3f5), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #1c1c1f));
+  --card: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.4), #ffffff), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.4), #252529));
+  --well: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #f5f5f7), color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #323237));
+  --hover: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #fafafb), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #2b2b30));
+  --line: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #e2e2e6), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #404046));
+  --tile: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 2.2), #77777d), color-mix(in oklab, var(--tint) calc(var(--amount) * 2.2), #4a4a50));
+  --tile-hover: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 2.2), #5b5b61), color-mix(in oklab, var(--tint) calc(var(--amount) * 2.2), #606067));
+  --glow: light-dark(color-mix(in srgb, var(--tint) 22%, transparent), color-mix(in srgb, var(--tint) 15%, transparent));
+}
+
+:root,
+[data-look='Ember'] {
+  --tint: #f0803f;
+  --amount: 0%;
+}
+
+[data-look='Ocean'] {
+  --tint: #2f7bff;
+  --amount: 8%;
+}
+
+[data-look='Forest'] {
+  --tint: #1fa565;
+  --amount: 8%;
+}
+
+[data-look='Grape'] {
+  --tint: #9a5cff;
+  --amount: 8%;
+}
+
+[data-look='Mono'] {
+  --tint: #8a8a92;
+  --amount: 0%;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Thai marks stack above and below the letters. */
+:lang(th) {
+  letter-spacing: 0 !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(50% 45% at 80% 72%, var(--glow), transparent),
+    var(--desk);
+}
+
+/* Fades out where the commit grid starts, so two grids never overlap. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle, var(--grid) 1px, transparent 1.5px) 0 0 / 22px 22px;
+  -webkit-mask-image: linear-gradient(#000 40%, transparent 60%);
+  mask-image: linear-gradient(#000 40%, transparent 60%);
+}
+
+/* A thin rounded line in the color of the background. It thickens under the pointer. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  margin: 10px;
+  background: none;
+}
+
+::-webkit-scrollbar-corner {
+  background: none;
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 44px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tint) 50%, var(--ring)) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 2.5px;
+  background-color: var(--tint);
+}
+
+h1,
+h2,
+p,
+figure {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.button {
+  padding: 6px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--well);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: transform 140ms var(--ease-out), background-color 140ms ease;
+}
+
+.button:hover:not(:disabled) {
+  background-color: var(--line);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.button:disabled {
+  opacity: 0.55;
+}
+
+.button.main {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.button.main:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 85%, var(--card));
+}
+
+.field {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--well);
+}
+
+.field:focus-visible {
+  outline-offset: 0;
+}
+
+/* Buttons that open a Picker. */
+.choice {
+  display: flex;
+  align-items: center;
+  text-align: left;
+}
+
+.choice::after {
+  content: '';
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin: -4px 4px 0 auto;
+  border: solid #8a8a92;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+  transition: transform 200ms var(--ease-out);
+}
+
+.choice[aria-expanded='true']::after {
+  transform: translateY(4px) rotate(225deg);
+}
+
+.field.choice {
+  height: 38px;
+}
+
+.button.choice {
+  gap: 10px;
+}
+
+/* The new choice rises into place. */
+.swap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  animation: swap 220ms var(--ease-out);
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.field::placeholder {
+  color: var(--quiet);
+}
+
+dialog {
+  padding: 24px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 30px 80px rgb(28 28 30 / 0.28);
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+
+dialog h2 {
+  font-size: 24px;
+}
+
+dialog::backdrop {
+  background: rgb(20 20 22 / 0.4);
+  transition: opacity 220ms ease;
+}
+
+dialog[data-leaving]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* A new theme or background grows out of the control that was pressed, see spread(). */
+::view-transition {
+  pointer-events: none; /* so quick clicks still land */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: none;
+  }
+
+  ::view-transition-new(root) {
+    animation: spread 620ms cubic-bezier(0.45, 0, 0.2, 1);
+  }
+}
+
+@keyframes spread {
+  from {
+    clip-path: circle(0 at var(--x) var(--y));
+  }
+
+  to {
+    clip-path: circle(150vmax at var(--x) var(--y));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swap {
+    animation: none;
+  }
+
+  dialog {
+    transition: opacity 220ms ease;
+  }
+
+  .button:active:not(:disabled) {
+    transform: none;
+  }
+}

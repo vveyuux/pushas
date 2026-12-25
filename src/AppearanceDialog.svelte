@@ -1,0 +1,329 @@
+<script lang="ts">
+  import { follow } from './follow'
+  import { drawIcon, icons } from './icons'
+  import { answer, language, setLanguage, t } from './i18n.svelte'
+  import IconStage from './IconStage.svelte'
+  import { leave } from './leave'
+  import Segments from './Segments.svelte'
+  import { play } from './sound.svelte'
+  import { looks, setIcon, setLook, setTheme, style } from './theme.svelte'
+
+  let { onclose }: { onclose: () => void } = $props()
+
+  let icon = $state(style.icon) // shown at once, the system follows
+  let picks = $state(0)
+  let error = $state('')
+  // What the pointer is on, tried out on the stage before it is chosen.
+  let tryIcon = $state<string>()
+  let tryLook = $state<string>()
+
+  const shown = $derived(icons.find((i) => i.name === (tryIcon ?? icon)) ?? icons[0])
+  const look = $derived(tryLook ?? style.look)
+
+  async function choose(name: string, step: number) {
+    play.tick(step)
+    error = ''
+    icon = name
+    picks++
+    await setIcon(name).catch((e) => {
+      error = answer(String(e))
+      icon = style.icon
+      play.fail()
+    })
+  }
+</script>
+
+<dialog
+  {@attach (node) => node.showModal()}
+  out:leave|global
+  {onclose}
+  oncancel={(e) => (e.preventDefault(), onclose())}
+  aria-labelledby="appearance-title"
+>
+  <div class="stage" data-look={look}>
+    <IconStage icon={shown} {picks} />
+    <h2 id="appearance-title">{t('Appearance')}</h2>
+  </div>
+
+  <div class="body">
+    <section>
+      <h3 id="icon-title">{t('App icon')}</h3>
+      {#key shown.name}<span class="swap" aria-hidden="true">{shown.name}</span>{/key}
+      <div class="group icons" role="radiogroup" tabindex="-1" aria-labelledby="icon-title" onpointerleave={() => (tryIcon = undefined)} {@attach follow(icons.findIndex((i) => i.name === icon))}>
+        <span class="marker"></span>
+        {#each icons as option, i (option.name)}
+          <label style:--n={i} onpointerenter={() => (tryIcon = option.name)}>
+            <input type="radio" name="icon" aria-label={option.name} checked={icon === option.name} onchange={() => choose(option.name, i)} />
+            <canvas {@attach (node) => drawIcon(node as HTMLCanvasElement, option, 176)}></canvas>
+          </label>
+        {/each}
+      </div>
+    </section>
+
+    <div class="pair">
+      <section>
+        <h3 id="look-title">{t('Background')}</h3>
+        {#key look}<span class="swap" aria-hidden="true">{look}</span>{/key}
+        <div class="group looks" role="radiogroup" tabindex="-1" aria-labelledby="look-title" onpointerleave={() => (tryLook = undefined)} {@attach follow(looks.indexOf(style.look))}>
+          <span class="marker"></span>
+          {#each looks as option, i (option)}
+            <label style:--n={i + 4} data-look={option} onpointerenter={() => (tryLook = option)}>
+              <input type="radio" name="look" aria-label={option} checked={style.look === option} onchange={(e) => (play.tick(i * 2), setLook(option, e.currentTarget))} />
+            </label>
+          {/each}
+        </div>
+      </section>
+
+      <section>
+        <h3>{t('Theme')}</h3>
+        <div class="wide">
+          <Segments
+            label={t('Theme')}
+            options={[
+              { name: t('Match computer'), value: null },
+              { name: t('Light'), value: 'light' },
+              { name: t('Dark'), value: 'dark' },
+            ]}
+            value={style.theme}
+            onpick={(theme, from, i) => (play.tick(i * 3), setTheme(theme, from))}
+          />
+        </div>
+      </section>
+
+      <section>
+        <h3>{t('Language')}</h3>
+        <div class="wide">
+          <Segments
+            label={t('Language')}
+            options={[
+              { name: 'English', value: 'en' },
+              { name: 'ไทย', value: 'th' },
+            ]}
+            value={language.now}
+            onpick={(next, from, i) => (play.tick(i * 5), setLanguage(next, from))}
+          />
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      <p class={{ error }} role="status">{error || t('The icon shows only while PushAs is open.')}</p>
+      <button class="button main" onclick={onclose}>{t('Done')}</button>
+    </footer>
+  </div>
+</dialog>
+
+<style>
+  @property --tint {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  @property --amount {
+    syntax: '<percentage>';
+    inherits: true;
+    initial-value: 0%;
+  }
+
+  dialog {
+    width: min(600px, calc(100vw - 24px));
+    max-height: calc(100vh - 32px);
+    padding: 0;
+    overflow: hidden auto;
+  }
+
+  /* Lighter than other dialogs, the app behind it is the preview. */
+  dialog::backdrop {
+    background: rgb(20 20 22 / 0.22);
+  }
+
+  .stage {
+    position: relative;
+    height: clamp(140px, 30vh, 240px);
+    background:
+      radial-gradient(55% 90% at 50% 100%, color-mix(in srgb, var(--tint) 34%, transparent), transparent),
+      var(--desk);
+    transition: --tint 320ms ease, --amount 320ms ease;
+  }
+
+  h2 {
+    position: absolute;
+    top: 20px;
+    left: 24px;
+    pointer-events: none;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 20px 24px 22px;
+  }
+
+  section {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 12px;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 500;
+  }
+
+  .swap {
+    color: var(--quiet);
+  }
+
+  .group {
+    position: relative;
+    display: flex;
+    grid-column: 1 / -1;
+    outline: 0;
+  }
+
+  label {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  /* Covers its label, so the colors spread from the middle of it. */
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+  }
+
+  .marker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 999px;
+    box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--ink);
+    transition: transform 340ms var(--ease-out), width 340ms var(--ease-out), height 340ms var(--ease-out);
+  }
+
+  .icons {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .icons label {
+    aspect-ratio: 1;
+    border-radius: 23%;
+  }
+
+  .icons .marker {
+    border-radius: 23%;
+  }
+
+  /* An icon has empty space around its face, this cuts it off. */
+  canvas {
+    position: absolute;
+    top: -12.14%;
+    left: -12.14%;
+    width: 124.28%;
+    height: 124.28%;
+    pointer-events: none;
+  }
+
+  .looks {
+    gap: 14px;
+  }
+
+  .looks label {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(140deg, color-mix(in oklab, var(--tint) 70%, #fff), var(--tint) 45%, color-mix(in oklab, var(--tint) 55%, #000));
+  }
+
+  .icons label,
+  .looks label {
+    transition: transform 180ms var(--ease-out);
+    animation: pop 360ms var(--ease-out) calc(60ms + var(--n) * 28ms) backwards;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  label:has(:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 7px;
+  }
+
+  .pair {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  p {
+    color: var(--quiet);
+  }
+
+  .error {
+    color: var(--alert-text);
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .icons label:hover,
+    .looks label:hover {
+      transform: scale(1.06);
+    }
+
+    .icons label:active,
+    .looks label:active {
+      transform: scale(0.92);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .icons label,
+    .looks label {
+      animation: none;
+    }
+
+    .stage,
+    .marker {
+      transition: none;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .icons {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .icons label {
+      width: 56px;
+      justify-self: center;
+    }
+
+    .pair section {
+      width: 100%;
+    }
+  }
+</style>

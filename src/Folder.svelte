@@ -1,0 +1,168 @@
+<script lang="ts" module>
+  export type Paper = { name: string; fill: string }
+
+  /** Papers in shades of one color, dark enough for white text. */
+  export const shades = (names: string[], color: string): Paper[] =>
+    names.slice(0, 3).map((name, i) => ({
+      name,
+      fill: `linear-gradient(150deg, color-mix(in oklab, ${color} ${84 - i * 13}%, #000), color-mix(in oklab, ${color} ${58 - i * 9}%, #000))`,
+    }))
+</script>
+
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+  import Letter from './Letter.svelte'
+
+  // The content sits on the front and sets the height, unless the parent has one.
+  let { papers, open = false, children }: { papers: Paper[]; open?: boolean; children: Snippet } = $props()
+
+  let width = $state(0)
+  let height = $state(0)
+  // A rounded sheet with a tab on the left.
+  const shape = $derived(
+    `path('M0 16 Q0 0 16 0 H82 C98 0 100 20 118 20 H${width - 16} Q${width} 20 ${width} 36 V${height - 16} Q${width} ${height} ${width - 16} ${height} H16 Q0 ${height} 0 ${height - 16} Z')`,
+  )
+</script>
+
+<span class={['holder', { open }]}>
+  <span class="back"></span>
+  {#each papers.slice(0, 3) as paper, depth (depth)}
+    <span class="paper d{depth}" style:background={paper.fill}>
+      <Letter label={paper.name} color="#fff" size={30} />
+      <span class="name">{paper.name}</span>
+    </span>
+  {/each}
+  <span class="front" bind:clientWidth={width} bind:clientHeight={height} style:clip-path={shape}></span>
+  <span class="content">{@render children()}</span>
+</span>
+
+<style>
+  .holder {
+    --rise: var(--lift, 20px);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding-top: 38px;
+    isolation: isolate;
+  }
+
+  .back,
+  .paper,
+  .front {
+    position: absolute;
+  }
+
+  .back {
+    inset: 20px 0 0;
+    border-radius: 16px;
+    background: var(--back, light-dark(#e4e4e8, #3a3a40));
+    box-shadow: 0 10px 24px rgb(28 28 30 / 0.16);
+  }
+
+  .paper {
+    --unlit: rgb(255 255 255 / 0.2);
+    display: flex;
+    gap: 9px;
+    inset: 6px 15px auto;
+    height: var(--paper, 116px);
+    padding: 9px 10px;
+    overflow: hidden;
+    border-radius: 11px;
+    /* No outline: the shades tell the papers apart, and they fade out behind the front. */
+    -webkit-mask-image: linear-gradient(#000 45%, transparent 92%);
+    mask-image: linear-gradient(#000 45%, transparent 92%);
+    color: #fff;
+    transition: transform 280ms var(--ease-out);
+  }
+
+  .d0 {
+    z-index: 2;
+  }
+
+  .d1 {
+    z-index: 1;
+    transform: translateY(5px) rotate(-1.5deg);
+  }
+
+  .d2 {
+    transform: translateY(9px) rotate(1.5deg);
+  }
+
+  .name {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .front {
+    z-index: 3;
+    inset: 38px 0 0;
+    background: var(--glass, color-mix(in srgb, var(--card) 58%, transparent));
+    -webkit-backdrop-filter: blur(9px);
+    backdrop-filter: blur(9px);
+    transform-origin: 50% 100%;
+    transition: transform 280ms var(--ease-out), background-color 180ms ease;
+  }
+
+  .content {
+    position: relative;
+    z-index: 3;
+    display: block;
+    flex: 1;
+  }
+
+  .open .d0 {
+    transform: translateY(calc(var(--rise) * -1)) rotate(var(--turn, 2deg));
+  }
+
+  .open .d1 {
+    transform: translate(-8px, calc(var(--rise) * -0.65)) rotate(calc(var(--turn, 2deg) * -3));
+  }
+
+  .open .d2 {
+    transform: translate(9px, calc(var(--rise) * -0.4)) rotate(calc(var(--turn, 2deg) * 4));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(:focus-visible) > .holder {
+      .d0 {
+        transform: translateY(calc(var(--rise) * -1)) rotate(var(--turn, 2deg));
+      }
+
+      .d1 {
+        transform: translate(-8px, calc(var(--rise) * -0.65)) rotate(calc(var(--turn, 2deg) * -3));
+      }
+
+      .d2 {
+        transform: translate(9px, calc(var(--rise) * -0.4)) rotate(calc(var(--turn, 2deg) * 4));
+      }
+
+      .front {
+        transform: perspective(520px) rotateX(var(--tilt, -16deg));
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    .holder:hover {
+      .d0 {
+        transform: translateY(calc(var(--rise) * -1)) rotate(var(--turn, 2deg));
+      }
+
+      .d1 {
+        transform: translate(-8px, calc(var(--rise) * -0.65)) rotate(calc(var(--turn, 2deg) * -3));
+      }
+
+      .d2 {
+        transform: translate(9px, calc(var(--rise) * -0.4)) rotate(calc(var(--turn, 2deg) * 4));
+      }
+
+      .front {
+        transform: perspective(520px) rotateX(var(--tilt, -16deg));
+      }
+    }
+  }
+</style>

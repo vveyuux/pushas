@@ -1,0 +1,20 @@
+import type { Account, Commits, Repo } from './api'
+
+/** Local date to your commits that day, by account id, 'wrong' (made as another account) or 'none'. */
+export type Activity = Record<string, Record<string, number>>
+
+/** Sorts commits by account here and not in git, so a new account shows at once. */
+export function sortCommits(commits: Commits, repos: Repo[], accounts: Account[]) {
+  const days: Activity = {}
+  for (const repo of repos) {
+    const account = accounts.find((a) => a.id === repo.account)
+    for (const [day, emails] of Object.entries(commits[repo.path] ?? {})) {
+      const counts = (days[day] ??= {})
+      for (const [email, count] of Object.entries(emails)) {
+        const key = !account ? 'none' : account.email.toLowerCase() === email ? account.id : 'wrong'
+        counts[key] = (counts[key] ?? 0) + count
+      }
+    }
+  }
+  return days
+}

@@ -1,0 +1,348 @@
+<script lang="ts">
+  import { cubicOut } from 'svelte/easing'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { slide } from 'svelte/transition'
+  import type { Account } from './api'
+  import Folder, { shades } from './Folder.svelte'
+  import { emailPage } from './hosts'
+  import { repoCount, t } from './i18n.svelte'
+  import Letter from './Letter.svelte'
+
+  let {
+    account,
+    names,
+    n,
+    selected,
+    checking,
+    onselect,
+    oncheck,
+    oncopy,
+    onopen,
+    onconfirm,
+    onedit,
+    ondelete,
+  }: {
+    account: Account
+    names: string[] // of its repos
+    n: number
+    selected: boolean
+    checking: boolean
+    onselect: () => void
+    oncheck: () => void
+    oncopy: () => void
+    onopen: (page?: string) => void
+    onconfirm: () => void
+    onedit: () => void
+    ondelete: () => void
+  } = $props()
+
+  let card: HTMLElement
+  const doubt = $derived(!!account.username && (!!account.twin || !!account.unsure))
+
+  let round: HTMLElement
+
+  /** Opening a card can push its buttons out of view. */
+  const reveal = () => card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion.current ? 'auto' : 'smooth' })
+
+  // The papers hop one after the other when the folder opens or closes.
+  let was: boolean | undefined
+  $effect(() => {
+    if (was !== undefined && was !== selected && !prefersReducedMotion.current) {
+      const high = selected ? -15 : -6
+      card.querySelectorAll('.paper').forEach((paper, i) => {
+        paper.animate({ translate: ['0 0', `0 ${high}px`, '0 2px', '0 0'] }, { duration: 460, delay: i * 45, easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)' })
+      })
+    }
+    was = selected
+  })
+
+  // The answer arrives: the button pops and its ring of dots jumps outward.
+  let asked = false
+  $effect(() => {
+    if (asked && !checking && !prefersReducedMotion.current) {
+      const easing = 'cubic-bezier(0.23, 1, 0.32, 1)'
+      round.animate({ scale: ['0.8', '1.14', '1'] }, { duration: 420, easing })
+      round.querySelector('.orbit')!.animate({ scale: ['0.8', '1.3', '1'], rotate: ['-60deg', '0deg'] }, { duration: 620, easing })
+    }
+    asked = checking
+  })
+</script>
+
+<article bind:this={card} class={{ selected }} style:--color={account.color} style:--n={n}>
+  <Folder papers={names.length ? shades(names, account.color) : [{ name: t('No repos yet'), fill: 'light-dark(#8b8b93, #55555c)' }]} open={selected}>
+    {#if names.length}<span class="tab">{repoCount(names.length)}</span>{/if}
+    <div class="top">
+      <button class="pick" aria-pressed={selected} onclick={onselect}>
+        <Letter label={account.label} color={account.color} size={42} />
+        <span class="who">
+          <strong>{account.label}</strong>
+          <span>{account.username ? t('Pushes as {user}', { user: account.username }) : t('Not connected yet')}</span>
+        </span>
+      </button>
+
+      <button
+        bind:this={round}
+        class={['check', { checking, doubt, connected: account.username }]}
+        aria-label={t('Check connection for {label}', { label: account.label })}
+        title={t('Check connection')}
+        disabled={checking}
+        onclick={oncheck}
+      >
+        <svg class="orbit" viewBox="0 0 52 52" aria-hidden="true">
+          <circle cx="26" cy="26" r="23.5" pathLength="48" />
+        </svg>
+        <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          {#if doubt}<path d="M8 3v6M8 12.600v.01" />{:else if account.username}<path d="M3.5 8.5l3 3 6-7" />{:else}<path d="M8 13V3.5M4 7l4-4 4 4" />{/if}
+        </svg>
+      </button>
+    </div>
+
+    <span class={['commits', { doubt }]} title={account.email}>{t('Commits as {email}', { email: account.email })}</span>
+
+    {#if selected}
+      <div class="more" transition:slide={{ duration: prefersReducedMotion.current ? 0 : 340, easing: cubicOut }} onintroend={reveal}>
+        {#if account.twin}
+          <p class="doubt">{t('{twin} also pushes as {user}. For a second {host} user, choose a key that belongs to them.', { twin: account.twin, user: account.username!, host: account.host })}</p>
+        {:else if doubt}
+          <p class="doubt">
+            {t("Is {email} on {user}'s {host} account? The connection only proves whose key it is, not whose email. If not, edit the email or choose another key.", {
+              email: account.email,
+              user: account.username!,
+              host: account.host,
+            })}
+          </p>
+          <button class="button main" onclick={() => onopen(emailPage(account.host))}>{t('See emails on {host}', { host: account.host })}</button>
+          <button class="button" onclick={onconfirm}>{t('Yes, it is')}</button>
+        {/if}
+        {#if !account.username && account.public_key}
+          <p>{t("To connect, add the public key to {host}, then press the round button. If it's already there, just press it.", { host: account.host })}</p>
+          <button class="button main" onclick={oncopy}>{t('Copy public key')}</button>
+          <button class="button" onclick={() => onopen()}>{t('Open {host}', { host: account.host })}</button>
+        {/if}
+        <button class="button" onclick={onedit}>{t('Edit')}</button>
+        <button class="button danger" onclick={ondelete}>{t('Delete')}</button>
+      </div>
+    {/if}
+  </Folder>
+</article>
+
+<style>
+  article {
+    --lift: 9px;
+    --turn: 1deg;
+    --tilt: -9deg;
+    --paper: 112px;
+    --back: color-mix(in oklab, var(--color) 62%, var(--card));
+    --glass: color-mix(in srgb, color-mix(in oklab, var(--color) 9%, var(--card)) 82%, transparent);
+    scroll-margin: 14px 4px 4px;
+    animation: arrive 320ms var(--ease-out) calc(var(--n) * 50ms) backwards;
+  }
+
+  .selected {
+    --tilt: 0deg;
+    --glass: color-mix(in srgb, color-mix(in oklab, var(--color) 16%, var(--card)) 90%, transparent);
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  .tab {
+    position: absolute;
+    top: 4px;
+    left: 16px;
+    color: var(--quiet);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 25px 14px 0 16px;
+  }
+
+  .top,
+  .commits {
+    transition: transform 160ms var(--ease-out);
+  }
+
+  article:has(.pick:active) :is(.top, .commits) {
+    transform: scale(0.975);
+  }
+
+  .pick {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    text-align: left;
+  }
+
+  .who {
+    display: grid;
+    min-width: 0;
+  }
+
+  .who > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .who strong {
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  .who span {
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .commits {
+    display: block;
+    padding: 5px 14px 13px 16px;
+    color: var(--quiet);
+    font-size: 12.5px;
+    overflow-wrap: anywhere; /* never cut off, the whole email matters */
+  }
+
+  .commits.doubt,
+  .more .doubt {
+    color: var(--alert-text);
+  }
+
+  .check {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--ink) 17px, transparent 17.5px);
+    color: var(--on-ink);
+    transition: transform 140ms var(--ease-out);
+  }
+
+  .check:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .check svg {
+    grid-area: 1 / 1;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+
+  /* Zero-length dashes with round caps draw a ring of dots. */
+  .check .orbit {
+    width: 52px;
+    height: 52px;
+    color: var(--ring);
+    stroke-width: 2.6;
+    stroke-dasharray: 0 2;
+    transition: color 200ms ease;
+  }
+
+  .connected .orbit {
+    color: var(--color);
+  }
+
+  .check.doubt {
+    background: radial-gradient(circle, var(--alert) 17px, transparent 17.5px);
+    color: #1c1c1e;
+  }
+
+  .doubt .orbit {
+    color: var(--alert);
+  }
+
+  .checking .orbit {
+    color: var(--tint);
+    stroke-dasharray: 0 2 0 2 0 2 0 2 0 2 0 2 0 2 0 34;
+    animation: orbit 900ms linear infinite;
+  }
+
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 14px 14px 16px;
+  }
+
+  .more > :global(*) {
+    animation: arrive 320ms var(--ease-out) 90ms backwards;
+  }
+
+  .more > :global(:nth-child(2)) {
+    animation-delay: 140ms;
+  }
+
+  .more > :global(:nth-child(n + 3)) {
+    animation-delay: 190ms;
+  }
+
+  .more p {
+    width: 100%;
+    margin-bottom: 4px;
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .danger {
+    color: var(--alert-text);
+  }
+
+  @media (max-width: 820px) {
+    .pick {
+      gap: 11px;
+    }
+
+    .who strong {
+      font-size: 15px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    article,
+    .more > :global(*) {
+      animation: none;
+    }
+
+    article:has(.pick:active) :is(.top, .commits) {
+      transform: none;
+    }
+
+    .checking .orbit {
+      animation-duration: 4s;
+    }
+
+    .check:active:not(:disabled) {
+      transform: none;
+    }
+  }
+</style>

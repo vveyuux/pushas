@@ -1,0 +1,833 @@
+<script lang="ts">
+  import { ask, open } from '@tauri-apps/plugin-dialog'
+  import { openUrl } from '@tauri-apps/plugin-opener'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { fly } from 'svelte/transition'
+  import AccountCard from './AccountCard.svelte'
+  import AppearanceDialog from './AppearanceDialog.svelte'
+  import AccountDialog from './AccountDialog.svelte'
+  import Dock from './Dock.svelte'
+  import Dots from './Dots.svelte'
+  import Folder from './Folder.svelte'
+  import FolderDialog from './FolderDialog.svelte'
+  import HelpDialog from './HelpDialog.svelte'
+  import StorageDialog from './StorageDialog.svelte'
+  import Opening from './Opening.svelte'
+  import Picker from './Picker.svelte'
+  import Tag from './Tag.svelte'
+  import { sortCommits } from './activity'
+  import { api, type Account, type Commits, type Folder as Found, type Repo, type Snapshot } from './api'
+  import { hues, paint, read } from './color'
+  import { keyPage } from './hosts'
+  import { answer, repoCount, t } from './i18n.svelte'
+  import { play, unlock } from './sound.svelte'
+
+  let data = $state<Snapshot>()
+  let commits = $state.raw<Commits>({})
+  let view = $state('all') // 'all', 'none' or an account id
+  let filter = $state('')
+  let editing = $state<Account>()
+  let measuring = $state(false)
+  let styling = $state(false)
+  let helping = $state(false)
+  let found = $state<Found[]>()
+  let message = $state<{ text: string; bad: boolean }>()
+  let checking = $state('') // the account being checked
+  let scanning = $state(false)
+  let filterBox = $state<HTMLInputElement>()
+
+  const accounts = $derived(data?.accounts ?? [])
+  const repos = $derived(data?.repos ?? [])
+  const activity = $derived(sortCommits(commits, repos, accounts))
+  const shown = $derived.by(() => {
+    const words = filter.toLowerCase()
+    return repos.filter(
+      (r) =>
+        (view === 'all' || (r.account ?? 'none') === view) &&
+        `${r.name} ${r.path} ${r.remote ?? ''}`.toLowerCase().includes(words),
+    )
+  })
+  const missing = $derived(repos.filter((r) => !r.account).length)
+  const unassigned = $derived(shown.filter((r) => !r.account && !r.problem))
+
+  let latest = 0
+  async function refresh() {
+    const turn = ++latest
+    const counting = api.commits()
+    counting.catch(() => {}) // reported below, unless `load` fails first
+    const next = await api.load()
+    if (turn !== latest) return
+    data = next
+    const counted = await counting
+    if (turn === latest) commits = counted
+  }
+
+  let hide: ReturnType<typeof setTimeout>
+  function say(text: string, bad = false) {
+    clearTimeout(hide)
+    message = { text: answer(text), bad }
+    if (bad) play.fail()
+    else hide = setTimeout(() => (message = undefined), 4000)
+  }
+
+  async function run(task: () => Promise<string | void>) {
+    message = undefined
+    try {
+      const text = await task()
+      if (text) say(text)
+    } catch (e) {
+      say(String(e), true)
+    }
+    await refresh().catch((e) => say(String(e), true))
+  }
+
+  let scene = $state<'in' | 'welcome' | 'leaving' | 'gone'>('in')
+  let ready = $state(false)
+  let skip = () => {}
+
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+  async function launch() {
+    const loaded = run(async () => {})
+    // The name needs about a second to gather. A click or a key skips it.
+    await Promise.race([wait(1100), new Promise<void>((done) => (skip = done))])
+    while (!data && !message) await Promise.race([loaded, wait(50)])
+    if (data && !accounts.length && !repos.length) scene = 'welcome'
+    else await enter()
+  }
+
+  /** The opening dots drop while the app comes in behind them. */
+  async function enter() {
+    scene = 'leaving'
+    await wait(260)
+    ready = true
+    await wait(300)
+    scene = 'gone'
+  }
+
+  launch()
+
+  const label = (id: string) => accounts.find((a) => a.id === id)?.label ?? ''
+
+  const assign = (targets: Repo[], id: string | null) =>
+    run(async () => {
+      play.assign(accounts.findIndex((a) => a.id === id))
+      const paths = targets.map((r) => r.path)
+      for (const repo of targets) repo.account = id // show it now, git catches up
+      await api.assign(paths, id)
+    })
+
+  const addFolder = () =>
+    run(async () => {
+      const path = await open({ directory: true, title: t('Choose a repo, or a folder that holds repos') })
+      if (!path) return
+      scanning = true
+      try {
+        const folders = await api.scan(path)
+        const paths = folders.flatMap((f) => f.repos.map((r) => r.path))
+        if (!paths.length) return t('Every repo in that folder is already listed.')
+        if (paths.length === 1) return await add(paths)
+        found = folders
+      } finally {
+        scanning = false
+      }
+    })
+
+  async function add(paths: string[]) {
+    found = undefined
+    await api.addRepos(paths)
+    play.success()
+    return t('Added {repos}.', { repos: repoCount(paths.length) })
+  }
+
+  /** Lists a repo's submodules, with the account the repo has. */
+  const addInside = (repo: Repo) =>
+    run(async () => {
+      const { inside, account } = repo
+      await api.addRepos(inside)
+      if (account) await api.assign(inside, account)
+      play.success()
+      const added = repoCount(inside.length)
+      return account ? t('Added {repos} with {label}.', { repos: added, label: label(account) }) : t('Added {repos}.', { repos: added })
+    })
+
+  const removeRepo = (repo: Repo) =>
+    run(async () => {
+      const question = t('Remove {name} from the list? Its files stay, but it stops using its account.', { name: repo.name })
+      if (repo.account && !(await ask(question, { title: t('Remove repo'), okLabel: t('Remove'), cancelLabel: t('Cancel') }))) return
+      await api.removeRepo(repo.path)
+    })
+
+  const deleteAccount = (account: Account) =>
+    run(async () => {
+      const used = repos.filter((r) => r.account === account.id).length
+      const question = used
+        ? t('Delete {label}? {repos} will have no account. The SSH key file stays on this computer.', { label: account.label, repos: repoCount(used) })
+        : t('Delete {label}? The SSH key file stays on this computer.', { label: account.label })
+      if (!(await ask(question, { title: t('Delete account'), kind: 'warning', okLabel: t('Delete'), cancelLabel: t('Cancel') }))) return
+      await api.deleteAccount(account.id)
+      view = 'all'
+    })
+
+  const check = async (account: Account) => {
+    await run(async () => {
+      play.tap()
+      checking = account.id
+      try {
+        const answer = await api.checkAccount(account.id)
+        play.success()
+        return answer
+      } finally {
+        checking = ''
+      }
+    })
+    // Opens the card that asks about the email.
+    const now = accounts.find((a) => a.id === account.id)
+    if (now?.username && (now.unsure || now.twin)) view = now.id
+  }
+
+  const copyKey = (account: Account) =>
+    run(async () => {
+      await navigator.clipboard.writeText(account.public_key!)
+      play.tap()
+      return t('Copied the public key.')
+    })
+
+  const confirm = (account: Account) =>
+    run(async () => {
+      await api.confirmEmail(account.id)
+      play.success()
+    })
+
+  function show(next: string) {
+    play.tap()
+    view = next
+    message = undefined
+  }
+
+  function edit(account: Account) {
+    play.tap()
+    editing = account
+    message = undefined
+  }
+
+  const remoteHosts = () => repos.flatMap((r) => r.remote?.match(/^[a-z0-9.-]+\.[a-z]+(?=\/)/i)?.[0] ?? [])
+
+  const newAccount = () =>
+    edit({
+      id: '',
+      label: '',
+      color: paint(hues.find((h) => !accounts.some((a) => read(a.color).hue === h)) ?? hues[0], 6),
+      name: data!.default_name,
+      // The global email belongs to the first account, a second one needs its own.
+      email: accounts.length ? '' : data!.default_email,
+      host: 'github.com',
+      key: data!.keys.find((key) => !accounts.some((a) => a.key === key)) ?? '',
+    })
+
+  async function saved(id: string) {
+    editing = undefined
+    play.success()
+    await run(async () => {})
+    view = id
+    if (scene === 'welcome') await enter()
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    skip()
+    if ((event.metaKey || event.ctrlKey) && event.key === 'f') {
+      event.preventDefault()
+      filterBox?.focus()
+    }
+  }
+</script>
+
+<!-- Repos can change in a terminal while PushAs is in the background. -->
+<svelte:window {onkeydown} onpointerdown={() => (skip(), unlock())} onfocus={() => refresh().catch(() => {})} />
+
+{#if scene !== 'gone'}<Opening {scene} onstart={newAccount} />{/if}
+
+<div class="shell">
+  <div class="strip" data-tauri-drag-region></div>
+
+  {#if data && ready}
+    <main>
+      <header>
+        <h1>{view === 'none' ? t('Repos without an account') : (accounts.find((a) => a.id === view)?.label ?? t('Repos'))}</h1>
+        {#if missing && view !== 'none'}
+          <button class="pill" onclick={() => show('none')}>{t('{n} without an account', { n: missing })}</button>
+        {/if}
+        <input
+          class="field"
+          type="search"
+          placeholder={t('Filter repos')}
+          aria-label={t('Filter repos')}
+          bind:value={filter}
+          bind:this={filterBox}
+        />
+        {#if accounts.length && unassigned.length > 1}
+          <Picker
+            options={accounts.map((a) => ({ value: a.id, label: a.label }))}
+            value=""
+            label={t('Assign the {n} listed repos that have no account', { n: unassigned.length })}
+            class="button choice"
+            onpick={(id) => assign(unassigned, id)}
+          >
+            {#snippet mark(option)}<i class="spot" style:background={accounts.find((a) => a.id === option.value)?.color}></i>{/snippet}
+            {t('Assign all {n} to', { n: unassigned.length })}
+          </Picker>
+        {/if}
+      </header>
+
+      <div class="cards">
+        <section class="list" aria-label={t('Repos')}>
+          {#if shown.length}
+            {#key view}
+            <ul>
+              {#each shown as repo, n (repo.path)}
+                <li style:--n={Math.min(n, 12)}>
+                  <div class="repo" title={`${repo.path}${repo.email && `\n${t('Commits as {email}', { email: repo.email })}`}`}>
+                    <strong>{repo.name}</strong>
+                    <span class="remote">{repo.remote ?? t('No remote yet')}</span>
+                    {#if repo.problem}
+                      <span class="problem">{answer(repo.problem)}</span>
+                    {:else if !repo.account}
+                      <span class="now">{repo.email ? t('Commits as {email} for now', { email: repo.email }) : t('Git has no email for this repo yet')}</span>
+                    {/if}
+                    {#if repo.inside.length}
+                      <span class="problem">
+                        {repo.inside.length === 1
+                          ? t("1 submodule inside isn't listed, so nothing sets its account.")
+                          : t("{n} submodules inside aren't listed, so nothing sets their account.", { n: repo.inside.length })}
+                        <button class="more" onclick={() => addInside(repo)}>
+                          {repo.account ? t('Add with {label}', { label: label(repo.account) }) : t('Add to the list')}
+                        </button>
+                      </span>
+                    {/if}
+                  </div>
+                  <button class="remove" aria-label={t('Remove {name} from the list', { name: repo.name })} title={t('Remove from list')} onclick={() => removeRepo(repo)}>
+                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
+                  </button>
+                  <Tag
+                    repo={repo.name}
+                    {accounts}
+                    account={accounts.find((a) => a.id === repo.account)}
+                    onpick={(id) => assign([repo], id)}
+                  />
+                </li>
+              {/each}
+            </ul>
+            {/key}
+          {:else}
+            <div class="blank">
+              {#if filter}
+                <h2>{t('No repos match “{filter}”', { filter })}</h2>
+                <button class="button" onclick={() => (filter = '')}>{t('Clear filter')}</button>
+              {:else if !accounts.length}
+                <h2>{t('Who do you push as?')}</h2>
+                <p>{t('Add each of your git accounts once. Then choose one for every repo, and git uses it from any terminal or editor.')}</p>
+                <button class="button main" onclick={newAccount}>{t('Add account')}</button>
+              {:else if !repos.length}
+                <h2>{t('Which repos are yours?')}</h2>
+                <p>{t('Choose the folder you keep code in. PushAs finds the repos inside.')}</p>
+                <button class="pick" onclick={addFolder} disabled={scanning}>
+                  <Folder papers={[{ name: 'web', fill: 'linear-gradient(150deg, #ff5fa8, #d3145f)' }, { name: 'api', fill: 'linear-gradient(150deg, #3b4fe0, #101a86)' }, { name: 'docs', fill: 'linear-gradient(150deg, #ffd65c, #f39a1f)' }]} open={scanning}>
+                    <strong>{scanning ? t('Looking…') : t('Add folder')}</strong>
+                  </Folder>
+                </button>
+              {:else if view === 'none'}
+                <h2>{t('Every repo has an account')}</h2>
+                <button class="button" onclick={() => show('all')}>{t('Show all repos')}</button>
+              {:else}
+                <h2>{t('No repos use this account yet')}</h2>
+                <button class="button" onclick={() => show('all')}>{t('Show all repos')}</button>
+              {/if}
+            </div>
+          {/if}
+        </section>
+
+        {#if accounts.length}
+          <aside aria-label={t('Accounts')}>
+            {#each accounts as account, n (account.id)}
+              <AccountCard
+                {account}
+                {n}
+                names={repos.filter((r) => r.account === account.id).map((r) => r.name)}
+                selected={view === account.id}
+                checking={checking === account.id}
+                onselect={() => show(view === account.id ? 'all' : account.id)}
+                oncheck={() => check(account)}
+                oncopy={() => copyKey(account)}
+                onopen={(page = keyPage(account.host)) => run(() => openUrl(page))}
+                onconfirm={() => confirm(account)}
+                onedit={() => edit(account)}
+                ondelete={() => deleteAccount(account)}
+              />
+            {/each}
+          </aside>
+        {/if}
+      </div>
+    </main>
+
+    <div class="dots"><Dots {activity} {accounts} done={repos.length - missing} total={repos.length} busy={scanning} /></div>
+
+    <Dock
+      {view}
+      empty={!repos.length}
+      {scanning}
+      onview={show}
+      onfolder={addFolder}
+      onaccount={newAccount}
+      onstorage={() => (play.tap(), (measuring = true))}
+      onappearance={() => (play.tap(), (styling = true))}
+      onhelp={() => (play.tap(), (helping = true))}
+    />
+  {/if}
+</div>
+
+{#if message}
+  <div
+    class={['message', { bad: message.bad }]}
+    role={message.bad ? 'alert' : 'status'}
+    transition:fly={{ y: prefersReducedMotion.current ? 0 : 16, duration: 200 }}
+  >
+    <span>{message.text}</span>
+    <button class="button" onclick={() => (message = undefined)}>{t('Dismiss')}</button>
+  </div>
+{/if}
+
+{#if styling}
+  <AppearanceDialog onclose={() => (styling = false)} />
+{/if}
+
+{#if helping && data}
+  <HelpDialog {accounts} {repos} email={data.default_email} dir={data.dir} onclose={() => (helping = false)} />
+{/if}
+
+{#if measuring}
+  <StorageDialog {repos} onclose={() => (measuring = false)} />
+{/if}
+
+{#if found}
+  <FolderDialog folders={found} onadd={(paths) => run(() => add(paths))} onclose={() => (found = undefined)} />
+{/if}
+
+{#if editing && data}
+  <AccountDialog account={editing} keys={data.keys} seen={remoteHosts()} onsaved={saved} onclose={() => (editing = undefined)} />
+{/if}
+
+<style>
+  .shell {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+    max-width: 1500px;
+    height: 100vh;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  .strip {
+    height: 20px;
+  }
+
+  :global(.mac) .strip {
+    height: 44px;
+  }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    padding: 18px;
+    border-radius: 24px;
+    background: var(--panel);
+    box-shadow: 0 0 0 1px var(--edge), 0 18px 48px rgb(28 28 30 / 0.12);
+    transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out);
+  }
+
+  @starting-style {
+    main {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 0 0 14px 8px;
+  }
+
+  h1 {
+    overflow: hidden;
+    font-size: 21px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 11px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--alert-well);
+    color: var(--alert-text);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .pill::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--alert);
+  }
+
+  header .field {
+    width: 200px;
+    min-width: 110px;
+    margin-left: auto;
+    padding-block: 6px;
+    border-radius: 999px;
+    background: var(--card);
+  }
+
+  header > :global(.choice) {
+    background-color: var(--card);
+  }
+
+  .spot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .cards {
+    display: flex;
+    flex: 1;
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .list {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(28 28 30 / 0.05);
+  }
+
+  aside {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 322px;
+    margin: -14px -14px -8px -8px;
+    padding: 14px 6px 8px 8px;
+    scrollbar-gutter: stable; /* so the cards keep their width */
+    overflow-y: auto;
+  }
+
+  aside > :global(*) {
+    flex-shrink: 0;
+  }
+
+  ul {
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px 9px 14px;
+    border-radius: 11px;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 59px;
+    animation: arrive 260ms var(--ease-out) calc(var(--n) * 28ms) backwards;
+  }
+
+  li:hover {
+    background: var(--hover);
+  }
+
+  .repo {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .repo strong {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .remote {
+    overflow: hidden;
+    color: var(--quiet);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .problem {
+    margin-top: 2px;
+    color: var(--alert-text);
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .now {
+    overflow: hidden;
+    color: var(--quiet);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .more {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 140ms ease;
+  }
+
+  .more:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .remove {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--quiet);
+    opacity: 0;
+  }
+
+  li:hover .remove,
+  .remove:focus-visible {
+    opacity: 1;
+  }
+
+  .remove:hover {
+    background: var(--line);
+    color: var(--ink);
+  }
+
+  .remove svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+
+  .blank {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    max-width: 420px;
+    padding: 40px 32px;
+  }
+
+  .blank h2 {
+    font-size: 26px;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .pick {
+    width: 204px;
+    height: 160px;
+    margin-top: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: none;
+    text-align: left;
+  }
+
+  .pick strong {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .blank p {
+    color: var(--quiet);
+    font-size: 15px;
+  }
+
+  .dots {
+    padding-top: 22px;
+  }
+
+  .message {
+    position: fixed;
+    right: 28px;
+    bottom: 88px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: min(460px, calc(100vw - 56px));
+    padding: 10px 10px 10px 18px;
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow: 0 12px 36px rgb(28 28 30 / 0.18);
+  }
+
+  .message span {
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .message.bad span {
+    color: var(--alert-text);
+  }
+
+  @media (max-width: 900px) {
+    aside {
+      width: 286px;
+    }
+  }
+
+  @media (max-width: 820px) {
+    .shell {
+      padding: 0 12px;
+    }
+
+    main {
+      padding: 12px;
+      border-radius: 20px;
+    }
+
+    header {
+      flex-wrap: wrap;
+      padding: 0 0 12px;
+    }
+
+    h1 {
+      padding-left: 4px;
+    }
+
+    /* One scroller for everything, with the accounts in a row on top. */
+    .cards {
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+      gap: 10px;
+      margin: 0 -12px -12px;
+      padding: 2px 12px 12px;
+      overflow-y: auto;
+      border-radius: 0 0 20px 20px;
+    }
+
+    .list {
+      flex: none;
+      overflow: visible;
+    }
+
+    aside {
+      flex-direction: row;
+      flex-shrink: 0;
+      gap: 10px;
+      align-items: flex-start;
+      width: auto;
+      margin: 0 -12px;
+      padding: 2px 12px;
+      overflow-x: auto;
+      scroll-padding: 12px;
+      scroll-snap-type: x proximity;
+      scrollbar-gutter: auto;
+    }
+
+    aside::-webkit-scrollbar {
+      display: none;
+    }
+
+    aside > :global(*) {
+      flex: 1 0 min(248px, 84%);
+      min-width: 0;
+      scroll-snap-align: start;
+    }
+
+    .dots {
+      padding-top: 14px;
+    }
+
+    .message {
+      right: 12px;
+      bottom: 78px;
+      max-width: calc(100vw - 24px);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .pill {
+      margin-right: auto;
+    }
+
+    /* Leaves room beside it for the assign menu, on a second line. */
+    header .field {
+      flex: 1 1 calc(100% - 176px);
+      margin: 0;
+    }
+
+    li {
+      position: relative;
+      gap: 8px;
+      padding: 8px 8px 8px 12px;
+      --tag-width: 122px;
+    }
+
+    .remove {
+      position: absolute;
+      right: 134px;
+      background: var(--line);
+    }
+
+    .blank {
+      padding: 28px 20px;
+    }
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  @media (max-height: 640px) {
+    .dots {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    main {
+      transition: opacity 200ms ease;
+    }
+
+    li {
+      animation: none;
+    }
+  }
+</style>

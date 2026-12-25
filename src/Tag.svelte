@@ -1,0 +1,114 @@
+<script lang="ts">
+  import { prefersReducedMotion } from 'svelte/motion'
+  import type { Account } from './api'
+  import { t } from './i18n.svelte'
+  import Picker from './Picker.svelte'
+
+  let {
+    account,
+    accounts,
+    repo,
+    onpick,
+  }: {
+    account: Account | undefined
+    accounts: Account[]
+    repo: string
+    onpick: (id: string | null) => void
+  } = $props()
+
+  let dot: HTMLElement
+  let ring: HTMLElement
+
+  const options = $derived([{ value: '', label: t('No account') }, ...accounts.map((a) => ({ value: a.id, label: a.label }))])
+
+  function pick(id: string) {
+    if (id === (account?.id ?? '')) return
+    onpick(id || null)
+    if (prefersReducedMotion.current) return
+    const easing = 'cubic-bezier(0.23, 1, 0.32, 1)'
+    dot.animate({ transform: ['scale(0.5)', 'scale(1.35)', 'scale(1)'] }, { duration: 280, easing })
+    ring.animate({ transform: ['scale(0.6)', 'scale(1.5)'], opacity: [1, 0] }, { duration: 420, easing })
+  }
+</script>
+
+<Picker {options} value={account?.id ?? ''} label={t('Account for {repo}', { repo })} onpick={pick}>
+  {#snippet mark(option)}
+    <i class="spot" style:--color={accounts.find((a) => a.id === option.value)?.color ?? 'var(--line)'}></i>
+  {/snippet}
+  <span class={['tag', { empty: !account }]} style:--color={account?.color}>
+    <span class="light"><i class="ring" bind:this={ring}></i><i class="dot" bind:this={dot}></i></span>
+    {#key account?.id}<span class="label">{account?.label ?? t('Choose account')}</span>{/key}
+  </span>
+</Picker>
+
+<style>
+  .tag {
+    --color: var(--alert);
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-shrink: 0;
+    width: var(--tag-width, 158px);
+    height: 32px;
+    padding: 0 14px 0 12px;
+    border-radius: 16px;
+    background: var(--well);
+    font-weight: 500;
+    transition: background-color 140ms ease, transform 140ms var(--ease-out);
+  }
+
+  .empty {
+    color: var(--quiet);
+  }
+
+  .light {
+    display: grid;
+    flex-shrink: 0;
+  }
+
+  .light i {
+    grid-area: 1 / 1;
+    place-self: center;
+    border-radius: 50%;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    background: var(--color);
+    transition: background-color 180ms ease;
+  }
+
+  .ring {
+    width: 20px;
+    height: 20px;
+    margin: -5px;
+    border: 2px dotted var(--color);
+    opacity: 0;
+  }
+
+  .label {
+    animation: swap 260ms var(--ease-out);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tag:hover {
+    background: var(--line);
+  }
+
+  .spot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .label {
+      animation: none;
+    }
+  }
+</style>
