@@ -238,6 +238,9 @@
     }
   }
 
+  /** How far a day under the pointer stretches, the grid behind it too. */
+  const lift = (up: number, row: number) => up * row * 1.6
+
   function draw(time: number) {
     const still = prefersReducedMotion.current
     const dt = Math.min(Math.max(0, time - last), 40) / 1000 // Windows can hand out a time from before `last`
@@ -274,11 +277,14 @@
     for (let i = 0; field && i < across * rows; i++) {
       const column = i % across
       const row = Math.floor(i / across)
-      const lead = column === hovered && column !== picked ? 0 : beam * (swell[column] ?? 0) ** 4
+      const over = dots.get(`day ${column} ${row}`)
+      if (over?.shown === 1 && over.at === over.y) continue // it would show through while the commit is dimmed
+      const raised = swell[column] ?? 0
+      const lead = column === hovered && column !== picked ? 0 : beam * raised ** 4
       const up = Math.max(year ? 0 : wave(column, row), lead)
       pen.fillStyle = lead > 0.1 ? tones.ink : tones.off
       pen.globalAlpha = field * (0.7 + up * 0.3)
-      circle((column + 0.5) * pitch, base - (row + 0.5) * pitch, pitch * (0.07 + up * 0.13))
+      circle((column + 0.5) * pitch, base - (row + 0.5) * pitch - lift(raised, row), pitch * (0.07 + up * 0.13))
     }
 
     const near = (day: number, to: number) => (to < 0 ? 0 : year ? +(day === to) : Math.exp(-(((day - to) / 1.2) ** 2)))
@@ -341,7 +347,7 @@
         continue
       }
       const r = dot.r * (0.6 + 0.4 * dot.shown) * (1 + up * 0.3 + glow * 0.25) * Math.max(0, size)
-      const y = dot.at - up * row * 1.6 - hop
+      const y = dot.at - lift(up, row) - hop
       circle(dot.x, y, r)
       if (dot.falls && total && row < 2) {
         pen.globalAlpha = alpha * (row ? 0.07 : 0.2) * Math.max(0, 1 - (dot.y - dot.at) / 40)

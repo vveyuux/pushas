@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { cubicOut } from 'svelte/easing'
+  import { prefersReducedMotion } from 'svelte/motion'
   import { changes } from './changes'
   import { t } from './i18n.svelte'
   import Picker, { type Option } from './Picker.svelte'
@@ -8,6 +10,7 @@
     view,
     empty,
     alone,
+    missing,
     scanning,
     onhome,
     onview,
@@ -23,6 +26,8 @@
     empty: boolean
     /** There are no accounts yet. */
     alone: boolean
+    /** Some repos have no account. */
+    missing: boolean
     scanning: boolean
     onhome: () => void
     onview: (view: string) => void
@@ -46,6 +51,17 @@
   ])
   const open: Record<string, () => void> = $derived({ auto: onauto, appearance: onappearance, storage: onstorage, sound: toggleSound, help: onhelp, changes: onchanges, home: onhome })
 
+  /** Its place in the row opens and closes with it, so the dock never jumps. */
+  function squeeze(node: HTMLElement) {
+    const width = node.offsetWidth
+    const gap = parseFloat(getComputedStyle(nav).columnGap)
+    return {
+      duration: prefersReducedMotion.current ? 0 : 320,
+      easing: cubicOut,
+      css: (t: number, u: number) => `min-width: 0; width: ${width * t}px; margin-right: ${-gap * u}px; opacity: ${t}; transform: scale(${0.5 + t / 2})`,
+    }
+  }
+
   let nav: HTMLElement
   let marker: HTMLElement
 
@@ -67,10 +83,12 @@
   <button class="tile all" data-view="all" aria-label={t('All repos')} aria-current={view === 'all'} onclick={() => onview('all')}>
     {@render icon('', 'M4 4h4v4H4zM12 4h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4z')}<span class="tip">{t('All repos')}</span>
   </button>
-  <button class="tile none" data-view="none" aria-label={t('Repos without an account')} aria-current={view === 'none'} onclick={() => onview('none')}>
-    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle class="moves" cx="10" cy="10" r="6.5" /></svg>
-    <span class="tip">{t('Without an account')}</span>
-  </button>
+  {#if missing}
+    <button class="tile none" data-view="none" aria-label={t('Repos without an account')} aria-current={view === 'none'} onclick={() => onview('none')} transition:squeeze>
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle class="moves" cx="10" cy="10" r="6.5" /></svg>
+      <span class="tip">{t('Without an account')}</span>
+    </button>
+  {/if}
   <button class={['tile wide plus', { scanning }]} aria-label={t('Add folder')} onclick={onfolder} disabled={scanning}>
     {@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M10 9.25v4M8 11.25h4')}<span class="text">{scanning ? t('Looking…') : t('Add folder')}</span>
     <span class="tip short">{t('Add folder')}</span>

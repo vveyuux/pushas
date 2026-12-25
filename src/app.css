@@ -11,8 +11,13 @@
   --grid: light-dark(rgb(28 28 30 / 0.1), rgb(255 255 255 / 0.1));
   --edge: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06));
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  font: 14px/1.45 'Prompt', system-ui, sans-serif;
+  font: 14px/1.45 'Anuphan', system-ui, sans-serif;
   color: var(--ink);
+}
+
+/* Anuphan has no kerning for Thai, and WebKit reuses the width it measured in English, which cuts words like Repo. */
+:lang(th) {
+  font-kerning: none;
 }
 
 /* Each look is a tint and how strongly the surfaces take it on. Previews set it on themselves. */

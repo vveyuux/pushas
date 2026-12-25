@@ -8,7 +8,7 @@ importers:
 
   .:
     dependencies:
-      '@fontsource/prompt':
+      '@fontsource/anuphan':
         specifier: ^5.3.1
         version: 5.3.1
       '@tauri-apps/api':
@@ -45,8 +45,8 @@ importers:
 
 packages:
 
-  '@fontsource/prompt@5.3.1':
-    resolution: {integrity: sha512-vPbjkYuCyFJi9yJx4O8YHcFn1PDi1rkmzE2G9ROAN9cMdlozXBntA6Mc7E8yM7PnRe12PL/Skael7LQUNr4Oqw==}
+  '@fontsource/anuphan@5.3.1':
+    resolution: {integrity: sha512-6zNWG7Sh29zDA1tGo3iJ6/a9aN04MrmuU9FHDkrNhgrTxPhG+gl477pu1oA0eJnOUktRRjdRjUAP3t1LTgNMWg==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -677,7 +677,7 @@ packages:
 
 snapshots:
 
-  '@fontsource/prompt@5.3.1': {}
+  '@fontsource/anuphan@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

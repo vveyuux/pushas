@@ -69,6 +69,7 @@
     const next = await api.load()
     if (turn !== latest) return
     data = next
+    if (view === 'none' && !missing) view = 'all' // its button is gone
     const counted = await counting
     if (turn === latest) commits = counted
   }
@@ -396,9 +397,6 @@
                     <strong>{scanning ? t('Looking…') : t('Add folder')}</strong>
                   </Folder>
                 </button>
-              {:else if view === 'none'}
-                <h2>{t('Every repo has an account')}</h2>
-                <button class="button" onclick={() => show('all')}>{t('Show all repos')}</button>
               {:else}
                 <h2>{t('No repos use this account yet')}</h2>
                 <button class="button" onclick={() => show('all')}>{t('Show all repos')}</button>
@@ -446,6 +444,7 @@
       {view}
       empty={!repos.length}
       alone={!accounts.length}
+      missing={missing > 0}
       {scanning}
       onhome={home}
       onview={show}

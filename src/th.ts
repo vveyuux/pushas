@@ -27,7 +27,6 @@ export const th = {
   'Which repos are yours?': 'Repo ของคุณอยู่ไหน',
   'Choose the folder you keep code in. PushAs finds the repos inside.': 'เลือก folder ที่คุณเก็บ code แล้ว PushAs จะหา repo ข้างในให้',
   'Looking…': 'กำลังหา…',
-  'Every repo has an account': 'ทุก repo มี account แล้ว',
   'Show all repos': 'ดู repo ทั้งหมด',
   'No repos use this account yet': 'ยังไม่มี repo ที่ใช้ account นี้',
   Accounts: 'Account',
