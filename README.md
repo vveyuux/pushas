@@ -37,7 +37,7 @@ It works with GitHub, GitLab, Bitbucket, Codeberg and other git hosts that take 
 
 PushAs has no paid certificate from Apple or Microsoft, so your computer may warn you once.
 
-- **macOS:** close the warning, open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+- **macOS:** press **Done**, not *Move to Trash*. Then open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
 - **Windows:** press **More info**, then **Run anyway**.
 - **AppImage:** make it runnable first with `chmod +x PushAs_*.AppImage`.
 
