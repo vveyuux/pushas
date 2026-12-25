@@ -96,6 +96,32 @@ export const th = {
   'Add {repos}': 'เพิ่ม {repos}',
   'Choose a folder': 'เลือก folder ก่อน',
 
+  // Automatic accounts
+  'Automatic accounts': 'Account อัตโนมัติ',
+  'Every repo in these folders uses the account you choose, also the ones you clone later. A repo with its own account keeps it.':
+    'ทุก repo ใน folder พวกนี้ใช้ account ที่คุณเลือก รวมถึง repo ที่ clone มาทีหลัง ส่วน repo ที่ตั้ง account เองไว้แล้วยังใช้ตัวเดิม',
+  'Choose a folder that holds repos': 'เลือก folder ที่เก็บ repo ไว้',
+  'Remove this folder': 'เอา folder นี้ออก',
+  'Same as its folder': 'ตาม folder',
+  'Stop commits without an account': 'ห้าม commit ถ้ายังไม่มี account',
+  'Git refuses to commit in a repo that has no account yet, instead of using {email}.': 'Repo ที่ยังไม่มี account จะ commit ไม่ได้ แทนที่จะใช้ {email} ไปเอง',
+  'Git refuses to commit in a repo that has no account yet.': 'Repo ที่ยังไม่มี account จะ commit ไม่ได้',
+  "Git won't commit here until you choose an account": 'ยัง commit ไม่ได้ จนกว่าจะเลือก account',
+
+  // What's new
+  "What's new": 'มีอะไรใหม่',
+  'This version': 'เวอร์ชันนี้',
+  New: 'ใหม่',
+  Better: 'ดีขึ้น',
+  Fixed: 'แก้แล้ว',
+
+  // Updates
+  'PushAs {version} is ready': 'PushAs {version} พร้อมให้อัปเดตแล้ว',
+  'Updating. PushAs opens again by itself.': 'กำลังอัปเดต เดี๋ยว PushAs เปิดใหม่ให้เอง',
+  Update: 'อัปเดต',
+  Later: 'ไว้ก่อน',
+  'Update {version} is waiting': 'รออัปเดต {version}',
+
   // Dock
   Main: 'เมนูหลัก',
   'Opening screen': 'หน้าเปิด',
@@ -147,6 +173,16 @@ export const th = {
   'No commits in this repo yet': 'Repo นี้ยังไม่มี commit',
   'Showing the latest {n} commits': 'แสดง {n} commit ล่าสุด',
   'Made as {email}, but this repo uses {label}.': 'ทำด้วยอีเมล {email} แต่ repo นี้ใช้ {label}',
+  "It's already pushed, so it stays.": 'Commit นี้ push ไปแล้ว เลยแก้ไม่ได้',
+  'Fix {commits}': 'แก้ {commits}',
+  'Fixing…': 'กำลังแก้…',
+  'Fixed {commits}': 'แก้แล้ว {commits}',
+  Fix: 'แก้',
+  'Fix the account': 'แก้ account',
+  "Put {label} on {commits}? Only commits you haven't pushed change. They get new IDs, and your files stay as they are.":
+    'เปลี่ยน {commits} ให้เป็น {label} ไหม แก้เฉพาะ commit ที่ยังไม่ได้ push โดย commit พวกนี้จะได้ ID ใหม่ ส่วนไฟล์ของคุณเหมือนเดิม',
+  '{commits} will lose the signature.': '{commits} จะไม่มีลายเซ็นแล้ว',
+  'This is a submodule, so commit its new version in the main repo afterwards.': 'Repo นี้เป็น submodule แก้เสร็จแล้วต้อง commit เวอร์ชันใหม่ของมันใน repo แม่ด้วย',
   Mine: 'ของฉัน',
   'Without merges': 'ไม่เอา merge',
   'Description and files': 'คำอธิบายและไฟล์',
@@ -223,12 +259,16 @@ export const th = {
   'Chosen on its own': 'เลือกแยกเอง',
   'Same as its repo': 'ตาม repo ของมัน',
   'New clone': 'Repo ที่เพิ่ง clone',
-  'Added to PushAs': 'เพิ่มใน PushAs แล้ว',
+  'Every repo in it': 'ทุก repo ในนั้น',
+  'Git refuses to commit': 'Git ไม่ยอมให้ commit',
+  'If you turn that on': 'ถ้าเปิดไว้',
+  "When there's a newer one": 'ตอนมีเวอร์ชันใหม่',
+  'In a folder with an account': 'อยู่ใน folder ที่มี account',
   'Signed in to gh': 'ที่ login ไว้ใน gh',
   'The same in every repo': 'เหมือนกันทุก repo',
-  'Last commit': 'Commit ล่าสุด',
-  'If you amend it': 'ถ้าคุณ amend',
-  'Older commits': 'Commit เก่า',
+  'Not pushed yet': 'ยังไม่ได้ push',
+  'With one click in the git graph': 'กดครั้งเดียวใน git graph',
+  'Already pushed': 'Push ไปแล้ว',
   'Stay as they are': 'อยู่เหมือนเดิม',
   'Permission denied': 'Permission denied',
   'Key not on the host yet': 'ยังไม่ได้ใส่ key ใน host',
@@ -260,7 +300,7 @@ export const answers: Record<string, string> = {
   'That account no longer exists.': 'ไม่มี account นั้นแล้ว',
   "There's no key at {path}.": 'ไม่มี key ที่ {path}',
   '{label} already uses this key. {host} links each key to one account.': '{label} ใช้ key นี้อยู่แล้ว ใน {host} แต่ละ key เป็นของ account เดียว',
-  "Can't run ssh: {reason}": 'รัน ssh ไม่ได้: {reason}',
+  "{name} isn't installed on this computer. Install it, then reopen PushAs.": 'เครื่องนี้ยังไม่มี {name} ให้ติดตั้งก่อน แล้วเปิด PushAs ใหม่',
   '{host} knows this key as {user}.': '{host} บอกว่า key นี้เป็นของ {user}',
   "{host} accepted the key but didn't say whose it is.": '{host} รับ key นี้ แต่ไม่ได้บอกว่าเป็นของใคร',
   "{host} doesn't know this key yet. Add the public key to your account, then check again. If the key has a passphrase, run ssh-add first.":
@@ -272,6 +312,13 @@ export const answers: Record<string, string> = {
   "Your home folder path isn't valid text.": 'ที่อยู่ของ home folder มีตัวอักษรที่อ่านไม่ได้',
   "Can't run {name}: {reason}": 'รัน {name} ไม่ได้: {reason}',
   '{name} failed: {reason}': '{name} ทำงานไม่สำเร็จ: {reason}',
+  "There's no folder at {path}.": 'ไม่มี folder ที่ {path}',
+  'Your .gitconfig already sets accounts with includeIf, and this would block those repos too. Choose their folders here first and remove the includeIf lines.':
+    'ใน .gitconfig ของคุณมี includeIf ตั้ง account ไว้อยู่แล้ว ถ้าเปิดอันนี้ repo พวกนั้นจะ commit ไม่ได้ด้วย ให้เลือก folder ของมันที่นี่ก่อน แล้วลบบรรทัด includeIf ออก',
+  'Finish the merge, rebase or bisect in this repo first.': 'Repo นี้ merge, rebase หรือ bisect ค้างอยู่ ทำให้เสร็จก่อนแล้วค่อยแก้',
+  'This clone is missing its older commits. Run git fetch --unshallow first.': 'Repo นี้ clone มาไม่ครบ ขาด commit เก่าๆ ให้รัน git fetch --unshallow ก่อน',
+  "There's no newer version any more.": 'ไม่มีเวอร์ชันใหม่กว่านี้แล้ว',
+  "Can't update: {reason}": 'อัปเดตไม่ได้: {reason}',
   'The icon can only change on the main thread.': 'ตอนนี้เปลี่ยน icon ไม่ได้ ลองใหม่อีกครั้ง',
   "That icon can't be read.": 'อ่าน icon นั้นไม่ได้',
 }

@@ -25,6 +25,7 @@
   let width = $state(0)
   let height = $state(0)
   let turn = $state(0) // which word is showing
+  let visible = $state(document.visibilityState)
 
   const step = $derived(Math.min(620, width * 0.8, height * 0.95) / name.width)
   const top = $derived(scene === 'in' ? (height - 7 * step) / 2 : Math.max(30, (height - 17 * step - 230) / 2))
@@ -98,7 +99,7 @@
 
   function draw(time: number) {
     born ||= time
-    const dt = Math.min(time - last, 32) / 1000
+    const dt = Math.min(Math.max(0, time - last), 32) / 1000
     last = time
     const still = prefersReducedMotion.current
     const leaving = scene === 'leaving'
@@ -158,19 +159,19 @@
     wake()
   }
 
-  onMount(() => {
-    const timer = setInterval(() => {
-      if (scene === 'welcome' && !document.hidden) turn++
-    }, 2400)
-    return () => {
-      clearInterval(timer)
-      cancelAnimationFrame(frame)
-    }
+  // Counts from when a word shows up, so each one stays equally long. A hidden window waits.
+  $effect(() => {
+    if (scene !== 'welcome' || visible !== 'visible') return
+    void turn
+    const timer = setTimeout(() => turn++, 2400)
+    return () => clearTimeout(timer)
   })
+
+  onMount(() => () => cancelAnimationFrame(frame))
 </script>
 
 <svelte:window onpointermove={follow} />
-<svelte:document onpointerleave={() => (pointer.x = -1e4)} />
+<svelte:document bind:visibilityState={null, (now) => (visible = now)} onpointerleave={() => (pointer.x = -1e4)} />
 
 <div class={['opening', scene]} bind:clientWidth={width} bind:clientHeight={height} data-tauri-drag-region>
   <canvas bind:this={canvas} aria-hidden="true"></canvas>

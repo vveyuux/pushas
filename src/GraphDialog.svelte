@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { ask } from '@tauri-apps/plugin-dialog'
   import { onMount, tick } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
   import { keyOf, tone } from './activity'
-  import { api, type Account, type Change, type Commit, type Repo, type Text } from './api'
+  import { api, type Account, type Change, type Commit, type Fixable, type Repo, type Text } from './api'
   import { hues, paint, read } from './color'
   import { cut, excerpt, history, lay, readRefs, type Edge } from './graph'
-  import { answer, language, t } from './i18n.svelte'
+  import { answer, commitCount, language, t } from './i18n.svelte'
   import { leave } from './leave'
   import Letter from './Letter.svelte'
   import Segments from './Segments.svelte'
@@ -17,8 +18,9 @@
     day,
     accounts,
     email,
+    onfixed,
     onclose,
-  }: { repo: Repo; day?: string; accounts: Account[]; email: string; onclose: () => void } = $props()
+  }: { repo: Repo; day?: string; accounts: Account[]; email: string; onfixed: () => void; onclose: () => void } = $props()
 
   type Only = 'mine' | 'wrong' | 'plain'
   const ROW = 36
@@ -39,6 +41,9 @@
   let query = $state('')
   let only = $state<Record<Only, boolean>>({ mine: false, wrong: false, plain: false })
   let texts = $state.raw<Record<string, Text>>({}) // arrives after the graph
+  let fixable = $state.raw<Fixable>()
+  let fixing = $state(false)
+  let note = $state<{ text: string; bad?: boolean }>() // how fixing went
   let open = $state(false) // the description and files of the chosen commit
   let detail = $state.raw<{ id: string; body: string; files: Change[] }>()
 
@@ -137,7 +142,14 @@
     return word && ((isFile(word) && inFile(c, word)) || excerpt(texts[c.id]?.body ?? '', word))
   }
   const hits = $derived(new Set(found))
-  const ticks = $derived(new Set(found.map((i) => Math.round((sheet.slot[i] / sheet.items.length) * 200) / 2)))
+  // Next to the scroll bar, one bar per 14px of it. The more of its commits match, the brighter it is.
+  const BAR = 14
+  const strip = $derived.by(() => {
+    const counts: number[] = Array(Math.max(1, Math.floor((height - 20) / BAR))).fill(0)
+    for (const i of found) counts[Math.floor((i / commits.length) * counts.length)]++
+    const most = Math.max(...counts)
+    return counts.map((n) => n / most)
+  })
 
   const short = (day: string) => date(day, { day: 'numeric', month: 'short' })
   const long = (day: string) => {
@@ -176,6 +188,7 @@
     list?.focus()
     // The heading of the day stays in view.
     if (list && picked) list.scrollTop = top = Math.max(0, (sheet.slot[picked] - 2) * ROW)
+    api.fixable(repo.path).then((found) => (fixable = found), () => {})
     texts = await api.texts(repo.path).catch(() => ({})) // without it, search still covers the rows
     if (words.length) seekFrom(start)
   })
@@ -286,6 +299,34 @@
     }
   }
 
+  async function fix() {
+    if (!fixable || !account) return
+    play.tap()
+    const question = [
+      t("Put {label} on {commits}? Only commits you haven't pushed change. They get new IDs, and your files stay as they are.", {
+        label: account.label,
+        commits: commitCount(fixable.ids.length),
+      }),
+      fixable.signed && t('{commits} will lose the signature.', { commits: commitCount(fixable.signed) }),
+      fixable.submodule && t('This is a submodule, so commit its new version in the main repo afterwards.'),
+    ]
+    if (!(await ask(question.filter(Boolean).join('\n\n'), { title: t('Fix the account'), okLabel: t('Fix'), cancelLabel: t('Cancel') }))) return
+    fixing = true
+    try {
+      note = { text: t('Fixed {commits}', { commits: commitCount(await api.fix(repo.path)) }) }
+      play.success()
+      only.wrong = false
+      all = await api.graph(repo.path)
+      onfixed()
+      fixable = await api.fixable(repo.path)
+      texts = await api.texts(repo.path)
+    } catch (e) {
+      note = { text: answer(String(e)), bad: true }
+      play.fail()
+    }
+    fixing = false
+  }
+
   const SHOWN = 200
   /** Five dots: how much of a change was added and how much was removed. */
   function meter(added: number, removed: number) {
@@ -371,6 +412,12 @@
         {#each filters as { key, label, count } (key)}
           <button class={['button chip', key]} aria-pressed={only[key]} onclick={() => toggle(key)}>{label}{#if key === 'wrong'}<span>{count}</span>{/if}</button>
         {/each}
+        {#if note}<span class={['note', { bad: note.bad }]} role="status">{note.text}</span>{/if}
+        {#if fixable?.ids.length}
+          <button class="button main" disabled={fixing} onclick={fix}>
+            {fixing ? t('Fixing…') : t('Fix {commits}', { commits: commitCount(fixable.ids.length) })}
+          </button>
+        {/if}
       </div>
     {/if}
   </header>
@@ -457,7 +504,9 @@
       {#if today}
         <div class={['now', { asked: today === day }]} aria-hidden="true">{#key today}<span class="swap">{long(today)}</span>{/key}</div>
       {/if}
-      {#each ticks as at (at)}<i class="tick" style:top="{at}%"></i>{/each}
+      {#if found.length}
+        {#each strip as share, i (i)}{#if share}<i class="tick" style:top="{10 + i * BAR}px" style:opacity={0.2 + 0.8 * share}></i>{/if}{/each}
+      {/if}
     </div>
   {/if}
 
@@ -491,7 +540,8 @@
           <strong>{brief(chosen.subject)}</strong>
           <span>{chosen.name} &lt;{chosen.email}&gt; · {short(chosen.day)} {chosen.time}</span>
           {#if keys[picked] === 'wrong' && account}
-            <span class="bad">{t('Made as {email}, but this repo uses {label}.', { email: chosen.email, label: account.label })}</span>
+            <span class="bad">{t('Made as {email}, but this repo uses {label}.', { email: chosen.email, label: account.label })}
+              {#if fixable && !fixable.ids.includes(chosen.id)}{t("It's already pushed, so it stays.")}{/if}</span>
           {/if}
         </div>
       {/key}
@@ -571,6 +621,16 @@
     height: 8px;
     border-radius: 50%;
     background: var(--alert);
+  }
+
+  .note {
+    margin-left: auto;
+    color: var(--quiet);
+    animation: show 240ms ease;
+  }
+
+  .note + .button.main {
+    margin-left: 0;
   }
 
   .chip span {
@@ -927,12 +987,18 @@
   }
 
   /* Where the matches are in the whole history. */
+  /* No dots here, they look too much like the marks next to it. */
+  .list::-webkit-scrollbar-track {
+    background: none;
+  }
+
   .tick {
     position: absolute;
-    right: 3px;
-    width: 6px;
-    height: 3px;
+    right: 15px;
+    width: 4px;
+    height: 11px;
     border-radius: 2px;
+    transition: opacity 200ms ease;
     background: light-dark(#d9a400, #ffd84d);
     pointer-events: none;
     animation: show 240ms ease;

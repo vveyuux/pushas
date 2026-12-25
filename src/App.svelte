@@ -1,11 +1,12 @@
 <script lang="ts">
   import { ask, open } from '@tauri-apps/plugin-dialog'
   import { openUrl } from '@tauri-apps/plugin-opener'
-  import { prefersReducedMotion } from 'svelte/motion'
-  import { fly } from 'svelte/transition'
+  import { fade } from 'svelte/transition'
   import AccountCard from './AccountCard.svelte'
   import AppearanceDialog from './AppearanceDialog.svelte'
   import AccountDialog from './AccountDialog.svelte'
+  import AutoDialog from './AutoDialog.svelte'
+  import ChangesDialog from './ChangesDialog.svelte'
   import Dock from './Dock.svelte'
   import Dots from './Dots.svelte'
   import Folder from './Folder.svelte'
@@ -16,7 +17,9 @@
   import Opening from './Opening.svelte'
   import Picker from './Picker.svelte'
   import Tag from './Tag.svelte'
+  import Toast from './Toast.svelte'
   import { sortCommits } from './activity'
+  import { changes } from './changes'
   import { api, type Account, type Commits, type Folder as Found, type Repo, type Snapshot } from './api'
   import { hues, paint, read } from './color'
   import { keyPage } from './hosts'
@@ -31,6 +34,11 @@
   let measuring = $state(false)
   let styling = $state(false)
   let helping = $state(false)
+  let reading = $state(false) // what's new
+  let automating = $state(false)
+  let update = $state('') // the version that is ready
+  let updating = $state(false)
+  let later = $state(false) // it waits in the corner instead
   let found = $state<Found[]>()
   let message = $state<{ text: string; bad: boolean }>()
   let checking = $state('') // the account being checked
@@ -71,12 +79,13 @@
     if (next) refresh().catch((e) => say(String(e), true)) // the month is already in the year
   }
 
+  const LASTS = 4000
   let hide: ReturnType<typeof setTimeout>
   function say(text: string, bad = false) {
     clearTimeout(hide)
     message = { text: answer(text), bad }
     if (bad) play.fail()
-    else hide = setTimeout(() => (message = undefined), 4000)
+    else hide = setTimeout(() => (message = undefined), LASTS)
   }
 
   async function run(task: () => Promise<string | void>) {
@@ -102,8 +111,13 @@
     // The name needs about half a second to gather. A click or a key skips it.
     await Promise.race([wait(560), new Promise<void>((done) => (skip = done))])
     while (!data && !message) await Promise.race([loaded, wait(50)])
+    const updated = data && localStorage.getItem('version') !== changes[0].version
+    if (updated) localStorage.setItem('version', changes[0].version)
     if (data && !accounts.length && !repos.length) scene = 'welcome'
-    else await enter()
+    else {
+      await enter()
+      if (updated && !document.querySelector('dialog[open]')) reading = true
+    }
   }
 
   /** The opening dots drop while the app comes in behind them. */
@@ -116,6 +130,20 @@
   }
 
   launch()
+  // Without a connection it just asks again next time.
+  api.findUpdate().then((version) => (update = version ?? ''), () => {})
+
+  async function install() {
+    play.tap()
+    updating = true
+    try {
+      await api.installUpdate()
+    } catch (e) {
+      later = true
+      say(String(e), true)
+    }
+    updating = false
+  }
 
   function home() {
     if (scene !== 'gone') return
@@ -130,7 +158,7 @@
     run(async () => {
       play.assign(accounts.findIndex((a) => a.id === id))
       const paths = targets.map((r) => r.path)
-      for (const repo of targets) repo.account = id // show it now, git catches up
+      for (const repo of targets) repo.account = id ?? repo.folder // show it now, git catches up
       await api.assign(paths, id)
     })
 
@@ -171,7 +199,7 @@
   const removeRepo = (repo: Repo) =>
     run(async () => {
       const question = t('Remove {name} from the list? Its files stay, but it stops using its account.', { name: repo.name })
-      if (repo.account && !(await ask(question, { title: t('Remove repo'), okLabel: t('Remove'), cancelLabel: t('Cancel') }))) return
+      if (repo.account && repo.account !== repo.folder && !(await ask(question, { title: t('Remove repo'), okLabel: t('Remove'), cancelLabel: t('Cancel') }))) return
       await api.removeRepo(repo.path)
     })
 
@@ -215,6 +243,8 @@
       await api.confirmEmail(account.id)
       play.success()
     })
+
+  const news = () => (play.tap(), (reading = true))
 
   function show(next: string) {
     play.tap()
@@ -266,7 +296,12 @@
 {#if scene !== 'gone'}<Opening {scene} again={ready} onstart={ready ? () => (play.tap(), enter()) : newAccount} />{/if}
 
 <div class={['shell', { away }]} inert={away}>
-  <div class="strip" data-tauri-drag-region></div>
+  <div class="strip" data-tauri-drag-region>
+    {#if ready && update && later && !updating}
+      <button class="version waiting" title={t('Update')} onclick={install} transition:fade={{ duration: 200 }}><span>{t('Update {version} is waiting', { version: update })}</span></button>
+    {/if}
+    {#if ready}<button class="version" title={t("What's new")} onclick={news}>PushAs {changes[0].version}</button>{/if}
+  </div>
 
   {#if data && ready}
     <main>
@@ -310,7 +345,11 @@
                     {#if repo.problem}
                       <span class="problem">{answer(repo.problem)}</span>
                     {:else if !repo.account}
-                      <span class="now">{repo.email ? t('Commits as {email} for now', { email: repo.email }) : t('Git has no email for this repo yet')}</span>
+                      <span class="now">{repo.email
+                          ? t('Commits as {email} for now', { email: repo.email })
+                          : data.guard
+                            ? t("Git won't commit here until you choose an account")
+                            : t('Git has no email for this repo yet')}</span>
                     {/if}
                     {#if repo.inside.length}
                       <span class="problem">
@@ -333,6 +372,7 @@
                     repo={repo.name}
                     {accounts}
                     account={accounts.find((a) => a.id === repo.account)}
+                    none={repo.folder ? t('Same as its folder') : undefined}
                     onpick={(id) => assign([repo], id)}
                   />
                 </li>
@@ -405,27 +445,45 @@
     <Dock
       {view}
       empty={!repos.length}
+      alone={!accounts.length}
       {scanning}
       onhome={home}
       onview={show}
       onfolder={addFolder}
       onaccount={newAccount}
+      onauto={() => (play.tap(), (automating = true))}
       onstorage={() => (play.tap(), (measuring = true))}
       onappearance={() => (play.tap(), (styling = true))}
       onhelp={() => (play.tap(), (helping = true))}
+      onchanges={news}
     />
   {/if}
 </div>
 
 {#if message}
-  <div
-    class={['message', { bad: message.bad }]}
-    role={message.bad ? 'alert' : 'status'}
-    transition:fly={{ y: prefersReducedMotion.current ? 0 : 16, duration: 200 }}
-  >
-    <span>{message.text}</span>
-    <button class="button" onclick={() => (message = undefined)}>{t('Dismiss')}</button>
-  </div>
+  <Toast text={message.text} kind={message.bad ? 'bad' : 'good'} lasts={message.bad ? undefined : LASTS} onclose={() => (message = undefined)} />
+{:else if updating}
+  <Toast text={t('Updating. PushAs opens again by itself.')} kind="busy" />
+{:else if update && ready && !later}
+  <Toast text={t('PushAs {version} is ready', { version: update })} kind="update">
+    <button class="button" onclick={() => (play.tap(), (later = true))}>{t('Later')}</button>
+    <button class="button main" onclick={install}>{t('Update')}</button>
+  </Toast>
+{/if}
+
+{#if reading}
+  <ChangesDialog onclose={() => (reading = false)} />
+{/if}
+
+{#if automating && data}
+  <AutoDialog
+    folders={data.folders}
+    guard={data.guard}
+    {accounts}
+    email={data.default_email}
+    onchange={refresh}
+    onclose={() => (automating = false)}
+  />
 {/if}
 
 {#if styling}
@@ -437,7 +495,7 @@
 {/if}
 
 {#if graphing && data}
-  <GraphDialog {...graphing} {accounts} email={data.default_email} onclose={() => (graphing = undefined)} />
+  <GraphDialog {...graphing} {accounts} email={data.default_email} onfixed={() => refresh().catch(() => {})} onclose={() => (graphing = undefined)} />
 {/if}
 
 {#if measuring}
@@ -463,7 +521,52 @@
   }
 
   .strip {
-    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: 24px;
+  }
+
+  .version {
+    padding: 1px 9px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--quiet);
+    font-size: 12.5px;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .version:hover {
+    background: var(--line);
+    color: var(--ink);
+  }
+
+  /* A light runs through the green letters. */
+  .waiting span {
+    --green: light-dark(#12804f, #2fbf8b);
+    background: linear-gradient(100deg, var(--green) 38%, light-dark(#5fdcaa, #dcfff0) 50%, var(--green) 62%) 0 0 / 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-weight: 500;
+    animation: run-through 2.2s linear infinite;
+  }
+
+  @keyframes run-through {
+    from {
+      background-position: 125% 0;
+    }
+
+    to {
+      background-position: -40% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .waiting span {
+      animation: none;
+    }
   }
 
   .shell > :global(:is(.dots, nav)) {
@@ -742,30 +845,6 @@
     padding-top: 22px;
   }
 
-  .message {
-    position: fixed;
-    right: 28px;
-    bottom: 88px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    max-width: min(460px, calc(100vw - 56px));
-    padding: 10px 10px 10px 18px;
-    border-radius: 20px;
-    background: var(--card);
-    box-shadow: 0 12px 36px rgb(28 28 30 / 0.18);
-  }
-
-  .message span {
-    overflow-wrap: anywhere;
-    user-select: text;
-    -webkit-user-select: text;
-  }
-
-  .message.bad span {
-    color: var(--alert-text);
-  }
-
   @media (max-width: 900px) {
     aside {
       width: 286px;
@@ -835,11 +914,6 @@
       padding-top: 14px;
     }
 
-    .message {
-      right: 12px;
-      bottom: 78px;
-      max-width: calc(100vw - 24px);
-    }
   }
 
   @media (max-width: 640px) {

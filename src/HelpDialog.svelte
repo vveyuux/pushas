@@ -42,6 +42,11 @@
       ...all.slice(0, 2).map((a) => ({ from: repos.find((r) => r.account === a.id)?.name ?? t('A repo with {label}', { label: a.label }), ...to(a) })),
       { from: t('Any other repo'), ...usual },
     ],
+    auto: [
+      { from: '~/work', ...to(first, t('Every repo in it')) },
+      { from: '~/personal', ...to(second, t('Every repo in it')) },
+      { from: t('No account'), to: t('Git refuses to commit'), note: t('If you turn that on'), color: alert },
+    ],
     agents: [
       { from: t('Terminal'), ...to(first) },
       { from: t('Editor'), ...to(first) },
@@ -68,15 +73,15 @@
     ],
     clone: [
       { from: t('New clone'), ...usual },
-      { from: t('Added to PushAs'), ...to(first) },
+      { from: t('In a folder with an account'), ...to(first) },
     ],
     gh: [
       { from: 'git push', ...to(first) },
       { from: 'gh pr create', to: t('Signed in to gh'), note: t('The same in every repo') },
     ],
     fix: [
-      { from: t('Last commit'), ...to(first, t('If you amend it')) },
-      { from: t('Older commits'), to: t('Stay as they are') },
+      { from: t('Not pushed yet'), ...to(first, t('With one click in the git graph')) },
+      { from: t('Already pushed'), to: t('Stay as they are') },
     ],
     trouble: [
       { from: t('Permission denied'), to: t('Key not on the host yet'), color: alert },
@@ -86,6 +91,7 @@
       { from: t('Dependencies and builds'), to: t('Can be made again'), color: first.color },
       { from: t('Git history'), to: t('Only on this computer until you push'), color: second.color },
     ],
+    update: [{ from: 'GitHub', to: 'PushAs', note: t("When there's a newer one"), color: first.color }],
     data: [
       { from: t('Accounts and list'), to: t('Settings folder'), color: first.color },
       { from: t("A repo's account"), to: t('Its git config'), color: first.color },

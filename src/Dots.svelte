@@ -240,7 +240,7 @@
 
   function draw(time: number) {
     const still = prefersReducedMotion.current
-    const dt = Math.min(time - last, 40) / 1000
+    const dt = Math.min(Math.max(0, time - last), 40) / 1000 // Windows can hand out a time from before `last`
     const ease = still ? 1 : 1 - Math.exp(-dt / 0.06)
     last = time
     let moving = false

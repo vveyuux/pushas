@@ -23,6 +23,8 @@ export type Repo = {
   name: string
   remote: string | null
   account: string | null
+  /** The account its folder gives it. `account` differs when the repo has its own. */
+  folder: string | null
   problem: string | null
   /** What git puts on commits here right now. */
   email: string
@@ -33,6 +35,10 @@ export type Repo = {
 export type Snapshot = {
   accounts: Account[]
   repos: Repo[]
+  /** Folder path to the account id for every repo in it. */
+  folders: Record<string, string>
+  /** Git refuses commits in repos without an account. */
+  guard: boolean
   keys: string[]
   default_name: string
   default_email: string
@@ -66,6 +72,9 @@ export type Text = { body: string; files: string[] }
 /** `added` and `removed` count lines, null for files that aren't text. */
 export type Change = { path: string; added: number | null; removed: number | null }
 
+/** Commits with a wrong email that aren't pushed. `signed` is how many lose their signature when they are fixed. */
+export type Fixable = { ids: string[]; signed: number; submodule: boolean }
+
 export const api = {
   load: () => invoke<Snapshot>('load'),
   commits: (days: number) => invoke<Commits>('commits', { days }),
@@ -83,4 +92,12 @@ export const api = {
   setIcon: (png: number[]) => invoke<void>('set_icon', { png }),
   removeRepo: (path: string) => invoke<void>('remove_repo', { path }),
   assign: (paths: string[], account: string | null) => invoke<void>('assign', { paths, account }),
+  setFolder: (path: string, account: string | null) => invoke<void>('set_folder', { path, account }),
+  setGuard: (on: boolean) => invoke<void>('set_guard', { on }),
+  fixable: (path: string) => invoke<Fixable>('fixable', { path }),
+  fix: (path: string) => invoke<number>('fix', { path }),
+  /** The new version, null when this is the latest. */
+  findUpdate: () => invoke<string | null>('find_update'),
+  /** Restarts the app when it is done. */
+  installUpdate: () => invoke<void>('install_update'),
 }

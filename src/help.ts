@@ -22,6 +22,15 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'auto',
+      name: 'Automatic accounts',
+      text: [
+        'In Settings, under Automatic accounts, you give a whole folder an account. Every repo in it uses that account, also the ones you clone there later. If one folder is inside another, the closest one wins.',
+        'A repo with its own account keeps it. To go back, choose Same as its folder on its tag.',
+        'In the same window you can make git refuse commits in repos without an account. Git then says `empty ident name`, and choosing an account solves it.',
+      ],
+    },
+    {
       id: 'agents',
       name: 'AI agents and editors',
       text: [
@@ -59,7 +68,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'Click a repo in a day, or the branch icon in the list. Here a color is a branch, not an account, but orange still means the wrong account. Small dots are merges. Click a commit for its description and files, and a file to find every commit that changed it.',
         'Search looks in messages, descriptions, people, days like `2026-12-25`, branches and commit IDs. For a file, type a name with a dot or a slash, like `App.svelte` or `src/`. Enter goes to the next match, Shift+Enter back, Esc clears.',
-        'It shows the latest 3,000 commits and only reads. Nothing in your repo changes.',
+        'It shows the latest 3,000 commits. Nothing in your repo changes, unless you press Fix.',
       ],
     },
     {
@@ -74,7 +83,8 @@ export const help: Record<Language, Topic[]> = {
       id: 'clone',
       name: 'New repos',
       text: [
-        "A repo you just cloned or created uses this computer's default until you add it. Choose the same folder again with Add folder, and only the new ones show up.",
+        "In a folder with an automatic account there's nothing to do. A new repo there uses it right away and shows up in the list by itself.",
+        "Anywhere else a new repo uses this computer's default until you add it. Choose the same folder again with Add folder, and only the new ones show up.",
         'PushAs looks four folders deep and skips hidden folders and node_modules. Remotes that start with https:// go over SSH once a repo has an account.',
       ],
     },
@@ -90,14 +100,15 @@ export const help: Record<Language, Topic[]> = {
       id: 'fix',
       name: 'Fix a wrong commit',
       text: [
-        "Choosing an account changes the commits you make from now on. PushAs never rewrites old ones.",
-        "If the last commit has the wrong email and you haven't pushed it, choose the right account, then run `git commit --amend --reset-author --no-edit`.",
+        "Choosing an account changes the commits you make from now on. To fix older ones, open the repo's git graph and press Fix. It only shows when there are commits with the wrong email that you haven't pushed.",
+        "Fixing puts the right name and email on them. The message, the dates and your files stay the same, but the commits get new IDs. Commits that are already pushed stay, because teammates may have them. To go back, `git reflog main` still lists the old ones.",
       ],
     },
     {
       id: 'trouble',
-      name: "When it won't connect",
+      name: "When it won't work",
       text: [
+        'If git says `empty ident name`, the repo has no account and you told git to stop such commits. Choose an account for it.',
         "If the host doesn't know the key, copy the public key from the account card, add it on the host, then check again.",
         'If the key has a passphrase, run `ssh-add` first. If the host never answers, check your network or VPN. Some offices block SSH.',
       ],
@@ -111,11 +122,19 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'update',
+      name: 'Updates',
+      text: [
+        'When PushAs opens, it looks for a newer version. If there is one, it tells you at the bottom right. Press Update, and it installs the new version, opens again and shows what changed. Press Later, and it waits in green at the top right until you click it.',
+        "It only installs versions signed with PushAs's own key. Your accounts and repos stay as they are. The version you have is at the top right. Click it to see what changed in every version.",
+      ],
+    },
+    {
       id: 'data',
       name: 'Your data',
       text: [
-        'Everything stays on this computer. PushAs has no server and saves no passwords or tokens.',
-        "Before you uninstall it, set every repo to No account. If the settings folder disappears first, git goes back to this computer's default without a warning.",
+        'Everything stays on this computer. PushAs has no server and saves no passwords or tokens. Checking for updates only asks GitHub which version is the latest.',
+        "Before you uninstall it, set every repo to No account and remove your automatic folders. If the settings folder disappears first, git goes back to this computer's default without a warning.",
       ],
     },
   ],
@@ -134,6 +153,15 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'Account ถูกบันทึกไว้ในตัว repo เอง ทั้งชื่อกับอีเมลที่ใช้ commit และ key ที่ใช้ push ถึงปิด PushAs อยู่ก็ยังทำงาน',
         'ส่วน repo ที่ยังไม่มี account จะใช้ค่ากลางของเครื่อง ดูได้ในรายการว่าเป็นอีเมลไหน',
+      ],
+    },
+    {
+      id: 'auto',
+      name: 'Account อัตโนมัติ',
+      text: [
+        'ในตั้งค่า ตรง Account อัตโนมัติ ตั้ง account ให้ทั้ง folder ได้ ทุก repo ในนั้นจะใช้ account นั้น ตัวที่ clone มาทีหลังก็ด้วย ถ้ามี folder ซ้อนกัน จะใช้ของ folder ที่ใกล้ repo ที่สุด',
+        'Repo ที่ตั้ง account เองไว้แล้วยังใช้ตัวเดิม ถ้าอยากให้กลับไปตาม folder ให้เลือก “ตาม folder” ที่ป้ายของ repo นั้น',
+        'ในหน้าเดียวกัน เปิดห้าม commit ใน repo ที่ยังไม่มี account ได้ ถ้าไปเจอ git จะบอกว่า `empty ident name` เลือก account ให้ repo นั้นก็ commit ได้',
       ],
     },
     {
@@ -174,7 +202,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'เปิดได้จากชื่อ repo ในแผงของแต่ละวัน หรือ icon กิ่งไม้ในรายการ ในหน้านี้สีคือ branch ไม่ใช่ account แต่สีส้มยังแปลว่าผิด account เหมือนเดิม จุดเล็กคือ merge กดที่ commit เพื่อดูคำอธิบายกับไฟล์ที่แก้ แล้วกดที่ไฟล์เพื่อหาทุก commit ที่เคยแก้ไฟล์นั้น',
         'ค้นได้จากข้อความ คำอธิบาย ชื่อคน วันที่แบบ `2026-12-25` ชื่อ branch และ ID ของ commit ถ้าจะหาไฟล์ ให้พิมพ์ชื่อที่มีจุดหรือ / เช่น `App.svelte` หรือ `src/` กด Enter ไปอันถัดไป Shift+Enter ย้อนกลับ Esc ล้างคำค้น',
-        'แสดง 3,000 commit ล่าสุด และอ่านอย่างเดียว ไม่แก้อะไรใน repo ของคุณ',
+        'แสดง 3,000 commit ล่าสุด และไม่แก้อะไรใน repo ของคุณ นอกจากคุณกดปุ่มแก้เอง',
       ],
     },
     {
@@ -189,7 +217,8 @@ export const help: Record<Language, Topic[]> = {
       id: 'clone',
       name: 'Repo ใหม่',
       text: [
-        'Repo ที่เพิ่ง clone หรือเพิ่งสร้างจะใช้ค่ากลางของเครื่องไปก่อน จนกว่าคุณจะเพิ่มเข้ามา กดเพิ่ม folder แล้วเลือก folder เดิม จะขึ้นมาเฉพาะตัวใหม่',
+        'ถ้าอยู่ใน folder ที่มี account อัตโนมัติ ไม่ต้องทำอะไรเลย repo ใหม่ใช้ account นั้นทันที และขึ้นในรายการเอง',
+        'ถ้าอยู่นอก folder พวกนั้น repo ใหม่จะใช้ค่ากลางของเครื่องไปก่อน จนกว่าคุณจะเพิ่มเข้ามา กดเพิ่ม folder แล้วเลือก folder เดิม จะขึ้นมาเฉพาะตัวใหม่',
         'PushAs หาลึกลงไป 4 ชั้น โดยข้าม folder ที่ซ่อนอยู่กับ node_modules และพอ repo มี account แล้ว remote ที่ขึ้นต้นด้วย https:// จะวิ่งผ่าน SSH แทน',
       ],
     },
@@ -205,14 +234,15 @@ export const help: Record<Language, Topic[]> = {
       id: 'fix',
       name: 'แก้ commit ที่ผิด account',
       text: [
-        'การเลือก account มีผลกับ commit ใหม่เท่านั้น PushAs ไม่แก้ commit เก่าให้',
-        'ถ้า commit ล่าสุดใช้อีเมลผิดและยังไม่ได้ push ให้เลือก account ที่ถูกก่อน แล้วรัน `git commit --amend --reset-author --no-edit`',
+        'การเลือก account มีผลกับ commit ใหม่เท่านั้น ถ้าจะแก้ของเก่า ให้เปิด git graph ของ repo นั้นแล้วกดปุ่มแก้ ปุ่มนี้ขึ้นเฉพาะตอนมี commit ที่อีเมลผิดและยังไม่ได้ push',
+        'ชื่อกับอีเมลจะเปลี่ยนเป็นของ account ที่ถูก ส่วนข้อความ วันที่ และไฟล์เหมือนเดิม แต่ commit จะได้ ID ใหม่ อันที่ push ไปแล้วจะไม่แก้ เพราะคนอื่นอาจดึงไปแล้ว ถ้าอยากย้อนกลับ `git reflog main` ยังมี commit เก่าอยู่',
       ],
     },
     {
       id: 'trouble',
-      name: 'เชื่อมต่อไม่ได้',
+      name: 'เวลาใช้ไม่ได้',
       text: [
+        'ถ้า git บอกว่า `empty ident name` แปลว่า repo นั้นยังไม่มี account และคุณเปิดห้าม commit ไว้ ให้เลือก account ให้มันก่อน',
         'ถ้า host ไม่รู้จัก key ให้ copy public key จากการ์ด account ไปใส่ใน host แล้วเช็คใหม่',
         'ถ้า key มี passphrase ให้รัน `ssh-add` ก่อน แต่ถ้า host ไม่ตอบเลย ลองดูเน็ตหรือ VPN บางออฟฟิศบล็อก SSH ไว้',
       ],
@@ -226,11 +256,19 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'update',
+      name: 'อัปเดต',
+      text: [
+        'ทุกครั้งที่เปิด PushAs จะดูว่ามีเวอร์ชันใหม่ไหม ถ้ามีจะบอกที่มุมขวาล่าง กดอัปเดตแล้วมันจะติดตั้ง เปิดใหม่ และขึ้นให้ดูว่ามีอะไรเปลี่ยนบ้าง ถ้ากดไว้ก่อน จะมีตัวหนังสือสีเขียวรออยู่ที่มุมขวาบน พร้อมเมื่อไรค่อยกด',
+        'ติดตั้งเฉพาะเวอร์ชันที่เซ็นด้วย key ของ PushAs เท่านั้น ส่วน account กับ repo ของคุณอยู่เหมือนเดิม เวอร์ชันที่ใช้อยู่ดูได้ที่มุมขวาบน กดเพื่อดูว่าแต่ละเวอร์ชันเปลี่ยนอะไร',
+      ],
+    },
+    {
       id: 'data',
       name: 'ข้อมูลของคุณ',
       text: [
-        'ทุกอย่างอยู่ในเครื่องนี้ PushAs ไม่มี server และไม่เก็บรหัสผ่านหรือ token',
-        'ก่อนถอน PushAs ให้ตั้งทุก repo เป็น “ไม่มี account” ก่อน เพราะถ้า folder ตั้งค่าหายไป git จะกลับไปใช้ค่ากลางของเครื่องโดยไม่เตือน',
+        'ทุกอย่างอยู่ในเครื่องนี้ PushAs ไม่มี server และไม่เก็บรหัสผ่านหรือ token ตอนเช็คอัปเดตก็แค่ถาม GitHub ว่าเวอร์ชันล่าสุดคืออะไร',
+        'ก่อนถอน PushAs ให้ตั้งทุก repo เป็น “ไม่มี account” และเอา folder อัตโนมัติออกก่อน เพราะถ้า folder ตั้งค่าหายไป git จะกลับไปใช้ค่ากลางของเครื่องโดยไม่เตือน',
       ],
     },
   ],

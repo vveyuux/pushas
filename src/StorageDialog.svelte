@@ -146,7 +146,7 @@
       if (clock === 1) finish()
     }
     const goal = phase === 'done' || still ? 0 : 1
-    heat += (goal - heat) * (still ? 1 : 1 - Math.exp(-Math.min(time - last, 50) / 180))
+    heat += (goal - heat) * (still ? 1 : 1 - Math.exp(-Math.min(Math.max(0, time - last), 50) / 180))
     if (heat < 0.01) heat = 0
     const near = (now: number, to: number, speed: number) => {
       const next = still ? to : now + (to - now) * (1 - Math.exp(-Math.min(Math.max(0, time - last), 50) / speed))

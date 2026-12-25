@@ -8,18 +8,21 @@
     account,
     accounts,
     repo,
+    none = t('No account'),
     onpick,
   }: {
     account: Account | undefined
     accounts: Account[]
     repo: string
+    /** What it says when you choose no account. */
+    none?: string
     onpick: (id: string | null) => void
   } = $props()
 
   let dot: HTMLElement
   let ring: HTMLElement
 
-  const options = $derived([{ value: '', label: t('No account') }, ...accounts.map((a) => ({ value: a.id, label: a.label }))])
+  const options = $derived([{ value: '', label: none }, ...accounts.map((a) => ({ value: a.id, label: a.label }))])
 
   function pick(id: string) {
     if (id === (account?.id ?? '')) return

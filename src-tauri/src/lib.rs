@@ -1,8 +1,11 @@
+mod fix;
 mod store;
 
+use fix::Fixable;
 use store::{Account, Commit, Commits, Detail, Folder, Size, Snapshot, Store, Text};
 use std::collections::BTreeMap;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 type Reply<T> = Result<T, String>;
 
@@ -82,6 +85,44 @@ fn assign(store: State<Store>, paths: Vec<String>, account: Option<String>) -> R
     store.assign(&paths, account.as_deref())
 }
 
+#[tauri::command(async)]
+fn set_folder(store: State<Store>, path: String, account: Option<String>) -> Reply<()> {
+    store.set_folder(&path, account.as_deref())
+}
+
+#[tauri::command(async)]
+fn set_guard(store: State<Store>, on: bool) -> Reply<()> {
+    store.set_guard(on)
+}
+
+#[tauri::command(async)]
+fn fixable(store: State<Store>, path: String) -> Reply<Fixable> {
+    store.fixable(&path)
+}
+
+#[tauri::command(async)]
+fn fix(store: State<Store>, path: String) -> Reply<usize> {
+    store.fix(&path)
+}
+
+async fn newer(app: &AppHandle) -> Reply<Option<Update>> {
+    let failed = |e| format!("Can't update: {e}");
+    app.updater().map_err(failed)?.check().await.map_err(failed)
+}
+
+#[tauri::command]
+async fn find_update(app: AppHandle) -> Reply<Option<String>> {
+    Ok(newer(&app).await?.map(|update| update.version))
+}
+
+/// Only takes what our own key signed, then starts the new version.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Reply<()> {
+    let update = newer(&app).await?.ok_or("There's no newer version any more.")?;
+    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| format!("Can't update: {e}"))?;
+    app.restart()
+}
+
 /// Not `async`: macOS only lets the main thread touch the Dock icon.
 #[tauri::command]
 fn set_icon(#[allow(unused)] window: tauri::Window, png: Vec<u8>) -> Reply<()> {
@@ -104,6 +145,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let path = app.path();
             app.manage(Store::new(path.app_config_dir()?, path.home_dir()?.join(".ssh")));
@@ -125,7 +167,13 @@ pub fn run() {
             measure,
             set_icon,
             remove_repo,
-            assign
+            assign,
+            set_folder,
+            set_guard,
+            fixable,
+            fix,
+            find_update,
+            install_update
         ])
         .run(tauri::generate_context!())
         .expect("PushAs failed to start");

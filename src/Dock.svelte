@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { changes } from './changes'
   import { t } from './i18n.svelte'
   import Picker, { type Option } from './Picker.svelte'
   import { play, sound, toggleSound } from './sound.svelte'
@@ -6,35 +7,44 @@
   let {
     view,
     empty,
+    alone,
     scanning,
     onhome,
     onview,
     onfolder,
     onaccount,
+    onauto,
     onstorage,
     onappearance,
     onhelp,
+    onchanges,
   }: {
     view: string
     empty: boolean
+    /** There are no accounts yet. */
+    alone: boolean
     scanning: boolean
     onhome: () => void
     onview: (view: string) => void
     onfolder: () => void
     onaccount: () => void
+    onauto: () => void
     onstorage: () => void
     onappearance: () => void
     onhelp: () => void
+    onchanges: () => void
   } = $props()
 
   const settings = $derived<Option[]>([
+    ...(alone ? [] : [{ value: 'auto', label: t('Automatic accounts') }]),
     { value: 'appearance', label: t('Appearance') },
     ...(empty ? [] : [{ value: 'storage', label: t('Storage per project') }]),
     { value: 'sound', label: t('Sound'), note: sound.on ? t('On') : t('Off') },
     { value: 'help', label: t('How it works') },
+    { value: 'changes', label: t("What's new"), note: changes[0].version },
     { value: 'home', label: t('Opening screen') },
   ])
-  const open: Record<string, () => void> = $derived({ appearance: onappearance, storage: onstorage, sound: toggleSound, help: onhelp, home: onhome })
+  const open: Record<string, () => void> = $derived({ auto: onauto, appearance: onappearance, storage: onstorage, sound: toggleSound, help: onhelp, changes: onchanges, home: onhome })
 
   let nav: HTMLElement
   let marker: HTMLElement
@@ -72,15 +82,18 @@
   <Picker options={settings} value="" label={t('Settings')} onpick={(name) => open[name]()}>
     {#snippet mark({ value })}
       <span class={['item', value]}>
-        {#if value === 'appearance'}{@render icon('M10 3a7 7 0 1 0 0 14c1.200 0 1.800-.8 1.800-1.700 0-1.300-1-1.500-1-2.600 0-.9.700-1.500 1.700-1.500H15a2.500 2.500 0 0 0 2-2.600C16.700 5.500 13.700 3 10 3z', 'M6.500 10v.01M8 6.700v.01M12 6.400v.01')}
+        {#if value === 'auto'}{@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M7.5 11.2l2 2 3.500-3.700')}
+        {:else if value === 'appearance'}{@render icon('M10 3a7 7 0 1 0 0 14c1.200 0 1.800-.8 1.800-1.700 0-1.300-1-1.500-1-2.600 0-.9.700-1.500 1.700-1.500H15a2.500 2.500 0 0 0 2-2.600C16.700 5.500 13.700 3 10 3z', 'M6.500 10v.01M8 6.700v.01M12 6.400v.01')}
         {:else if value === 'storage'}{@render icon('M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0z', 'M10 3v7l5 5')}
         {:else if value === 'sound'}{@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.on ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
         {:else if value === 'help'}{@render icon('M10 15.200v.01', 'M7.300 7.600a2.700 2.700 0 1 1 4.100 2.300c-.9.600-1.400 1-1.400 2.100')}
+        {:else if value === 'changes'}{@render icon('', 'M10 3.500c.700 4 2.500 5.800 6.500 6.500-4 .700-5.800 2.500-6.500 6.500-.700-4-2.500-5.800-6.500-6.500 4-.700 5.800-2.500 6.500-6.500z')}
         {:else}{@render icon('', 'M6 3.4v.01M6 6.7v.01M6 10v.01M6 13.3v.01M6 16.6v.01M10 3.4v.01M10 10v.01M13.8 3.4v.01M13.8 6.7v.01M13.8 10v.01')}{/if}
       </span>
     {/snippet}
     <span class="tile sliders">
       {@render icon('', 'M3.5 6.5H10M14 6.5h2.5M3.5 13.5H6M10 13.5h6.5M10 6.5a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM6 13.5a2 2 0 1 0 4 0 2 2 0 0 0-4 0z')}
+      <svg class="cross" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
       <span class="tip">{t('Settings')}</span>
     </span>
   </Picker>
@@ -154,7 +167,7 @@
   }
 
   /* Its menu opens where the name would be. */
-  :global([aria-expanded='true']) .sliders .tip {
+  :global([aria-expanded='true']) .tile.sliders .tip {
     opacity: 0;
   }
 
@@ -162,12 +175,35 @@
     background: var(--tile-hover);
   }
 
-  :global([aria-expanded='true']) .sliders .moves {
-    transform: rotate(180deg);
+  /* The sliders turn into a cross while the menu is open. */
+  .sliders .moves,
+  .cross {
+    transition: transform 320ms var(--ease-out), opacity 160ms ease;
   }
 
-  nav :global(.trigger) {
-    border-radius: 12px;
+  .sliders .cross {
+    position: absolute;
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.5);
+  }
+
+  :global([aria-expanded='true']) .tile.sliders .moves {
+    opacity: 0;
+    transform: rotate(90deg) scale(0.5);
+  }
+
+  :global([aria-expanded='true']) .tile.sliders .cross {
+    opacity: 1;
+    transform: none;
+  }
+
+  nav :global(.trigger.trigger) {
+    border-radius: 14px;
+  }
+
+  /* The open menu shows where you are. */
+  nav :global(.trigger[aria-expanded='true']) {
+    outline: 0;
   }
 
   .tile svg {
@@ -285,12 +321,16 @@
     }
 
     .none:hover .moves,
-    .sliders:hover .moves,
-    :global([role='option']:hover) :is(.appearance, .storage) .moves {
+    .sliders:hover .moves {
       transform: rotate(180deg);
     }
 
-    :global([role='option']:hover) :is(.sound, .help, .home) .moves {
+    /* All the way round, so the slice ends where it was. */
+    :global([role='option']:hover) .storage .moves {
+      transform: rotate(360deg);
+    }
+
+    :global([role='option']:hover) :is(.auto, .appearance, .sound, .help, .changes, .home) .moves {
       transform: scale(1.18);
     }
   }
@@ -318,7 +358,9 @@
     }
 
     .marker,
-    .tip {
+    .tip,
+    .sliders .moves,
+    .cross {
       transition: opacity 140ms ease;
     }
   }

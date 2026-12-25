@@ -1,0 +1,40 @@
+import type { Language } from './i18n.svelte'
+
+type Line = Record<Language, string>
+export type Version = { version: string; day: string; new?: Line[]; better?: Line[]; fixed?: Line[] }
+
+/** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
+export const changes: Version[] = [
+  {
+    version: '0.2.0',
+    day: '2026-12-26',
+    new: [
+      { en: 'Give a whole folder an account. Repos you clone there later use it too.', th: 'ตั้ง account ให้ทั้ง folder ได้ repo ที่ clone มาทีหลังก็ใช้ด้วย' },
+      { en: "Fix commits made with the wrong account, as long as they aren't pushed.", th: 'แก้ commit ที่ผิด account ได้ ถ้ายังไม่ได้ push' },
+      { en: 'Let git refuse commits in repos without an account.', th: 'สั่งให้ git ไม่ยอม commit ใน repo ที่ยังไม่มี account ได้' },
+      { en: 'Click a day to see its repos and commits, or look at a whole year.', th: 'กดที่วันไหนก็ได้เพื่อดู repo กับ commit ของวันนั้น หรือดูทั้งปีก็ได้' },
+      { en: 'A git graph for every repo, with search and the files each commit changed.', th: 'Git graph ของทุก repo ค้นหาได้ และดูได้ว่าแต่ละ commit แก้ไฟล์ไหน' },
+      { en: "PushAs tells you when there's a new version and installs it for you.", th: 'มีเวอร์ชันใหม่เมื่อไร PushAs จะบอกและติดตั้งให้' },
+      { en: 'Rose, a pink background and app icon.', th: 'พื้นหลังกับ icon สีชมพู Rose' },
+    ],
+    better: [
+      { en: 'One Settings button in the dock instead of five.', th: 'รวม 5 ปุ่มใน dock เป็นปุ่มตั้งค่าปุ่มเดียว' },
+      { en: 'Ready to use in about half the time.', th: 'เปิดมาใช้ได้เร็วขึ้นราวเท่าตัว' },
+      { en: 'Buttons and fields are easier to see in the light theme.', th: 'ปุ่มกับช่องกรอกในธีมสว่างเห็นชัดขึ้น' },
+      { en: 'New scroll bars. When you search a git graph, a yellow strip shows where the matches are.', th: 'Scroll bar แบบใหม่ และตอนค้นหาใน git graph มีแถบเหลืองบอกว่าเจอตรงไหนบ้าง' },
+      { en: 'The Linux package installs git and ssh if they are missing.', th: 'ตัวติดตั้งบน Linux ลง git กับ ssh ให้ ถ้ายังไม่มี' },
+    ],
+    fixed: [
+      { en: 'The dots could stop moving on Windows.', th: 'จุดบน Windows บางทีหยุดขยับไปเลย' },
+      { en: 'Every word on the opening screen now stays equally long.', th: 'คำบนหน้าเปิดอยู่นานเท่ากันทุกคำแล้ว' },
+    ],
+  },
+  {
+    version: '0.1.0',
+    day: '2026-12-26',
+    new: [
+      { en: 'Every repo gets its own account: the name and email on commits, and the SSH key for pushes.', th: 'แต่ละ repo มี account ของตัวเอง ทั้งชื่อกับอีเมลบน commit และ SSH key ที่ใช้ push' },
+      { en: 'Runs on macOS, Windows and Linux, in English and Thai.', th: 'ใช้ได้บน macOS, Windows และ Linux มีทั้งภาษาอังกฤษและไทย' },
+    ],
+  },
+]
