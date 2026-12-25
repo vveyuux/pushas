@@ -14,6 +14,7 @@ export const icons: Icon[] = [
   { name: 'Ocean', face: ['#5b9bff', '#2348c9'], dot: '#ffffff', tip: '#ffd75e', off: 'rgb(255 255 255 / 0.38)' },
   { name: 'Mint', face: ['#6fe0b8', '#13896c'], dot: '#ffffff', tip: '#0b3a2f', off: 'rgb(255 255 255 / 0.42)' },
   { name: 'Grape', face: ['#b58cff', '#5a2bd0'], dot: '#ffffff', tip: '#ffc2e6', off: 'rgb(255 255 255 / 0.36)' },
+  { name: 'Rose', face: ['#ff9cc6', '#d92c78'], dot: '#ffffff', tip: '#5c0b34', off: 'rgb(255 255 255 / 0.4)' },
   { name: 'Letter', ...paper, face: [...paper.face], letter: true },
   { name: 'Letter night', ...night, face: [...night.face], letter: true },
 ]

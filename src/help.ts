@@ -50,7 +50,16 @@ export const help: Record<Language, Topic[]> = {
       name: 'Dots and colors',
       text: [
         'Each column is a day and the dots are your commits, in the color of the account. Orange always means something is worth a look: a commit made with another of your emails, a repo without an account, or an email you have not confirmed.',
-        "Click a day to see its repos and commits, then a repo to see its git graph. Teammates' commits show only in the graph.",
+        "Year shows one square per day, in the color of the account you used most. An orange mark means some commits that day were wrong. Click a day in either view to see its repos and commits. Teammates' commits are not counted.",
+      ],
+    },
+    {
+      id: 'graph',
+      name: 'Git graph',
+      text: [
+        'Click a repo in a day, or the branch icon in the list. Here a color is a branch, not an account, but orange still means the wrong account. Small dots are merges. Click a commit for its description and files, and a file to find every commit that changed it.',
+        'Search looks in messages, descriptions, people, days like `2026-12-25`, branches and commit IDs. For a file, type a name with a dot or a slash, like `App.svelte` or `src/`. Enter goes to the next match, Shift+Enter back, Esc clears.',
+        'It shows the latest 3,000 commits and only reads. Nothing in your repo changes.',
       ],
     },
     {
@@ -156,7 +165,16 @@ export const help: Record<Language, Topic[]> = {
       name: 'จุดและสี',
       text: [
         'หนึ่งแถวตั้งคือหนึ่งวัน จุดคือ commit ของคุณตามสีของ account ส่วนสีส้มแปลว่าควรเข้าไปดูเสมอ เช่น commit ด้วยอีเมลอื่นของคุณ repo ที่ยังไม่มี account หรืออีเมลที่ยังไม่ได้ยืนยัน',
-        'กดที่วันไหนก็ได้เพื่อดูว่าทำ repo ไหน commit อะไรบ้าง แล้วกดชื่อ repo เพื่อดู git graph ส่วน commit ของคนอื่นจะเห็นเฉพาะใน graph',
+        'แบบทั้งปีมีวันละช่อง ใช้สีของ account ที่ commit เยอะสุด จุดส้มที่มุมแปลว่าวันนั้นมีบาง commit ผิด account กดที่วันไหนก็ได้ทั้งสองแบบ เพื่อดูว่าทำ repo ไหน commit อะไรบ้าง ส่วน commit ของคนอื่นไม่ถูกนับ',
+      ],
+    },
+    {
+      id: 'graph',
+      name: 'Git graph',
+      text: [
+        'เปิดได้จากชื่อ repo ในแผงของแต่ละวัน หรือ icon กิ่งไม้ในรายการ ในหน้านี้สีคือ branch ไม่ใช่ account แต่สีส้มยังแปลว่าผิด account เหมือนเดิม จุดเล็กคือ merge กดที่ commit เพื่อดูคำอธิบายกับไฟล์ที่แก้ แล้วกดที่ไฟล์เพื่อหาทุก commit ที่เคยแก้ไฟล์นั้น',
+        'ค้นได้จากข้อความ คำอธิบาย ชื่อคน วันที่แบบ `2026-12-25` ชื่อ branch และ ID ของ commit ถ้าจะหาไฟล์ ให้พิมพ์ชื่อที่มีจุดหรือ / เช่น `App.svelte` หรือ `src/` กด Enter ไปอันถัดไป Shift+Enter ย้อนกลับ Esc ล้างคำค้น',
+        'แสดง 3,000 commit ล่าสุด และอ่านอย่างเดียว ไม่แก้อะไรใน repo ของคุณ',
       ],
     },
     {

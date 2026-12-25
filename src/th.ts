@@ -98,6 +98,7 @@ export const th = {
 
   // Dock
   Main: 'เมนูหลัก',
+  'Opening screen': 'หน้าเปิด',
   'All repos': 'Repo ทั้งหมด',
   'Without an account': 'ยังไม่มี account',
   'Add folder': 'เพิ่ม folder',
@@ -146,6 +147,11 @@ export const th = {
   'No commits in this repo yet': 'Repo นี้ยังไม่มี commit',
   'Showing the latest {n} commits': 'แสดง {n} commit ล่าสุด',
   'Made as {email}, but this repo uses {label}.': 'ทำด้วยอีเมล {email} แต่ repo นี้ใช้ {label}',
+  Mine: 'ของฉัน',
+  'Without merges': 'ไม่เอา merge',
+  'Description and files': 'คำอธิบายและไฟล์',
+  'No description': 'Commit นี้ไม่มีคำอธิบาย',
+  'Find every commit that changed {file}': 'หาทุก commit ที่แก้ {file}',
   'Copy the commit ID': 'Copy ID ของ commit',
   Copied: 'Copy แล้ว',
 
@@ -180,6 +186,7 @@ export const th = {
   'Give every repo its own account': 'ให้ทุก repo มี account ของตัวเอง',
   'Git then commits and pushes as that account, from any terminal or editor.': 'แล้ว git จะ commit และ push เป็น account นั้นเอง ไม่ว่าจะสั่งจากที่ไหน',
   'Add your first account': 'เพิ่ม account แรก',
+  'Go to your repos': 'ไปที่ repo ของคุณ',
 
   // The pictures in How it works
   Topics: 'หัวข้อ',
@@ -201,6 +208,13 @@ export const th = {
   'Who pushes': 'ใครเป็นคน push',
   'Whose name is on the commit': 'ชื่อใครอยู่บน commit',
   'Right account': 'ถูก account',
+  'One color': 'หนึ่งสี',
+  'One branch': 'หนึ่ง branch',
+  'Current branch first': 'Branch ปัจจุบันอยู่ซ้ายสุด',
+  'Full dot': 'จุดทึบ',
+  'Your commit': 'Commit ของคุณ',
+  Ring: 'วงโปร่ง',
+  "A teammate's commit": 'Commit ของคนอื่น',
   Orange: 'สีส้ม',
   'Worth a look': 'ควรเข้าไปดู',
   'Main repo': 'Repo แม่',
@@ -240,6 +254,7 @@ export const answers: Record<string, string> = {
     'ค่าใน repo นี้ทับ {label} อยู่ ให้ลบ user.name, user.email และ core.sshCommand ออกจาก .git/config ของ repo',
   "Pushes over HTTPS, so {label}'s key isn't used. Change the remote to {url}": 'Repo นี้ push ผ่าน HTTPS เลยไม่ได้ใช้ key ของ {label} ให้เปลี่ยน remote เป็น {url}',
   'This repo is on {remote}, but {label} is a {host} account.': 'Repo นี้อยู่ใน {remote} แต่ {label} เป็น account ของ {host}',
+  "That isn't a commit ID.": 'นั่นไม่ใช่ ID ของ commit',
   'Fill in every field.': 'กรอกให้ครบทุกช่อง',
   'Enter the host as a plain name, like github.com.': 'ใส่ host เป็นชื่อเฉยๆ เช่น github.com',
   'That account no longer exists.': 'ไม่มี account นั้นแล้ว',

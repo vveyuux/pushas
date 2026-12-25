@@ -60,11 +60,19 @@ export type Commit = {
   subject: string
 }
 
+/** The rest of a commit, to search in. */
+export type Text = { body: string; files: string[] }
+
+/** `added` and `removed` count lines, null for files that aren't text. */
+export type Change = { path: string; added: number | null; removed: number | null }
+
 export const api = {
   load: () => invoke<Snapshot>('load'),
   commits: (days: number) => invoke<Commits>('commits', { days }),
   commitsOn: (day: string) => invoke<Record<string, Commit[]>>('commits_on', { day }),
   graph: (path: string) => invoke<Commit[]>('graph', { path }),
+  texts: (path: string) => invoke<Record<string, Text>>('texts', { path }),
+  detail: (path: string, id: string) => invoke<{ body: string; files: Change[] }>('detail', { path, id }),
   saveAccount: (account: Account) => invoke<string>('save_account', { account }),
   deleteAccount: (id: string) => invoke<void>('delete_account', { id }),
   checkAccount: (id: string) => invoke<string>('check_account', { id }),

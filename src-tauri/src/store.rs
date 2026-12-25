@@ -12,6 +12,10 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+/// What the graph shows: every branch, children before their parents.
+// shortcut: the latest 3000 commits, load more in steps when someone needs older ones
+const GRAPH: [&str; 7] = ["-n3000", "--date-order", "--branches", "--remotes", "--tags", "--ignore-missing", "HEAD"];
+
 type Res<T> = Result<T, String>;
 /// Repo path to local day to email to how many.
 pub type Commits = BTreeMap<String, BTreeMap<String, BTreeMap<String, u32>>>;
@@ -28,6 +32,27 @@ pub struct Commit {
     /// Branches and tags on it, with their full names.
     pub refs: String,
     pub subject: String,
+}
+
+/// The rest of a commit, to search in.
+#[derive(Serialize)]
+pub struct Text {
+    pub body: String,
+    pub files: Vec<String>,
+}
+
+#[derive(Serialize)]
+pub struct Change {
+    pub path: String,
+    /// None for files that aren't text.
+    pub added: Option<u32>,
+    pub removed: Option<u32>,
+}
+
+#[derive(Serialize)]
+pub struct Detail {
+    pub body: String,
+    pub files: Vec<Change>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -237,11 +262,43 @@ impl Store {
         Ok(saved.repos.into_iter().zip(found).filter(|(_, commits)| !commits.is_empty()).collect())
     }
 
-    /// Everyone's commits on every branch, children before their parents.
-    // shortcut: the latest 3000 commits, load more in steps when someone needs older ones
+    /// Everyone's commits. A repo without commits has no HEAD yet, that is why a missing one is ignored.
     pub fn graph(&self, path: &str) -> Res<Vec<Commit>> {
-        // A repo without commits has no HEAD yet.
-        log(path, &["-n3000", "--date-order", "--branches", "--remotes", "--tags", "--ignore-missing", "HEAD"])
+        log(path, &GRAPH)
+    }
+
+    /// Descriptions and file names of the commits in the graph. Slower, so the graph doesn't wait for it.
+    pub fn texts(&self, path: &str) -> Res<BTreeMap<String, Text>> {
+        let format = ["log", "--no-show-signature", "-z", "--name-only", "--no-renames", "--format=%x1e%H%x1f%b%x1f"];
+        let log = git(Some(path), &[&format, &GRAPH[..]].concat())?;
+        let text = |entry: &str| {
+            let (id, rest) = entry.split_once('\x1f')?;
+            let (body, files) = rest.rsplit_once('\x1f')?;
+            let files = files.split('\0').map(|f| f.trim_start_matches('\n')).filter(|f| !f.is_empty());
+            Some((id.into(), Text { body: body.trim().into(), files: files.map(Into::into).collect() }))
+        };
+        Ok(log.split('\x1e').filter_map(text).collect())
+    }
+
+    /// One commit in full. A merge lists what it brought into its branch.
+    pub fn detail(&self, path: &str, id: &str) -> Res<Detail> {
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("That isn't a commit ID.".into());
+        }
+        let args =
+            ["log", "-1", "--no-show-signature", "-m", "--first-parent", "-z", "--numstat", "-M", "--format=%b%x1f", id];
+        let log = git(Some(path), &args)?;
+        let (body, files) = log.rsplit_once('\x1f').unwrap_or((&log, ""));
+        let mut parts = files.split('\0').map(|f| f.trim_start_matches('\n')).filter(|f| !f.is_empty());
+        let mut changes = Vec::new();
+        while let Some(part) = parts.next() {
+            let mut fields = part.splitn(3, '\t');
+            let (Some(added), Some(removed), Some(name)) = (fields.next(), fields.next(), fields.next()) else { continue };
+            // A renamed file has no name here. The old and the new one follow.
+            let name = if name.is_empty() { parts.nth(1).unwrap_or_default() } else { name };
+            changes.push(Change { path: name.into(), added: added.parse().ok(), removed: removed.parse().ok() });
+        }
+        Ok(Detail { body: body.trim().into(), files: changes })
     }
 
     fn inspect(&self, path: &str, accounts: &[Account]) -> Repo {
@@ -1066,6 +1123,52 @@ mod tests {
         let subjects: Vec<_> = day.iter().map(|c| c.subject.as_str()).filter(|s| *s != "merge").collect();
         assert_eq!(subjects, ["mine \u{1f} odd", "first"]);
         assert!(f.store.commits_on("2001-01-01").unwrap().is_empty());
+    }
+
+    #[test]
+    fn descriptions_and_files_of_commits() {
+        let f = fixture("texts");
+        assert!(f.store.texts(&f.repo).unwrap().is_empty());
+        let run = |args: &[&str]| git(Some(&f.repo), args).unwrap();
+        let write = |name: &str, text: &[u8]| fs::write(Path::new(&f.repo).join(name), text).unwrap();
+        run(&["config", "user.name", "x"]);
+        run(&["config", "user.email", "x@example.com"]);
+        write("old name.txt", b"one\ntwo\nthree\nfour\n");
+        write("ภาพ.bin", b"\0\x01");
+        run(&["add", "-A"]);
+        run(&["commit", "-q", "-m", "add", "-m", "Why: it was\nmissing."]);
+        run(&["mv", "old name.txt", "new.txt"]);
+        write("new.txt", b"one\ntwo\nthree\nFOUR\n");
+        run(&["commit", "-qam", "rename"]);
+
+        let graph = f.store.graph(&f.repo).unwrap();
+        let (rename, add) = (&graph[0].id, &graph[1].id);
+        let texts = f.store.texts(&f.repo).unwrap();
+        assert_eq!(texts.len(), 2);
+        assert_eq!(texts[add].body, "Why: it was\nmissing.");
+        assert_eq!(texts[add].files, ["old name.txt", "ภาพ.bin"]);
+        assert_eq!(texts[rename].body, "");
+        assert_eq!(texts[rename].files, ["new.txt", "old name.txt"]);
+
+        let detail = f.store.detail(&f.repo, add).unwrap();
+        assert_eq!(detail.body, "Why: it was\nmissing.");
+        let files: Vec<_> = detail.files.iter().map(|c| (c.path.as_str(), c.added, c.removed)).collect();
+        assert_eq!(files, [("old name.txt", Some(4), Some(0)), ("ภาพ.bin", None, None)]);
+        let detail = f.store.detail(&f.repo, rename).unwrap();
+        assert_eq!((detail.files.len(), detail.files[0].path.as_str(), detail.files[0].added), (1, "new.txt", Some(1)));
+
+        // A merge shows what came in, not nothing.
+        run(&["checkout", "-q", "-b", "side", add]);
+        write("side.txt", b"hi\n");
+        run(&["add", "-A"]);
+        run(&["commit", "-qm", "side"]);
+        run(&["checkout", "-q", "-"]);
+        run(&["merge", "-q", "--no-ff", "-m", "merge", "side"]);
+        let merge = f.store.detail(&f.repo, &f.store.graph(&f.repo).unwrap()[0].id).unwrap();
+        assert_eq!(merge.files.iter().map(|c| c.path.as_str()).collect::<Vec<_>>(), ["side.txt"]);
+
+        assert!(f.store.detail(&f.repo, "--output=x").is_err());
+        assert!(f.store.detail(&f.repo, "").is_err());
     }
 
     #[test]

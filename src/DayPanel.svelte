@@ -289,7 +289,7 @@
   }
 
   section {
-    animation: turn 340ms var(--ease-out) calc(var(--n) * 45ms + 40ms) backwards;
+    animation: turn 280ms var(--ease-out) calc(var(--n) * 30ms) backwards;
   }
 
   section + section {

@@ -13,7 +13,7 @@ Runs on macOS, Windows and Linux. Needs `git` 2.30 or newer and `ssh`.
 
 The dots under the list are your commits, one column per day, in the color of the account that made them. Orange dots were committed as one of your other accounts. Commits by anyone else are not counted. Switch to **Year** for one square per day, in the color of the account you used most, with an orange mark if some commits were wrong.
 
-**Click a day** to see which repos you worked on and each commit. Click a repo there, or the branch icon in the list, for its **git graph**: one color per branch, teammates' commits as rings, orange for a wrong account. Search it by message, person, day, branch or commit ID, or show only the current branch.
+**Click a day** to see which repos you worked on and each commit. Click a repo there, or the branch icon in the list, for its **git graph**: one color per branch, teammates' commits as rings, orange for a wrong account. Click a commit for its description and files. Search by message, description, person, day, branch, commit ID or file name, or show only the current branch.
 
 **Storage** shows how much disk space each project takes, and how much of that is git history, dependencies and builds. It only reads sizes and never deletes anything.
 

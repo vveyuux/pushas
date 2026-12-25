@@ -56,6 +56,11 @@
       { from: t('Right account'), ...to(first) },
       { from: t('Wrong account'), to: t('Orange'), note: t('Worth a look'), color: alert },
     ],
+    graph: [
+      { from: t('One color'), to: t('One branch'), note: t('Current branch first'), color: first.color },
+      { from: t('Full dot'), to: t('Your commit'), color: first.color },
+      { from: t('Ring'), to: t("A teammate's commit") },
+    ],
     submodules: [
       { from: t('Main repo'), ...to(first) },
       { from: t('Submodule'), ...to(second, t('Chosen on its own')) },

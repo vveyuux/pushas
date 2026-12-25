@@ -2,9 +2,9 @@
   import { onMount, tick } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
   import { keyOf, tone } from './activity'
-  import { api, type Account, type Commit, type Repo } from './api'
+  import { api, type Account, type Change, type Commit, type Repo, type Text } from './api'
   import { hues, paint, read } from './color'
-  import { cut, history, lay, readRefs, type Edge } from './graph'
+  import { cut, excerpt, history, lay, readRefs, type Edge } from './graph'
   import { answer, language, t } from './i18n.svelte'
   import { leave } from './leave'
   import Letter from './Letter.svelte'
@@ -20,6 +20,7 @@
     onclose,
   }: { repo: Repo; day?: string; accounts: Account[]; email: string; onclose: () => void } = $props()
 
+  type Only = 'mine' | 'wrong' | 'plain'
   const ROW = 36
   const PAD = 14
 
@@ -36,6 +37,10 @@
   let fresh = $state(false) // while the lines draw themselves
   let copied = $state(false)
   let query = $state('')
+  let only = $state<Record<Only, boolean>>({ mine: false, wrong: false, plain: false })
+  let texts = $state.raw<Record<string, Text>>({}) // arrives after the graph
+  let open = $state(false) // the description and files of the chosen commit
+  let detail = $state.raw<{ id: string; body: string; files: Change[] }>()
 
   const account = $derived(accounts.find((a) => a.id === repo.account))
   const mine = $derived(new Set([email, ...accounts.map((a) => a.email)].map((e) => e.toLowerCase())))
@@ -45,6 +50,14 @@
   const plan = $derived(lay(commits, head))
   const keys = $derived(commits.map((c) => (mine.has(c.email) ? keyOf(c.email, account) : 'other')))
   const chosen = $derived(commits[picked])
+  // A filter that would keep everything, or nothing, isn't there.
+  const filters = $derived(
+    [
+      { key: 'mine' as const, label: t('Mine'), count: keys.filter((k) => k !== 'other').length },
+      { key: 'wrong' as const, label: t('Wrong account'), count: keys.filter((k) => k === 'wrong').length },
+      { key: 'plain' as const, label: t('Without merges'), count: commits.filter((c) => c.parents.length < 2).length },
+    ].filter((f) => only[f.key] || (f.count && f.count < commits.length)),
+  )
 
   // The current branch has the account's color, the others take turns. None is orange, that means a wrong account.
   const colors = $derived.by(() => {
@@ -101,15 +114,28 @@
     return `M${px(a)} ${start}${out}${back}`
   }
 
-  const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean))
-  const texts = $derived(
+  // Quotes keep a file name with spaces together.
+  const words = $derived((query.toLowerCase().match(/"[^"]+"|\S+/g) ?? []).map((w) => w.replaceAll('"', '')).filter(Boolean))
+  const names = $derived(
     commits.map((c) => `${c.subject}\n${c.name}\n${c.email}\n${c.day}\n${readRefs(c.refs).map((r) => r.name).join('\n')}`.toLowerCase()),
   )
-  const found = $derived(
-    words.length
-      ? commits.flatMap((c, i) => (words.every((w) => texts[i].includes(w) || (w.length > 3 && c.id.startsWith(w))) ? [i] : []))
-      : [],
-  )
+  const bodies = $derived(commits.map((c) => texts[c.id]?.body.toLowerCase() ?? ''))
+  // Only a word that looks like a file is searched in file names. Any other word would be in some folder of every commit.
+  const isFile = (word: string) => /[./\\]/.test(word)
+  const inFile = (c: Commit, word: string) => texts[c.id]?.files.find((f) => `/${f}`.toLowerCase().includes(word.replaceAll('\\', '/')))
+  const seeking = $derived(words.length > 0 || only.mine || only.wrong || only.plain)
+  const passes = (c: Commit, i: number) =>
+    (!only.mine || keys[i] !== 'other') &&
+    (!only.wrong || keys[i] === 'wrong') &&
+    (!only.plain || c.parents.length < 2) &&
+    words.every((w) => names[i].includes(w) || bodies[i].includes(w) || (w.length > 3 && c.id.startsWith(w)) || (isFile(w) && inFile(c, w)))
+  const found = $derived(seeking ? commits.flatMap((c, i) => (passes(c, i) ? [i] : [])) : [])
+
+  /** Where a match is when the row itself doesn't show it. */
+  function why(c: Commit, i: number) {
+    const word = hits.has(i) && words.find((w) => !names[i].includes(w) && !c.id.startsWith(w))
+    return word && ((isFile(word) && inFile(c, word)) || excerpt(texts[c.id]?.body ?? '', word))
+  }
   const hits = $derived(new Set(found))
   const ticks = $derived(new Set(found.map((i) => Math.round((sheet.slot[i] / sheet.items.length) * 200) / 2)))
 
@@ -133,7 +159,7 @@
   function unroll() {
     fresh = true
     clearTimeout(calm)
-    calm = setTimeout(() => (fresh = false), 1300)
+    calm = setTimeout(() => (fresh = false), 800)
   }
 
   onMount(async () => {
@@ -143,13 +169,15 @@
       error = answer(String(e))
       return
     }
-    const start = day ? commits.findIndex((c, i) => c.day === day && keys[i] !== 'other') : commits.findIndex((c) => c.id === head)
-    picked = Math.max(0, start)
+    const row = day ? commits.findIndex((c, i) => c.day === day && keys[i] !== 'other') : commits.findIndex((c) => c.id === head)
+    picked = Math.max(0, row)
     unroll()
     await tick()
     list?.focus()
     // The heading of the day stays in view.
     if (list && picked) list.scrollTop = top = Math.max(0, (sheet.slot[picked] - 2) * ROW)
+    texts = await api.texts(repo.path).catch(() => ({})) // without it, search still covers the rows
+    if (words.length) seekFrom(start)
   })
 
   function pick(row: number) {
@@ -169,12 +197,47 @@
   }
 
   let start = 0 // where the search began, so typing more never skips a match
-  function search(text: string) {
-    if (!words.length) start = picked
-    query = text
+  function seekFrom(row: number) {
     if (!found.length) return
-    pick(found.find((i) => i >= start) ?? found[0])
+    pick(found.find((i) => i >= row) ?? found[0])
     reveal()
+  }
+
+  function search(text: string) {
+    if (!seeking) start = picked
+    query = text
+    seekFrom(start)
+  }
+
+  /** Finds the commits that changed a file. The slash tells the search that `Makefile` is one. */
+  function track(path: string) {
+    play.tap()
+    const name = isFile(path) ? path : `/${path}`
+    search(/\s/.test(name) ? `"${name}"` : name)
+  }
+
+  function toggle(which: Only) {
+    if (!seeking) start = picked
+    only[which] = !only[which]
+    play.tap()
+    seekFrom(start)
+  }
+
+  // Waits a moment, so running through the list with a key held down doesn't start git for every row.
+  $effect(() => {
+    if (!open || !chosen) return
+    const { id } = chosen
+    const timer = setTimeout(async () => {
+      const found = await api.detail(repo.path, id).catch((e) => ({ body: answer(String(e)), files: [] }))
+      if (chosen?.id === id) detail = { id, ...found }
+    }, 40)
+    return () => clearTimeout(timer)
+  })
+
+  function press(row: number) {
+    if (row === picked) open = !open
+    else open = true
+    pick(row)
   }
 
   function seek(by: 1 | -1) {
@@ -210,7 +273,7 @@
     if (event.key === 'Escape' && query) {
       event.preventDefault() // clears the search, the next one closes the dialog
       query = ''
-    } else if (event.key === 'Enter' || (words.length && /^Arrow(Up|Down)$/.test(event.key))) {
+    } else if (event.key === 'Enter' || (seeking && /^Arrow(Up|Down)$/.test(event.key))) {
       event.preventDefault()
       seek(event.shiftKey || event.key === 'ArrowUp' ? -1 : 1)
     } else if (/^(Arrow(Up|Down)|Page(Up|Down))$/.test(event.key)) onlist(event)
@@ -223,6 +286,15 @@
     }
   }
 
+  const SHOWN = 200
+  /** Five dots: how much of a change was added and how much was removed. */
+  function meter(added: number, removed: number) {
+    const all = added + removed
+    const lit = Math.min(5, all)
+    const more = all ? Math.min(lit - +(removed > 0), Math.max(+(added > 0), Math.round((added / all) * lit))) : 0
+    return Array.from({ length: 5 }, (_, i) => (i < more ? 'more' : i < lit ? 'less' : ''))
+  }
+
   async function copy(id: string) {
     await navigator.clipboard.writeText(id)
     play.success()
@@ -232,6 +304,18 @@
 
 {#snippet marked(text: string)}
   {#each cut(text, words) as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
+{/snippet}
+
+{#snippet change({ path, added, removed }: Change, n: number)}
+  <li style:--n={Math.min(n, 12)}>
+    <button title={t('Find every commit that changed {file}', { file: path })} onclick={() => track(path)}>
+      <span class="path"><span>{path.slice(0, path.lastIndexOf('/') + 1)}</span><strong>{path.slice(path.lastIndexOf('/') + 1)}</strong></span>
+      {#if added !== null && removed !== null}
+        <span class="lines"><b class="more">+{added}</b><b class="less">−{removed}</b></span>
+        <span class="meter" aria-hidden="true">{#each meter(added, removed) as kind, i (i)}<i class={kind}></i>{/each}</span>
+      {/if}
+    </button>
+  </li>
 {/snippet}
 
 <svelte:window {onkeydown} />
@@ -249,7 +333,7 @@
       <p>{repo.remote ?? repo.path}</p>
     </div>
     {#if commits.length}
-      <div class={['find', { on: words.length }]}>
+      <div class={['find', { on: seeking }]}>
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.3" /><path d="M10.3 10.3l3.2 3.2" /></svg>
         <input
           bind:this={field}
@@ -260,7 +344,7 @@
           bind:value={() => query, search}
           onkeydown={onfield}
         />
-        {#if words.length}
+        {#if seeking}
           <span class="count" role="status">
             {found.length ? t('{done} of {total}', { done: found.indexOf(picked) + 1, total: found.length }) : t('No matches')}
           </span>
@@ -272,17 +356,22 @@
           </button>
         {/if}
       </div>
-      {#if own.length && own.length < all!.length}
-        <Segments
-          label={t('Branches shown')}
-          options={[
-            { name: t('All branches'), value: 'all' },
-            { name: t('This branch'), value: 'head' },
-          ]}
-          value={scope}
-          onpick={(next, _, i) => (play.tick(i * 4), show(next))}
-        />
-      {/if}
+      <div class="options">
+        {#if own.length && own.length < all!.length}
+          <Segments
+            label={t('Branches shown')}
+            options={[
+              { name: t('All branches'), value: 'all' },
+              { name: t('This branch'), value: 'head' },
+            ]}
+            value={scope}
+            onpick={(next, _, i) => (play.tick(i * 4), show(next))}
+          />
+        {/if}
+        {#each filters as { key, label, count } (key)}
+          <button class={['button chip', key]} aria-pressed={only[key]} onclick={() => toggle(key)}>{label}{#if key === 'wrong'}<span>{count}</span>{/if}</button>
+        {/each}
+      </div>
     {/if}
   </header>
 
@@ -293,7 +382,7 @@
   {:else if !commits.length}
     <p class="empty">{t('No commits in this repo yet')}</p>
   {:else}
-    <div class={['view', { fresh, seeking: words.length, dim: hot >= 0 && !words.length }]} style:--gutter="{gutter}px" style:--row="{ROW}px">
+    <div class={['view', { fresh, seeking, dim: hot >= 0 && !seeking }]} style:--gutter="{gutter}px" style:--row="{ROW}px">
       <!-- The list keeps the focus and handles the keys. -->
       <div
         bind:this={list}
@@ -350,13 +439,13 @@
               style:--n={slot - first}
               style:--color={colors(plan.branches[i])}
               onpointermove={() => (hot = plan.branches[i])}
-              onclick={() => pick(i)}
+              onclick={() => press(i)}
             >
               {#each refs.slice(0, 2) as ref (ref.kind + ref.name)}
                 <b class={[ref.kind, { current: ref.kind === 'branch' && commit.id === head }]} title={ref.name}>{ref.name}</b>
               {/each}
               {#if refs.length > 2}<b title={refs.map((r) => r.name).join('\n')}>+{refs.length - 2}</b>{/if}
-              <span class="subject">{@render marked(brief(commit.subject))}</span>
+              <span class="subject">{@render marked(brief(commit.subject))}{#if words.length && why(commit, i)}<span class="reason">{@render marked(why(commit, i) || '')}</span>{/if}</span>
               <span class={['who', { me: keys[i] !== 'other' }]} style:--dot={tone(keys[i], accounts)}>{@render marked(who(commit))}</span>
               <time>{commit.day === sheet.days[slot] ? commit.time : short(commit.day)}</time>
             </div>
@@ -372,8 +461,31 @@
     </div>
   {/if}
 
+  {#if chosen}
+    <div class={['drawer', { open }]} inert={!open} ontransitionend={(e) => open && e.propertyName === 'height' && reveal()}>
+      {#if detail}
+        {#key detail.id}
+          <div class={['inside', { bare: !detail.body }]}>
+            <div class={['body', { none: !detail.body }]}>{#if detail.body}{@render marked(detail.body)}{:else}{t('No description')}{/if}</div>
+            {#if detail.files.length}
+              <ul>
+                {#each detail.files.slice(0, SHOWN) as file, n (file.path)}
+                  {@render change(file, n)}
+                {/each}
+                {#if detail.files.length > SHOWN}<li class="rest">{t('{n} more', { n: detail.files.length - SHOWN })}</li>{/if}
+              </ul>
+            {/if}
+          </div>
+        {/key}
+      {/if}
+    </div>
+  {/if}
+
   <footer>
     {#if chosen}
+      <button class={['round', { open }]} aria-expanded={open} aria-label={t('Description and files')} title={t('Description and files')} onclick={() => (play.tap(), (open = !open))}>
+        <svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true"><path d="M2.5 7.5L6 4l3.5 3.5" /></svg>
+      </button>
       {#key chosen.id}
         <div class="chosen">
           <strong>{brief(chosen.subject)}</strong>
@@ -428,6 +540,52 @@
 
   p {
     color: var(--quiet);
+  }
+
+  .options {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .options > :global(.group) {
+    margin-right: 6px;
+  }
+
+  .options:empty {
+    display: none;
+  }
+
+  .chip {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    transition: transform 140ms var(--ease-out), background-color 180ms ease, color 180ms ease;
+  }
+
+  .chip.wrong::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--alert);
+  }
+
+  .chip span {
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .chip[aria-pressed='true'],
+  .chip[aria-pressed='true']:hover {
+    background: var(--ink);
+    color: var(--on-ink);
+  }
+
+  .chip[aria-pressed='true'] span {
+    color: inherit;
   }
 
   /* The search grows when it has something to say. */
@@ -500,7 +658,8 @@
     opacity: 0.35;
   }
 
-  header svg {
+  header svg,
+  footer svg {
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;
@@ -785,6 +944,163 @@
     text-align: center;
   }
 
+  .reason {
+    margin-left: 10px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  /* Slides open under the list. */
+  .drawer {
+    flex-shrink: 0;
+    height: 0;
+    overflow: hidden;
+    background: var(--card);
+    transition: height 340ms var(--ease-out);
+  }
+
+  .drawer.open {
+    height: min(208px, 30vh);
+  }
+
+  .inside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: min(208px, 30vh);
+    padding: 14px 12px 0 24px;
+    gap: 20px;
+  }
+
+  /* Without a description the files get its room. */
+  .bare {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .body {
+    padding-right: 10px;
+    overflow: hidden auto;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+    animation: rise 260ms var(--ease-out);
+  }
+
+  .none {
+    color: var(--quiet);
+  }
+
+  .inside ul {
+    margin: 0;
+    padding: 0 6px 0 0;
+    overflow: hidden auto;
+    list-style: none;
+  }
+
+  .inside li {
+    animation: rise 260ms var(--ease-out) calc(var(--n) * 18ms) backwards;
+  }
+
+  .inside li button {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    text-align: left;
+  }
+
+  .inside li button:hover {
+    background: var(--well);
+  }
+
+  .rest {
+    padding: 4px 10px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  /* A long folder gives way, the file name stays. */
+  .path {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .path > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .path span {
+    flex: 0 9999 auto;
+    color: var(--quiet);
+  }
+
+  .path strong {
+    flex: 0 1 auto;
+    font-weight: 500;
+  }
+
+  .inside b {
+    max-width: none;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lines {
+    display: flex;
+    gap: 7px;
+  }
+
+  .lines .more {
+    color: light-dark(#1a7f4b, #5fd39a);
+  }
+
+  .lines .less {
+    color: light-dark(#b0386f, #f08cb8);
+  }
+
+  .meter {
+    display: flex;
+    gap: 3px;
+  }
+
+  .meter i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--unlit);
+  }
+
+  .meter .more {
+    background: light-dark(#23a363, #4cc98a);
+  }
+
+  .meter .less {
+    background: light-dark(#d9508f, #ee7fb0);
+  }
+
+  footer .round {
+    margin-left: -8px;
+  }
+
+  footer .round svg {
+    transition: transform 340ms var(--ease-out);
+  }
+
+  footer .round.open svg {
+    transform: rotate(180deg);
+  }
+
   footer {
     display: flex;
     gap: 10px;
@@ -838,15 +1154,15 @@
   @media (prefers-reduced-motion: no-preference) {
     .fresh path {
       stroke-dasharray: 1;
-      animation: run 560ms var(--ease-out) calc(var(--n) * 24ms) backwards;
+      animation: run 420ms var(--ease-out) calc(var(--n) * 10ms) backwards;
     }
 
     .fresh g {
-      animation: pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--n) * 24ms) backwards;
+      animation: pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--n) * 10ms) backwards;
     }
 
     .fresh :is(.row, h3) > * {
-      animation: slide 340ms var(--ease-out) calc(var(--n) * 24ms + 60ms) backwards;
+      animation: slide 240ms var(--ease-out) calc(var(--n) * 10ms) backwards;
     }
   }
 
@@ -903,6 +1219,25 @@
       max-width: 84px;
     }
 
+    .row b:nth-of-type(n + 2) {
+      display: none;
+    }
+
+    .options {
+      flex-wrap: nowrap;
+      margin-inline: -16px;
+      padding-inline: 16px;
+      overflow-x: auto;
+    }
+
+    .options::-webkit-scrollbar {
+      display: none;
+    }
+
+    .options > :global(*) {
+      flex-shrink: 0;
+    }
+
     header,
     footer {
       padding-inline: 16px;
@@ -911,7 +1246,27 @@
     .find,
     .find.on {
       flex: 1 1 100%;
-      order: 1;
+    }
+
+    /* The files go below the description, in one scroller. */
+    .drawer.open,
+    .inside {
+      height: min(230px, 30vh);
+    }
+
+    .inside {
+      display: block;
+      padding-inline: 16px 6px;
+      overflow: hidden auto;
+    }
+
+    .body {
+      margin-bottom: 12px;
+      overflow: visible;
+    }
+
+    .inside ul {
+      margin-left: -10px;
     }
   }
 
@@ -920,10 +1275,14 @@
     .row,
     h3,
     .now,
-    .find {
+    .find,
+    .drawer,
+    footer .round svg {
       transition: none;
     }
 
+    .body,
+    .inside li,
     .chosen,
     .ping,
     .halo {

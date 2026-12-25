@@ -58,6 +58,15 @@ export function cut(text: string, words: string[]) {
   return text.split(new RegExp(`(${pattern})`, 'gi')).map((text, i) => ({ text, hit: i % 2 === 1 })).filter((p) => p.text)
 }
 
+/** The part of a long text around a searched word, on one line. */
+export function excerpt(text: string, word: string) {
+  const at = text.toLowerCase().indexOf(word)
+  if (at < 0) return ''
+  const from = Math.max(0, at - 24)
+  const to = at + word.length + 60
+  return `${from ? '…' : ''}${text.slice(from, to).trim()}${to < text.length ? '…' : ''}`.replace(/\s+/g, ' ')
+}
+
 export type Ref = { name: string; kind: 'branch' | 'remote' | 'tag' | 'head' }
 
 /** Reads git's `HEAD -> refs/heads/main, tag: refs/tags/v1`. */

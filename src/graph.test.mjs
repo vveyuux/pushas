@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cut, history, lay, readRefs } from './graph.ts'
+import { cut, excerpt, history, lay, readRefs } from './graph.ts'
 
 const c = (id, ...parents) => ({ id, parents })
 
@@ -57,4 +57,11 @@ test('search words are cut out of a text whatever they contain', () => {
     { text: 'fix', hit: true },
   ])
   assert.deepEqual(cut('same', []), [{ text: 'same', hit: false }])
+})
+
+test('an excerpt shows the word with some text around it', () => {
+  assert.equal(excerpt('Short\n\nTimeout fix', 'timeout'), 'Short Timeout fix')
+  const long = `${'a'.repeat(50)} the TIMEOUT was ${'b'.repeat(90)}`
+  assert.match(excerpt(long, 'timeout'), /^…a+ the TIMEOUT was b+…$/)
+  assert.equal(excerpt('nothing', 'timeout'), '')
 })

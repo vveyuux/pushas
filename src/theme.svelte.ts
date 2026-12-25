@@ -3,7 +3,7 @@ import { api } from './api'
 import { drawIcon, icons } from './icons'
 
 export type Theme = 'light' | 'dark'
-export const looks = ['Ember', 'Ocean', 'Forest', 'Grape', 'Mono']
+export const looks = ['Ember', 'Ocean', 'Forest', 'Grape', 'Rose', 'Mono']
 
 const system = matchMedia('(prefers-color-scheme: dark)')
 /** A null theme follows the computer. */

@@ -210,7 +210,7 @@
 
   .icons {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 14px;
   }
 
@@ -314,12 +314,7 @@
 
   @media (max-width: 520px) {
     .icons {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
-    .icons label {
-      width: 56px;
-      justify-self: center;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
 
     .pair section {

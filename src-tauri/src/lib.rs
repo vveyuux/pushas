@@ -1,6 +1,6 @@
 mod store;
 
-use store::{Account, Commit, Commits, Folder, Size, Snapshot, Store};
+use store::{Account, Commit, Commits, Detail, Folder, Size, Snapshot, Store, Text};
 use std::collections::BTreeMap;
 use tauri::{Manager, State};
 
@@ -25,6 +25,16 @@ fn commits_on(store: State<Store>, day: String) -> Reply<BTreeMap<String, Vec<Co
 #[tauri::command(async)]
 fn graph(store: State<Store>, path: String) -> Reply<Vec<Commit>> {
     store.graph(&path)
+}
+
+#[tauri::command(async)]
+fn texts(store: State<Store>, path: String) -> Reply<BTreeMap<String, Text>> {
+    store.texts(&path)
+}
+
+#[tauri::command(async)]
+fn detail(store: State<Store>, path: String, id: String) -> Reply<Detail> {
+    store.detail(&path, &id)
 }
 
 #[tauri::command(async)]
@@ -104,6 +114,8 @@ pub fn run() {
             commits,
             commits_on,
             graph,
+            texts,
+            detail,
             save_account,
             delete_account,
             check_account,

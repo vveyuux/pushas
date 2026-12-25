@@ -5,7 +5,7 @@
   import { t } from './i18n.svelte'
   import { isDark } from './theme.svelte'
 
-  let { scene, onstart }: { scene: 'in' | 'welcome' | 'leaving'; onstart: () => void } = $props()
+  let { scene, again, onstart }: { scene: 'in' | 'welcome' | 'leaving'; again: boolean; onstart: () => void } = $props()
 
   type Rgb = [number, number, number]
   type Dot = { x: number; y: number; vx: number; vy: number; tx: number; ty: number; color: Rgb; goal: Rgb; size: number; wait: number; column: number }
@@ -59,7 +59,7 @@
         color: [...ink],
         goal: ink,
         size: 0,
-        wait: column * 8,
+        wait: column * 4,
         column,
       }
       Object.assign(first[i], { tx, ty, goal: ink })
@@ -121,8 +121,8 @@
         dot.x = dot.tx
         dot.y = dot.ty
       } else {
-        dot.vx += ((dot.tx - dot.x) * 130 - dot.vx * 16) * dt
-        dot.vy += ((dot.ty - dot.y) * 130 - dot.vy * 16) * dt
+        dot.vx += ((dot.tx - dot.x) * 260 - dot.vx * 24) * dt
+        dot.vy += ((dot.ty - dot.y) * 260 - dot.vy * 24) * dt
         const dx = dot.x - pointer.x
         const dy = dot.y - pointer.y
         const away = Math.hypot(dx, dy) || 1
@@ -180,7 +180,7 @@
     <section style:top="{top + 17 * step + 44}px">
       <h1>{t('Give every repo its own account')}</h1>
       <p>{t('Git then commits and pushes as that account, from any terminal or editor.')}</p>
-      <button class="button main" onclick={onstart}>{t('Add your first account')}</button>
+      <button class="button main" onclick={onstart}>{again ? t('Go to your repos') : t('Add your first account')}</button>
     </section>
   {/if}
 </div>

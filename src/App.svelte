@@ -92,14 +92,15 @@
 
   let scene = $state<'in' | 'welcome' | 'leaving' | 'gone'>('in')
   let ready = $state(false)
+  const away = $derived(ready && scene === 'welcome') // back on the opening screen, the app waits behind it
   let skip = () => {}
 
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
   async function launch() {
     const loaded = run(async () => {})
-    // The name needs about a second to gather. A click or a key skips it.
-    await Promise.race([wait(1100), new Promise<void>((done) => (skip = done))])
+    // The name needs about half a second to gather. A click or a key skips it.
+    await Promise.race([wait(560), new Promise<void>((done) => (skip = done))])
     while (!data && !message) await Promise.race([loaded, wait(50)])
     if (data && !accounts.length && !repos.length) scene = 'welcome'
     else await enter()
@@ -108,13 +109,20 @@
   /** The opening dots drop while the app comes in behind them. */
   async function enter() {
     scene = 'leaving'
-    await wait(260)
+    await wait(60)
     ready = true
-    await wait(300)
+    await wait(440)
     scene = 'gone'
   }
 
   launch()
+
+  function home() {
+    if (scene !== 'gone') return
+    play.tap()
+    message = undefined
+    scene = 'welcome'
+  }
 
   const label = (id: string) => accounts.find((a) => a.id === id)?.label ?? ''
 
@@ -244,7 +252,8 @@
 
   function onkeydown(event: KeyboardEvent) {
     skip()
-    if ((event.metaKey || event.ctrlKey) && event.key === 'f' && !document.querySelector('dialog[open]')) {
+    if (away && event.key === 'Escape') enter()
+    if ((event.metaKey || event.ctrlKey) && event.key === 'f' && !away && !document.querySelector('dialog[open]')) {
       event.preventDefault()
       filterBox?.focus()
     }
@@ -254,9 +263,9 @@
 <!-- Repos can change in a terminal while PushAs is in the background. -->
 <svelte:window {onkeydown} onpointerdown={() => (skip(), unlock())} onfocus={() => refresh().catch(() => {})} />
 
-{#if scene !== 'gone'}<Opening {scene} onstart={newAccount} />{/if}
+{#if scene !== 'gone'}<Opening {scene} again={ready} onstart={ready ? () => (play.tap(), enter()) : newAccount} />{/if}
 
-<div class="shell">
+<div class={['shell', { away }]} inert={away}>
   <div class="strip" data-tauri-drag-region></div>
 
   {#if data && ready}
@@ -397,6 +406,7 @@
       {view}
       empty={!repos.length}
       {scanning}
+      onhome={home}
       onview={show}
       onfolder={addFolder}
       onaccount={newAccount}
@@ -454,6 +464,20 @@
 
   .strip {
     height: 20px;
+  }
+
+  .shell > :global(:is(.dots, nav)) {
+    transition: opacity 300ms var(--ease-out), transform 420ms var(--ease-out);
+  }
+
+  /* Everything moves out of the way of the opening screen, and comes back the same way. */
+  .away > :global(*) {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  .away > main {
+    transform: translateY(-18px) scale(0.985);
   }
 
   :global(.mac) .strip {
@@ -577,7 +601,7 @@
     border-radius: 11px;
     content-visibility: auto;
     contain-intrinsic-size: auto 59px;
-    animation: arrive 260ms var(--ease-out) calc(var(--n) * 28ms) backwards;
+    animation: arrive 240ms var(--ease-out) calc(var(--n) * 14ms) backwards;
   }
 
   li:hover {
@@ -861,8 +885,14 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    main {
+    main,
+    .shell > :global(:is(.dots, nav)) {
       transition: opacity 200ms ease;
+    }
+
+    .away > :global(*),
+    .away > main {
+      transform: none;
     }
 
     li {

@@ -6,6 +6,7 @@
     view,
     empty,
     scanning,
+    onhome,
     onview,
     onfolder,
     onaccount,
@@ -16,6 +17,7 @@
     view: string
     empty: boolean
     scanning: boolean
+    onhome: () => void
     onview: (view: string) => void
     onfolder: () => void
     onaccount: () => void
@@ -42,6 +44,9 @@
 {/snippet}
 
 <nav bind:this={nav} aria-label={t('Main')}>
+  <button class="tile home" aria-label={t('Opening screen')} onclick={onhome}>
+    {@render icon('', 'M6 3.4v.01M6 6.7v.01M6 10v.01M6 13.3v.01M6 16.6v.01M10 3.4v.01M10 10v.01M13.8 3.4v.01M13.8 6.7v.01M13.8 10v.01')}<span class="tip">{t('Opening screen')}</span>
+  </button>
   <button class="tile all" data-view="all" aria-label={t('All repos')} aria-current={view === 'all'} onclick={() => onview('all')}>
     {@render icon('', 'M4 4h4v4H4zM12 4h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4z')}<span class="tip">{t('All repos')}</span>
   </button>
@@ -86,7 +91,7 @@
     border-radius: 20px;
     background: var(--panel);
     box-shadow: 0 0 0 1px var(--edge), 0 8px 24px rgb(28 28 30 / 0.12);
-    animation: rise 420ms var(--ease-out) both;
+    animation: rise 420ms var(--ease-out) backwards;
   }
 
   .tile {
@@ -142,6 +147,11 @@
     transform-box: fill-box;
     transform-origin: center;
     transition: transform 380ms var(--ease-out);
+  }
+
+  /* A P made of dots. */
+  .home path {
+    stroke-width: 2.7;
   }
 
   .none circle {
@@ -210,16 +220,25 @@
     .wide {
       padding: 0;
     }
+
+    /* The names at the ends stay inside the window. */
+    .home .tip {
+      left: 0;
+    }
+
+    .help .tip {
+      right: 0;
+    }
   }
 
   @media (max-width: 420px) {
     nav {
-      gap: 5px;
+      gap: 4px;
       padding: 7px;
     }
 
     .tile {
-      min-width: 36px;
+      min-width: 34px;
     }
   }
 
@@ -239,6 +258,7 @@
       transform: rotate(180deg);
     }
 
+    .home:hover .moves,
     .help:hover .moves,
     .speaker:hover .moves {
       transform: scale(1.18);

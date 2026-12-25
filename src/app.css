@@ -50,6 +50,11 @@
   --amount: 8%;
 }
 
+[data-look='Rose'] {
+  --tint: #ff5c9d;
+  --amount: 8%;
+}
+
 [data-look='Mono'] {
   --tint: #8a8a92;
   --amount: 0%;
