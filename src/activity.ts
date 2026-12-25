@@ -3,6 +3,14 @@ import type { Account, Commits, Repo } from './api'
 /** Local date to your commits that day, by account id, 'wrong' (made as another account) or 'none'. */
 export type Activity = Record<string, Record<string, number>>
 
+/** Which account one of your commits counts for. */
+export const keyOf = (email: string, account?: Account) =>
+  !account ? 'none' : account.email.toLowerCase() === email ? account.id : 'wrong'
+
+/** The color of a key: an account id, 'wrong', 'none', or a teammate. */
+export const tone = (key: string, accounts: Account[]) =>
+  key === 'wrong' ? 'var(--alert)' : (accounts.find((a) => a.id === key)?.color ?? 'var(--ring)')
+
 /** Sorts commits by account here and not in git, so a new account shows at once. */
 export function sortCommits(commits: Commits, repos: Repo[], accounts: Account[]) {
   const days: Activity = {}
@@ -11,7 +19,7 @@ export function sortCommits(commits: Commits, repos: Repo[], accounts: Account[]
     for (const [day, emails] of Object.entries(commits[repo.path] ?? {})) {
       const counts = (days[day] ??= {})
       for (const [email, count] of Object.entries(emails)) {
-        const key = !account ? 'none' : account.email.toLowerCase() === email ? account.id : 'wrong'
+        const key = keyOf(email, account)
         counts[key] = (counts[key] ?? 0) + count
       }
     }

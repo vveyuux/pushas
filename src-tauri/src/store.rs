@@ -16,6 +16,20 @@ type Res<T> = Result<T, String>;
 /// Repo path to local day to email to how many.
 pub type Commits = BTreeMap<String, BTreeMap<String, BTreeMap<String, u32>>>;
 
+#[derive(Serialize)]
+pub struct Commit {
+    pub id: String,
+    pub parents: Vec<String>,
+    /// Local, as 2026-12-25 and 14:05.
+    pub day: String,
+    pub time: String,
+    pub name: String,
+    pub email: String,
+    /// Branches and tags on it, with their full names.
+    pub refs: String,
+    pub subject: String,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Account {
     /// Empty for a new account.
@@ -54,6 +68,14 @@ impl Account {
 struct Saved {
     accounts: Vec<Account>,
     repos: Vec<String>,
+}
+
+impl Saved {
+    /// Every email you commit with, in lowercase.
+    fn emails(&self) -> Vec<String> {
+        let accounts = self.accounts.iter().map(|a| a.email.to_lowercase());
+        accounts.chain([global("user.email").to_lowercase()]).collect()
+    }
 }
 
 #[derive(Serialize)]
@@ -181,14 +203,14 @@ impl Store {
         })
     }
 
-    /// Your commits of the last month per repo, local day and email.
+    /// Your commits of the last `days` per repo, local day and email.
     /// Teammates' commits are left out, because only emails you use are counted.
-    pub fn commits(&self) -> Res<Commits> {
+    pub fn commits(&self, days: u32) -> Res<Commits> {
         let saved = self.read()?;
-        let mut mine: Vec<String> = saved.accounts.iter().map(|a| a.email.to_lowercase()).collect();
-        mine.push(global("user.email").to_lowercase());
+        let mine = saved.emails();
+        let since = format!("--since={days}.days");
         let counts = in_parallel(&saved.repos, |path| {
-            let args = ["log", "--branches", "--since=31.days", "--date=short-local", "--format=%ad %ae"];
+            let args = ["log", "--branches", &since, "--date=short-local", "--format=%ad %ae"];
             // A repo that can't be read already shows its problem in the list.
             let log = git(Some(path), &args).unwrap_or_default().to_lowercase();
             let mut days = BTreeMap::<String, BTreeMap<String, u32>>::new();
@@ -200,6 +222,26 @@ impl Store {
             days
         });
         Ok(saved.repos.into_iter().zip(counts).collect())
+    }
+
+    /// The commits that `commits` counted on one day, newest first.
+    pub fn commits_on(&self, day: &str) -> Res<BTreeMap<String, Vec<Commit>>> {
+        let saved = self.read()?;
+        let mine = saved.emails();
+        let since = format!("--since={day} 00:00");
+        let found = in_parallel(&saved.repos, |path| {
+            let mut commits = log(path, &["--branches", &since]).unwrap_or_default();
+            commits.retain(|c| c.day == day && mine.contains(&c.email));
+            commits
+        });
+        Ok(saved.repos.into_iter().zip(found).filter(|(_, commits)| !commits.is_empty()).collect())
+    }
+
+    /// Everyone's commits on every branch, children before their parents.
+    // shortcut: the latest 3000 commits, load more in steps when someone needs older ones
+    pub fn graph(&self, path: &str) -> Res<Vec<Commit>> {
+        // A repo without commits has no HEAD yet.
+        log(path, &["-n3000", "--date-order", "--branches", "--remotes", "--tags", "--ignore-missing", "HEAD"])
     }
 
     fn inspect(&self, path: &str, accounts: &[Account]) -> Repo {
@@ -506,6 +548,34 @@ fn in_parallel<T: Send>(repos: &[String], work: impl Fn(&str) -> T + Sync) -> Ve
             .collect();
         jobs.into_iter().flat_map(|job| job.join().expect("repo reader panicked")).collect()
     })
+}
+
+fn log(repo: &str, which: &[&str]) -> Res<Vec<Commit>> {
+    let format = [
+        "log",
+        "--no-show-signature",
+        "--decorate=full",
+        "--date=format-local:%Y-%m-%d %H:%M",
+        "--format=%H%x1f%P%x1f%ad%x1f%an%x1f%ae%x1f%D%x1f%s",
+    ];
+    let log = git(Some(repo), &[&format, which].concat())?;
+    let commit = |line: &str| {
+        let mut parts = line.splitn(7, '\x1f').map(String::from);
+        let mut next = || parts.next();
+        let (id, parents, date) = (next()?, next()?, next()?);
+        let (day, time) = date.split_once(' ')?;
+        Some(Commit {
+            id,
+            parents: parents.split_whitespace().map(Into::into).collect(),
+            day: day.into(),
+            time: time.into(),
+            name: next()?,
+            email: next()?.to_lowercase(),
+            refs: next()?,
+            subject: next()?,
+        })
+    };
+    Ok(log.split('\n').filter_map(commit).collect())
 }
 
 fn base_name(path: &str) -> String {
@@ -961,13 +1031,41 @@ mod tests {
         let f = fixture("commits");
         f.store.save_account(account("work")).unwrap();
         f.store.save_account(account("home")).unwrap();
-        assert!(f.store.commits().unwrap()[&f.repo].is_empty());
+        assert!(f.store.commits(31).unwrap()[&f.repo].is_empty());
         for who in ["work", "work", "Home", "teammate"] {
             let author = format!("--author=x <{who}@example.com>");
             git(Some(&f.repo), &["commit", "-q", "--allow-empty", "-m", "x", &author]).unwrap();
         }
-        let day = f.store.commits().unwrap().remove(&f.repo).unwrap().into_values().next().unwrap();
+        let day = f.store.commits(31).unwrap().remove(&f.repo).unwrap().into_values().next().unwrap();
         assert_eq!(day, BTreeMap::from([("work@example.com".into(), 2), ("home@example.com".into(), 1)]));
+    }
+
+    #[test]
+    fn a_day_and_the_graph_list_the_commits() {
+        let f = fixture("graph");
+        assert!(f.store.graph(&f.repo).unwrap().is_empty());
+        f.store.save_account(account("work")).unwrap();
+        let commit = |who: &str, subject: &str| {
+            let author = format!("--author=x <{who}@example.com>");
+            git(Some(&f.repo), &["commit", "-q", "--allow-empty", "-m", subject, &author]).unwrap();
+        };
+        commit("Work", "first");
+        git(Some(&f.repo), &["checkout", "-q", "-b", "side"]).unwrap();
+        commit("teammate", "theirs");
+        git(Some(&f.repo), &["checkout", "-q", "-"]).unwrap();
+        commit("work", "mine \u{1f} odd");
+        git(Some(&f.repo), &["merge", "-q", "--no-ff", "-m", "merge", "side"]).unwrap();
+
+        let graph = f.store.graph(&f.repo).unwrap();
+        assert_eq!(graph.len(), 4);
+        assert_eq!((graph[0].subject.as_str(), graph[0].parents.len()), ("merge", 2));
+        assert!(graph[0].refs.starts_with("HEAD -> refs/heads/"));
+        assert_eq!((graph[3].subject.as_str(), graph[3].email.as_str()), ("first", "work@example.com"));
+
+        let day = f.store.commits_on(&graph[3].day).unwrap().remove(&f.repo).unwrap();
+        let subjects: Vec<_> = day.iter().map(|c| c.subject.as_str()).filter(|s| *s != "merge").collect();
+        assert_eq!(subjects, ["mine \u{1f} odd", "first"]);
+        assert!(f.store.commits_on("2001-01-01").unwrap().is_empty());
     }
 
     #[test]

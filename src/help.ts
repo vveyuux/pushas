@@ -50,7 +50,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'Dots and colors',
       text: [
         'Each column is a day and the dots are your commits, in the color of the account. Orange always means something is worth a look: a commit made with another of your emails, a repo without an account, or an email you have not confirmed.',
-        "Teammates' commits are not counted.",
+        "Click a day to see its repos and commits, then a repo to see its git graph. Teammates' commits show only in the graph.",
       ],
     },
     {
@@ -156,7 +156,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'จุดและสี',
       text: [
         'หนึ่งแถวตั้งคือหนึ่งวัน จุดคือ commit ของคุณตามสีของ account ส่วนสีส้มแปลว่าควรเข้าไปดูเสมอ เช่น commit ด้วยอีเมลอื่นของคุณ repo ที่ยังไม่มี account หรืออีเมลที่ยังไม่ได้ยืนยัน',
-        'Commit ของเพื่อนร่วมทีมไม่ถูกนับ',
+        'กดที่วันไหนก็ได้เพื่อดูว่าทำ repo ไหน commit อะไรบ้าง แล้วกดชื่อ repo เพื่อดู git graph ส่วน commit ของคนอื่นจะเห็นเฉพาะใน graph',
       ],
     },
     {

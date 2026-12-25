@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --experimental-strip-types --test src/activity.test.mjs",
+    "test": "node --experimental-strip-types --test src/*.test.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {

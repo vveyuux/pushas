@@ -3,18 +3,35 @@
   import { cubicOut } from 'svelte/easing'
   import { prefersReducedMotion, Tween } from 'svelte/motion'
   import type { Activity } from './activity'
-  import type { Account } from './api'
+  import type { Account, Commits, Repo } from './api'
+  import DayPanel from './DayPanel.svelte'
   import { glyphs, lit, spell } from './glyphs'
-  import { language, t } from './i18n.svelte'
+  import { commitCount, language, t } from './i18n.svelte'
+  import Segments from './Segments.svelte'
+  import { play } from './sound.svelte'
   import { isDark } from './theme.svelte'
 
   let {
     activity,
+    commits,
+    repos,
     accounts,
     done,
-    total,
     busy,
-  }: { activity: Activity; accounts: Account[]; done: number; total: number; busy: boolean } = $props()
+    year,
+    onyear,
+    ongraph,
+  }: {
+    activity: Activity
+    commits: Commits
+    repos: Repo[]
+    accounts: Account[]
+    done: number
+    busy: boolean
+    year: boolean
+    onyear: (year: boolean) => void
+    ongraph: (repo: Repo, day: string) => void
+  } = $props()
 
   const DAYS = 30
 
@@ -32,6 +49,9 @@
     speed: number
     shown: number
     born: number
+    level: number // how strong its color is
+    square: boolean // a day in the year
+    mark: boolean // some of its commits are wrong
     was: string // its color before it flipped
     flip: number // when it starts to flip to another account
   }
@@ -42,13 +62,19 @@
   let width = $state(0)
   let height = $state(0)
   let hovered = $state(-1)
+  let picked = $state(-1) // the day whose panel is open
   let focus = $state('') // the account pointed at in the legend
 
+  const total = $derived(repos.length)
   const roomy = $derived(width >= 720)
   const pitch = $derived(Math.min(27, (roomy ? width * 0.6 : width) / DAYS))
   const base = $derived(height - pitch * 2) // two rows below it are the reflection
   const rows = $derived(Math.floor(base / pitch))
-  const columns = $derived(total ? DAYS : Math.floor(width / pitch))
+  // The year: one column per week, Sunday on top, today in the last one. A narrow window shows fewer weeks.
+  const weeks = $derived(Math.max(1, Math.min(53, Math.floor(width / 13))))
+  const cell = $derived(Math.min(width / weeks, height / 7))
+  const above = $derived((height - cell * 7) / 2)
+  const columns = $derived(year ? weeks : total ? DAYS : Math.floor(width / pitch))
   const tones = $derived(
     isDark()
       ? { none: '#6b6b74', wrong: '#f0834c', ink: '#f1f1f3', off: '#36363c', word: '#5f5f68' }
@@ -61,29 +87,34 @@
     { key: 'wrong', label: t('Wrong account'), color: tones.wrong },
   ])
 
+  const length = $derived(year ? weeks * 7 - 6 + new Date().getDay() : DAYS)
   const days = $derived(
-    Array.from({ length: DAYS }, (_, i) => {
+    Array.from({ length }, (_, i) => {
       const date = new Date()
       date.setHours(12)
-      date.setDate(date.getDate() - (DAYS - 1 - i))
-      const counts = activity[date.toLocaleDateString('sv')] ?? {} // sv formats as 2026-12-25
+      date.setDate(date.getDate() - (length - 1 - i))
+      const key = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => `${n}`.padStart(2, '0')).join('-')
+      const counts = activity[key] ?? {}
       const parts = groups.map((g) => ({ ...g, count: counts[g.key] ?? 0 })).filter((g) => g.count)
       return {
+        key,
+        date,
         parts,
         sum: parts.reduce((n, g) => n + g.count, 0),
-        name: date.toLocaleDateString(language.now, { weekday: 'short', day: 'numeric', month: 'short' }),
       }
     }),
   )
   const tip = $derived(days[Math.max(0, hovered)])
+  const tipName = $derived(tip.date.toLocaleDateString(language.now, { weekday: 'short', day: 'numeric', month: 'short' }))
   const sum = $derived(days.reduce((n, d) => n + d.sum, 0))
+  const most = $derived(Math.max(1, ...days.map((d) => d.sum)))
   const legend = $derived(
     groups
       .map((g) => ({ ...g, count: days.reduce((n, d) => n + (d.parts.find((p) => p.key === g.key)?.count ?? 0), 0) }))
       .filter((g) => g.count),
   )
   // One dot is one commit until the busiest day no longer fits.
-  const perDot = $derived(Math.max(1, Math.ceil(Math.max(...days.map((d) => d.sum)) / Math.max(1, rows))))
+  const perDot = $derived(Math.max(1, Math.ceil(most / Math.max(1, rows))))
 
   const counted = new Tween(0, { duration: 900, easing: cubicOut })
   $effect(() => {
@@ -97,7 +128,12 @@
   let last = 0
   let sweep = -1e9 // when the last wave of light started
 
-  function put(id: string, dot: Pick<Dot, 'x' | 'y' | 'r' | 'color' | 'key' | 'day' | 'delay' | 'falls'>) {
+  let field = 1 // how much of the unlit grid shows
+  let beam = 0 // lights the grid between a day and its panel
+
+  type Rest = 'x' | 'y' | 'r' | 'color' | 'key' | 'day' | 'delay' | 'falls'
+  function put(id: string, given: Pick<Dot, Rest> & Partial<Dot>) {
+    const dot = { level: 1, square: false, mark: false, ...given }
     const old = dots.get(id)
     if (old) {
       const resting = old.at === old.y
@@ -120,6 +156,7 @@
   function layout() {
     for (const dot of dots.values()) dot.on = false
     if (!total) return name()
+    if (year) return grid()
     days.forEach((d, day) => {
       const order = d.parts.flatMap((g) => Array<(typeof d.parts)[0]>(g.count).fill(g))
       const tall = Math.ceil(d.sum / perDot)
@@ -157,6 +194,27 @@
           falls: false,
         })
       }
+    })
+  }
+
+  /** One square per day. The color is the account with the most commits, with an orange mark if some were wrong. */
+  function grid() {
+    days.forEach(({ parts, sum }, day) => {
+      const main = parts.toSorted((a, b) => b.count - a.count)[0]
+      const [column, row] = [Math.floor(day / 7), day % 7]
+      put(`cell ${days.length - day}`, {
+        x: (column + 0.5) * cell,
+        y: above + (row + 0.5) * cell,
+        r: cell * 0.41,
+        color: main?.color ?? tones.off,
+        key: main?.key ?? 'empty',
+        day,
+        delay: column * 9 + row * 16,
+        falls: false,
+        square: true,
+        mark: main?.key !== 'wrong' && parts.some((p) => p.key === 'wrong'),
+        level: main ? 0.32 + (0.68 * Math.log1p(sum)) / Math.log1p(most) : 0.5,
+      })
     })
   }
 
@@ -203,22 +261,28 @@
     if (waving) moving = true
     const wave = (column: number, row: number) => (waving ? Math.exp(-(((column - crest + row * 0.5) / 2) ** 2)) : 0)
 
+    const toward = (now: number, goal: number) => {
+      if (Math.abs(goal - now) < 0.005) return goal
+      moving = true
+      return now + (goal - now) * ease
+    }
+    field = toward(field, year ? 0 : 1)
+    beam = toward(beam, picked >= 0 && !year ? 1 : 0)
+
     // The unlit grid. Commits land on its dots.
-    pen.fillStyle = tones.off
-    for (let i = 0; i < columns * rows; i++) {
-      const column = i % columns
-      const row = Math.floor(i / columns)
-      const up = wave(column, row)
-      pen.globalAlpha = 0.7 + up * 0.3
+    const across = year ? DAYS : columns
+    for (let i = 0; field && i < across * rows; i++) {
+      const column = i % across
+      const row = Math.floor(i / across)
+      const lead = column === hovered && column !== picked ? 0 : beam * (swell[column] ?? 0) ** 4
+      const up = Math.max(year ? 0 : wave(column, row), lead)
+      pen.fillStyle = lead > 0.1 ? tones.ink : tones.off
+      pen.globalAlpha = field * (0.7 + up * 0.3)
       circle((column + 0.5) * pitch, base - (row + 0.5) * pitch, pitch * (0.07 + up * 0.13))
     }
 
-    for (let day = 0; day < DAYS; day++) {
-      const goal = hovered < 0 ? 0 : Math.exp(-(((day - hovered) / 1.2) ** 2))
-      const now = swell[day] ?? 0
-      swell[day] = Math.abs(goal - now) < 0.005 ? goal : now + (goal - now) * ease
-      if (swell[day] !== goal) moving = true
-    }
+    const near = (day: number, to: number) => (to < 0 ? 0 : year ? +(day === to) : Math.exp(-(((day - to) / 1.2) ** 2)))
+    for (let day = 0; day < days.length; day++) swell[day] = toward(swell[day] ?? 0, Math.max(near(day, picked), near(day, hovered)))
 
     for (const [id, dot] of dots) {
       if (dot.on && time - dot.born < dot.delay && !still) {
@@ -244,20 +308,40 @@
           if (dot.speed) dot.at = dot.y - 0.01
         }
       }
-      const row = Math.round((base - dot.y) / pitch - 0.5)
-      const up = dot.day < 0 ? 0 : (swell[dot.day] ?? 0)
-      const glow = dot.falls ? wave(dot.x / pitch, row) : 0
-      const quiet = (focus && dot.key !== focus) || (hovered >= 0 && dot.day >= 0 && up < 0.05)
-      const alpha = dot.shown * (quiet ? 0.3 : 1)
+      const row = dot.square ? dot.day % 7 : Math.round((base - dot.y) / pitch - 0.5)
+      const up = dot.day < 0 || dot.square !== year ? 0 : (swell[dot.day] ?? 0)
+      const glow = dot.square ? wave(dot.x / cell, row) : dot.falls ? wave(dot.x / pitch, row) : 0
+      const other = focus && (dot.square ? !days[dot.day]?.parts.some((p) => p.key === focus) : dot.key !== focus)
+      const quiet = other || (!dot.square && (hovered >= 0 || picked >= 0) && dot.day >= 0 && up < 0.05)
+      const alpha = dot.shown * (quiet ? 0.3 : 1) * Math.min(1, dot.level + up + glow * 0.4)
       const turn = still ? 1 : Math.min(1, (time - dot.flip) / FLIP)
       if (turn < 1) moving = true
       const over = Math.max(0, turn) * 2 - 1 // -1 to 0 shrinks in the old color, 0 to 1 grows in the new one
       const size = turn >= 1 || turn <= 0 ? 1 : over < 0 ? 1 - (1 + over) ** 2 : 1 + 2.2 * (over - 1) ** 3 + 1.2 * (over - 1) ** 2
       const hop = turn > 0 && turn < 1 ? Math.sin(turn * Math.PI) * pitch * 0.3 : 0
-      const r = dot.r * (0.6 + 0.4 * dot.shown) * (1 + up * 0.3 + glow * 0.25) * Math.max(0, size)
-      const y = dot.at - up * row * 1.6 - hop
       pen.fillStyle = over < 0 ? dot.was : dot.color
       pen.globalAlpha = alpha
+      if (dot.square) {
+        // The square under the pointer turns into a dot with small ones around it.
+        const half = dot.r * dot.shown * (1 - up * 0.22 + glow * 0.12) * Math.max(0, size)
+        pen.beginPath()
+        pen.roundRect(dot.x - half, dot.y - half, half * 2, half * 2, half * (0.42 + 0.58 * up))
+        pen.fill()
+        if (dot.mark) {
+          pen.fillStyle = tones.wrong
+          pen.globalAlpha = dot.shown * (quiet ? 0.3 : 1)
+          circle(dot.x + half * 0.62, dot.y - half * 0.62, cell * 0.15)
+        }
+        if (!up) continue
+        if (dot.day === hovered && !still) moving = true
+        for (let i = 0; i < 8; i++) {
+          const turned = i * (Math.PI / 4) + (still ? 0 : time / 900)
+          circle(dot.x + Math.cos(turned) * cell * 0.46 * up, dot.y + Math.sin(turned) * cell * 0.46 * up, cell * 0.045 * up)
+        }
+        continue
+      }
+      const r = dot.r * (0.6 + 0.4 * dot.shown) * (1 + up * 0.3 + glow * 0.25) * Math.max(0, size)
+      const y = dot.at - up * row * 1.6 - hop
       circle(dot.x, y, r)
       if (dot.falls && total && row < 2) {
         pen.globalAlpha = alpha * (row ? 0.07 : 0.2) * Math.max(0, 1 - (dot.y - dot.at) / 40)
@@ -282,7 +366,7 @@
   })
 
   $effect(() => {
-    void [hovered, busy, focus]
+    void [hovered, picked, busy, focus]
     redraw()
   })
 
@@ -299,33 +383,121 @@
     }
   })
 
-  function hover(event: PointerEvent) {
-    const day = Math.floor(event.offsetX / pitch)
-    hovered = total && day >= 0 && day < DAYS ? day : -1
+  function hover(event: MouseEvent) {
+    const row = Math.floor((event.offsetY - above) / cell)
+    const day = !year ? Math.floor(event.offsetX / pitch) : row >= 0 && row < 7 ? Math.floor(event.offsetX / cell) * 7 + row : -1
+    hovered = day < days.length ? day : -1
+  }
+
+  /** How high the dots of the days around one reach, so nothing that opens above it covers them. */
+  const reach = (from: number, to: number) => {
+    const tall = Math.max(...days.slice(Math.max(0, from), to + 1).map((d) => d.sum))
+    return height - base + Math.min(rows, Math.ceil(tall / perDot)) * pitch * 1.08 + 12
+  }
+  const middle = $derived((year ? (Math.floor(hovered / 7) + 0.5) * cell : (hovered + 0.5) * pitch))
+  const beside = $derived(Math.ceil(84 / pitch))
+
+  let stage: HTMLElement
+  let spot = $state({ x: 0, bottom: 0 })
+
+  function pick(day: number) {
+    if (day === picked || !days[day]?.sum) return void (picked = -1)
+    const box = stage.getBoundingClientRect()
+    spot = {
+      x: box.left + (year ? (Math.floor(day / 7) + 0.5) * cell : (day + 0.5) * pitch),
+      bottom: innerHeight - box.bottom + (year ? height - above + 8 : reach(0, DAYS)),
+    }
+    if (picked < 0) play.tap()
+    else play.tick(day % 11)
+    picked = day
+  }
+
+  /** The nearest day with commits before or after one. */
+  const next = (from: number, by: 1 | -1) => {
+    let day = from + by
+    while (days[day] && !days[day].sum) day += by
+    return days[day] ? day : -1
+  }
+
+  function key(event: KeyboardEvent) {
+    const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (!by) return
+    event.preventDefault()
+    const from = picked >= 0 ? picked : hovered
+    const day = next(from < 0 ? days.length : from, from < 0 ? -1 : by)
+    if (day < 0) return
+    if (picked >= 0) pick(day)
+    else hovered = day
+  }
+
+  // The same day has another place in the other view.
+  function change(next: boolean) {
+    picked = hovered = -1
+    swell.length = 0
+    onyear(next)
   }
 </script>
 
 <figure>
-  <div class="stage" bind:clientWidth={width} bind:clientHeight={height}>
-    <canvas bind:this={canvas} aria-hidden="true" onpointermove={hover} onpointerleave={() => (hovered = -1)}></canvas>
-    {#if hovered >= 0}
+  <div class="stage" bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}>
+    <canvas bind:this={canvas} aria-hidden="true"></canvas>
+    {#if total}
+      <button
+        class="days"
+        style:width="{year ? weeks * cell : DAYS * pitch}px"
+        aria-label="{t('Commits per day')}{hovered >= 0 ? `, ${tipName}: ${commitCount(tip.sum)}` : ''}"
+        aria-expanded={picked >= 0}
+        onpointermove={hover}
+        onpointerleave={() => (hovered = -1)}
+        onblur={() => (hovered = -1)}
+        onkeydown={key}
+        onclick={(e) => {
+          if (e.detail) hover(e) // 0 when it comes from the keyboard
+          pick(hovered)
+        }}
+      ></button>
+    {/if}
+    {#if picked >= 0}
+      <DayPanel
+        day={days[picked].key}
+        {...spot}
+        {commits}
+        {repos}
+        {accounts}
+        before={next(picked, -1) >= 0}
+        after={next(picked, 1) >= 0}
+        onstep={(by) => pick(next(picked, by))}
+        onclose={() => (picked = -1)}
+        ongraph={(repo) => ongraph(repo, days[picked].key)}
+      />
+    {:else if hovered >= 0}
       <div
         class="bubble"
-        style:left="{Math.min(width - 84, Math.max(84, (hovered + 0.5) * pitch))}px"
-        style:bottom="{height - base + Math.min(rows, Math.ceil(tip.sum / perDot)) * pitch * 1.08 + 12}px"
+        style:left="{Math.min(width - 84, Math.max(84, middle))}px"
+        style:bottom="{year ? height - above - (hovered % 7) * cell + 6 : reach(hovered - beside, hovered + beside)}px"
       >
-        <strong>{tip.name}</strong>
+        <strong>{tipName}</strong>
         {#each tip.parts as part (part.key)}
           <span><i style:background={part.color}></i>{part.label}<b>{part.count}</b></span>
         {:else}
           <span>{t('No commits')}</span>
         {/each}
+        {#if tip.sum}<small>{t('Click for details')}</small>{/if}
       </div>
     {/if}
   </div>
   {#if total}
     <figcaption>
-      <p><strong>{sum === 1 ? t('1 commit') : t('{n} commits', { n: sum })}</strong> {t('in the last {n} days', { n: DAYS })}</p>
+      <p><strong>{commitCount(sum)}</strong></p>
+      <Segments
+        label={t('Time shown')}
+        options={[
+          { name: t('30 days'), value: 'month' },
+          { name: weeks > 51 ? t('Year') : t('{n} weeks', { n: weeks }), value: 'year' },
+        ]}
+        value={year ? 'year' : 'month'}
+        onpick={(span, _, i) => (play.tick(i * 4), change(span === 'year'))}
+      />
       <ul onpointerleave={() => (focus = '')}>
         {#each legend as g (g.key)}
           <li class={{ wrong: g.key === 'wrong' }} onpointerenter={() => (focus = g.key)}>
@@ -349,6 +521,21 @@
     inset: 0;
     width: 100%;
     height: 100%;
+  }
+
+  .days {
+    position: absolute;
+    inset: 0 auto 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+  }
+
+  small {
+    margin-top: 3px;
+    font-size: 12px;
+    opacity: 0.65;
   }
 
   .bubble {
@@ -406,6 +593,15 @@
     align-items: center;
     gap: 4px 18px;
     color: var(--quiet);
+  }
+
+  figcaption > :global(.group) {
+    margin-right: -8px;
+    font-size: 13px;
+  }
+
+  figcaption > :global(.group label) {
+    padding: 2px 11px;
   }
 
   p strong {
@@ -467,5 +663,6 @@
     .done {
       display: none;
     }
+
   }
 </style>

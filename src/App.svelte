@@ -10,6 +10,7 @@
   import Dots from './Dots.svelte'
   import Folder from './Folder.svelte'
   import FolderDialog from './FolderDialog.svelte'
+  import GraphDialog from './GraphDialog.svelte'
   import HelpDialog from './HelpDialog.svelte'
   import StorageDialog from './StorageDialog.svelte'
   import Opening from './Opening.svelte'
@@ -34,6 +35,8 @@
   let message = $state<{ text: string; bad: boolean }>()
   let checking = $state('') // the account being checked
   let scanning = $state(false)
+  let graphing = $state<{ repo: Repo; day?: string }>()
+  let year = $state(localStorage.getItem('span') === 'year')
   let filterBox = $state<HTMLInputElement>()
 
   const accounts = $derived(data?.accounts ?? [])
@@ -53,13 +56,19 @@
   let latest = 0
   async function refresh() {
     const turn = ++latest
-    const counting = api.commits()
+    const counting = api.commits(year ? 372 : 31)
     counting.catch(() => {}) // reported below, unless `load` fails first
     const next = await api.load()
     if (turn !== latest) return
     data = next
     const counted = await counting
     if (turn === latest) commits = counted
+  }
+
+  function setYear(next: boolean) {
+    year = next
+    localStorage.setItem('span', next ? 'year' : 'month')
+    if (next) refresh().catch((e) => say(String(e), true)) // the month is already in the year
   }
 
   let hide: ReturnType<typeof setTimeout>
@@ -235,7 +244,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     skip()
-    if ((event.metaKey || event.ctrlKey) && event.key === 'f') {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'f' && !document.querySelector('dialog[open]')) {
       event.preventDefault()
       filterBox?.focus()
     }
@@ -305,7 +314,10 @@
                       </span>
                     {/if}
                   </div>
-                  <button class="remove" aria-label={t('Remove {name} from the list', { name: repo.name })} title={t('Remove from list')} onclick={() => removeRepo(repo)}>
+                  <button class="tool graph" aria-label={t('Git graph of {name}', { name: repo.name })} title={t('Git graph')} onclick={() => (play.tap(), (graphing = { repo }))}>
+                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-7 1.4-7 3.6" /><circle cx="4.5" cy="3.5" r="1.7" /><circle cx="4.5" cy="12.5" r="1.7" /><circle cx="11.5" cy="5.5" r="1.7" /></svg>
+                  </button>
+                  <button class="tool remove" aria-label={t('Remove {name} from the list', { name: repo.name })} title={t('Remove from list')} onclick={() => removeRepo(repo)}>
                     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
                   </button>
                   <Tag
@@ -369,7 +381,17 @@
       </div>
     </main>
 
-    <div class="dots"><Dots {activity} {accounts} done={repos.length - missing} total={repos.length} busy={scanning} /></div>
+    <div class="dots"><Dots
+        {activity}
+        {commits}
+        {repos}
+        {accounts}
+        done={repos.length - missing}
+        busy={scanning}
+        {year}
+        onyear={setYear}
+        ongraph={(repo, day) => (play.tap(), (graphing = { repo, day }))}
+      /></div>
 
     <Dock
       {view}
@@ -402,6 +424,10 @@
 
 {#if helping && data}
   <HelpDialog {accounts} {repos} email={data.default_email} dir={data.dir} onclose={() => (helping = false)} />
+{/if}
+
+{#if graphing && data}
+  <GraphDialog {...graphing} {accounts} email={data.default_email} onclose={() => (graphing = undefined)} />
 {/if}
 
 {#if measuring}
@@ -607,7 +633,7 @@
     text-decoration-color: currentColor;
   }
 
-  .remove {
+  .tool {
     display: grid;
     place-items: center;
     width: 26px;
@@ -616,20 +642,33 @@
     border-radius: 50%;
     background: none;
     color: var(--quiet);
+    transition: opacity 140ms ease, transform 140ms var(--ease-out), background-color 140ms ease;
+  }
+
+  .remove {
     opacity: 0;
   }
 
-  li:hover .remove,
-  .remove:focus-visible {
+  .graph {
+    margin-right: -6px;
+    opacity: 0.5;
+  }
+
+  li:hover .tool,
+  .tool:focus-visible {
     opacity: 1;
   }
 
-  .remove:hover {
+  .tool:hover {
     background: var(--line);
     color: var(--ink);
   }
 
-  .remove svg {
+  .tool:active {
+    transform: scale(0.92);
+  }
+
+  .tool svg {
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;

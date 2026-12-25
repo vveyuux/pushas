@@ -48,9 +48,23 @@ export type Folder = { path: string; name: string; repos: { path: string; name: 
 /** Repo path to local date to how many commits you made that day, by email. */
 export type Commits = Record<string, Record<string, Record<string, number>>>
 
+/** `day` and `time` are local, `refs` are the full names of its branches and tags. */
+export type Commit = {
+  id: string
+  parents: string[]
+  day: string
+  time: string
+  name: string
+  email: string
+  refs: string
+  subject: string
+}
+
 export const api = {
   load: () => invoke<Snapshot>('load'),
-  commits: () => invoke<Commits>('commits'),
+  commits: (days: number) => invoke<Commits>('commits', { days }),
+  commitsOn: (day: string) => invoke<Record<string, Commit[]>>('commits_on', { day }),
+  graph: (path: string) => invoke<Commit[]>('graph', { path }),
   saveAccount: (account: Account) => invoke<string>('save_account', { account }),
   deleteAccount: (id: string) => invoke<void>('delete_account', { id }),
   checkAccount: (id: string) => invoke<string>('check_account', { id }),

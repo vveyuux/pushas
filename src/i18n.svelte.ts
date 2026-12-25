@@ -25,6 +25,8 @@ export const t = (text: Text, values: Values = {}) => fill(language.now === 'th'
 
 export const repoCount = (n: number) => (n === 1 ? t('1 repo') : t('{n} repos', { n }))
 
+export const commitCount = (n: number) => (n === 1 ? t('1 commit') : t('{n} commits', { n }))
+
 const patterns = Object.entries(answers).map(([english, thai]) => {
   const plain = english.replace(/[.*+?^$()|[\]\\]/g, '\\$&')
   return { pattern: new RegExp(`^${plain.replace(/\{(\w+)\}/g, '(?<$1>[^]+?)')}$`), thai }
