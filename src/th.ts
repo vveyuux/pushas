@@ -120,6 +120,11 @@ export const th = {
   Update: 'อัปเดต',
   Later: 'ไว้ก่อน',
   'Update {version} is waiting': 'รออัปเดต {version}',
+  'Check for updates': 'เช็คอัปเดต',
+  'Checking…': 'กำลังเช็ค…',
+  'You have the latest version': 'ใช้เวอร์ชันล่าสุดอยู่แล้ว',
+  "Can't check right now. Try again later.": 'ตอนนี้เช็คไม่ได้ ลองใหม่ทีหลังนะ',
+  'Update to {version}': 'อัปเดตเป็น {version}',
 
   // Dock
   Main: 'เมนูหลัก',

@@ -3,8 +3,27 @@
   import { language, t } from './i18n.svelte'
   import { leave } from './leave'
   import Letter from './Letter.svelte'
+  import { play } from './sound.svelte'
 
-  let { onclose }: { onclose: () => void } = $props()
+  /** `update` is the version that can be installed, empty when there is none. */
+  let { update, oncheck, oninstall, onclose }: { update: string; oncheck: () => Promise<string>; oninstall: () => void; onclose: () => void } =
+    $props()
+
+  let checking = $state(false)
+  let answer = $state('')
+
+  async function check() {
+    play.tap()
+    checking = true
+    answer = ''
+    try {
+      if (await oncheck()) play.success()
+      else answer = t('You have the latest version')
+    } catch {
+      answer = t("Can't check right now. Try again later.")
+    }
+    checking = false
+  }
 
   let list: HTMLElement
   let at = $state(0) // the version being read, shown in dots
@@ -57,7 +76,15 @@
     {/each}
   </div>
 
-  <footer><button class="button main" onclick={onclose}>{t('Done')}</button></footer>
+  <footer>
+    {#if update}
+      <button class="button swap" onclick={oninstall}>{t('Update to {version}', { version: update })}</button>
+    {:else}
+      <button class="button" disabled={checking} onclick={check}>{checking ? t('Checking…') : t('Check for updates')}</button>
+    {/if}
+    <span class="answer" role="status">{#if answer}<span class="swap">{answer}</span>{/if}</span>
+    <button class="button main" onclick={onclose}>{t('Done')}</button>
+  </footer>
 </dialog>
 
 <style>
@@ -156,8 +183,23 @@
 
   footer {
     display: flex;
-    justify-content: flex-end;
+    gap: 12px;
+    align-items: center;
     padding: 14px 24px 20px;
+  }
+
+  footer .button {
+    flex-shrink: 0;
+  }
+
+  .answer {
+    flex: 1;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .answer .swap {
+    white-space: normal;
   }
 
   @keyframes rise {

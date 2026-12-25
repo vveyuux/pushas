@@ -131,8 +131,8 @@
   }
 
   launch()
-  // Without a connection it just asks again next time.
-  api.findUpdate().then((version) => (update = version ?? ''), () => {})
+  const findUpdate = async () => (update = (await api.findUpdate()) ?? '')
+  findUpdate().catch(() => {}) // without a connection it just asks again next time
 
   async function install() {
     play.tap()
@@ -471,7 +471,7 @@
 {/if}
 
 {#if reading}
-  <ChangesDialog onclose={() => (reading = false)} />
+  <ChangesDialog {update} oncheck={findUpdate} oninstall={() => ((reading = false), install())} onclose={() => (reading = false)} />
 {/if}
 
 {#if automating && data}

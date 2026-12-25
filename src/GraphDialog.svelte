@@ -545,12 +545,12 @@
             {/if}
           {/each}
           {#each rows as { commit, i, slot, refs } (commit.id)}
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- No tabindex, so a click leaves the focus on the list. A row that has it takes it along when it scrolls away. -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
             <div
               id="commit-{i}"
               class={['row', { hit: hits.has(i), wrong: keys[i] === 'wrong', merge: commit.parents.length > 1 }]}
               role="option"
-              tabindex="-1"
               aria-selected={i === picked}
               style:top="{slot * ROW}px"
               style:--n={slot - first}

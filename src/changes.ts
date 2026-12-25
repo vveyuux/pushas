@@ -8,9 +8,13 @@ export const changes: Version[] = [
   {
     version: '0.3.0',
     day: '2026-12-26',
+    new: [{ en: 'Check for updates whenever you like, in this window.', th: 'เช็คอัปเดตเองได้ทุกเมื่อในหน้านี้' }],
     better: [
       { en: 'The git graph goes back to the first commit. Scroll down and it reads older ones.', th: 'Git graph ย้อนได้ถึง commit แรก เลื่อนลงไปแล้วอ่านอันเก่ากว่าต่อให้เอง' },
       { en: 'Search in the git graph can look through older commits too.', th: 'ค้นหาใน git graph ย้อนไปหาใน commit ที่เก่ากว่าได้' },
+    ],
+    fixed: [
+      { en: 'The arrow keys in the git graph stopped working after a click and some scrolling.', th: 'คลิกที่ commit ใน git graph แล้วกดลูกศรไปสักพัก ลูกศรจะใช้ไม่ได้' },
     ],
   },
   {

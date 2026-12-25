@@ -127,7 +127,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'Updates',
       text: [
         'When PushAs opens, it looks for a newer version. If there is one, it tells you at the bottom right. Press Update, and it installs the new version, opens again and shows what changed. Press Later, and it waits in green at the top right until you click it.',
-        "It only installs versions signed with PushAs's own key. Your accounts and repos stay as they are. The version you have is at the top right. Click it to see what changed in every version.",
+        "It only installs versions signed with PushAs's own key. Your accounts and repos stay as they are. The version you have is at the top right. Click it to see what changed in every version, or to check for a new one right away.",
       ],
     },
     {
@@ -262,7 +262,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'อัปเดต',
       text: [
         'ทุกครั้งที่เปิด PushAs จะดูว่ามีเวอร์ชันใหม่ไหม ถ้ามีจะบอกที่มุมขวาล่าง กดอัปเดตแล้วมันจะติดตั้ง เปิดใหม่ และขึ้นให้ดูว่ามีอะไรเปลี่ยนบ้าง ถ้ากดไว้ก่อน จะมีตัวหนังสือสีเขียวรออยู่ที่มุมขวาบน พร้อมเมื่อไรค่อยกด',
-        'ติดตั้งเฉพาะเวอร์ชันที่เซ็นด้วย key ของ PushAs เท่านั้น ส่วน account กับ repo ของคุณอยู่เหมือนเดิม เวอร์ชันที่ใช้อยู่ดูได้ที่มุมขวาบน กดเพื่อดูว่าแต่ละเวอร์ชันเปลี่ยนอะไร',
+        'ติดตั้งเฉพาะเวอร์ชันที่เซ็นด้วย key ของ PushAs เท่านั้น ส่วน account กับ repo ของคุณอยู่เหมือนเดิม เวอร์ชันที่ใช้อยู่ดูได้ที่มุมขวาบน กดเพื่อดูว่าแต่ละเวอร์ชันเปลี่ยนอะไร หรือกดเช็คตัวใหม่ได้ทันที',
       ],
     },
     {
