@@ -79,8 +79,9 @@ export const api = {
   load: () => invoke<Snapshot>('load'),
   commits: (days: number) => invoke<Commits>('commits', { days }),
   commitsOn: (day: string) => invoke<Record<string, Commit[]>>('commits_on', { day }),
-  graph: (path: string) => invoke<Commit[]>('graph', { path }),
-  texts: (path: string) => invoke<Record<string, Text>>('texts', { path }),
+  /** Up to 3000 commits after the first `skip`, and what else they say. */
+  graph: (path: string, skip: number) => invoke<Commit[]>('graph', { path, skip }),
+  texts: (path: string, skip: number) => invoke<Record<string, Text>>('texts', { path, skip }),
   detail: (path: string, id: string) => invoke<{ body: string; files: Change[] }>('detail', { path, id }),
   saveAccount: (account: Account) => invoke<string>('save_account', { account }),
   deleteAccount: (id: string) => invoke<void>('delete_account', { id }),

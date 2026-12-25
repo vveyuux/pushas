@@ -26,6 +26,12 @@ test('a branch gets its own lane and gives it back after the merge', () => {
   assert.deepEqual([late.lanes, late.branches], [[1, 0, 0], [1, 0, 0]])
 })
 
+test('older commits do not move the ones above them', () => {
+  const many = Array.from({ length: 400 }, (_, i) => c(`${i}`, `${i + 1 + ((i * 7) % 5)}`, ...(i % 3 ? [] : [`${i + 6 + ((i * 11) % 9)}`])))
+  const [some, all] = [lay(many.slice(0, 250)), lay(many)]
+  assert.deepEqual([some.lanes, some.branches], [all.lanes.slice(0, 250), all.branches.slice(0, 250)])
+})
+
 test('lines never cross a commit of another branch', () => {
   // Busy history: every commit has a parent close by and sometimes a second one further down.
   const many = Array.from({ length: 400 }, (_, i) => c(`${i}`, `${i + 1 + ((i * 7) % 5)}`, ...(i % 3 ? [] : [`${i + 6 + ((i * 11) % 9)}`])))

@@ -68,7 +68,8 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'Click a repo in a day, or the branch icon in the list. Here a color is a branch, not an account, but orange still means the wrong account. Small dots are merges. Click a commit for its description and files, and a file to find every commit that changed it.',
         'Search looks in messages, descriptions, people, days like `2026-12-25`, branches and commit IDs. For a file, type a name with a dot or a slash, like `App.svelte` or `src/`. Enter goes to the next match, Shift+Enter back, Esc clears.',
-        'It shows the latest 3,000 commits. Nothing in your repo changes, unless you press Fix.',
+        'It starts with the latest 3,000 commits and reads older ones when you scroll down. A search looks through the commits it has read. Search older commits goes further back, until it finds something.',
+        'Nothing in your repo changes, unless you press Fix.',
       ],
     },
     {
@@ -202,7 +203,8 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'เปิดได้จากชื่อ repo ในแผงของแต่ละวัน หรือ icon กิ่งไม้ในรายการ ในหน้านี้สีคือ branch ไม่ใช่ account แต่สีส้มยังแปลว่าผิด account เหมือนเดิม จุดเล็กคือ merge กดที่ commit เพื่อดูคำอธิบายกับไฟล์ที่แก้ แล้วกดที่ไฟล์เพื่อหาทุก commit ที่เคยแก้ไฟล์นั้น',
         'ค้นได้จากข้อความ คำอธิบาย ชื่อคน วันที่แบบ `2026-12-25` ชื่อ branch และ ID ของ commit ถ้าจะหาไฟล์ ให้พิมพ์ชื่อที่มีจุดหรือ / เช่น `App.svelte` หรือ `src/` กด Enter ไปอันถัดไป Shift+Enter ย้อนกลับ Esc ล้างคำค้น',
-        'แสดง 3,000 commit ล่าสุด และไม่แก้อะไรใน repo ของคุณ นอกจากคุณกดปุ่มแก้เอง',
+        'เริ่มจาก 3,000 commit ล่าสุด พอเลื่อนลงไปก็อ่านอันเก่ากว่าต่อให้เอง ส่วนการค้นหาดูเฉพาะ commit ที่อ่านมาแล้ว กด “หาใน commit ที่เก่ากว่า” เพื่อย้อนหาต่อจนกว่าจะเจอ',
+        'หน้านี้ไม่แก้อะไรใน repo ของคุณ นอกจากคุณกดปุ่มแก้เอง',
       ],
     },
     {

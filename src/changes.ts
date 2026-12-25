@@ -6,6 +6,14 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.3.0',
+    day: '2026-12-26',
+    better: [
+      { en: 'The git graph goes back to the first commit. Scroll down and it reads older ones.', th: 'Git graph ย้อนได้ถึง commit แรก เลื่อนลงไปแล้วอ่านอันเก่ากว่าต่อให้เอง' },
+      { en: 'Search in the git graph can look through older commits too.', th: 'ค้นหาใน git graph ย้อนไปหาใน commit ที่เก่ากว่าได้' },
+    ],
+  },
+  {
     version: '0.2.0',
     day: '2026-12-26',
     new: [

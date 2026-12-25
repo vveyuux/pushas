@@ -26,13 +26,13 @@ fn commits_on(store: State<Store>, day: String) -> Reply<BTreeMap<String, Vec<Co
 }
 
 #[tauri::command(async)]
-fn graph(store: State<Store>, path: String) -> Reply<Vec<Commit>> {
-    store.graph(&path)
+fn graph(store: State<Store>, path: String, skip: u32) -> Reply<Vec<Commit>> {
+    store.graph(&path, skip)
 }
 
 #[tauri::command(async)]
-fn texts(store: State<Store>, path: String) -> Reply<BTreeMap<String, Text>> {
-    store.texts(&path)
+fn texts(store: State<Store>, path: String, skip: u32) -> Reply<BTreeMap<String, Text>> {
+    store.texts(&path, skip)
 }
 
 #[tauri::command(async)]

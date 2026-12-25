@@ -24,6 +24,7 @@
 
   type Only = 'mine' | 'wrong' | 'plain'
   const ROW = 36
+  const STEP = 3000 // how many commits git hands over at a time
   const PAD = 14
 
   let all = $state.raw<Commit[]>()
@@ -41,6 +42,10 @@
   let query = $state('')
   let only = $state<Record<Only, boolean>>({ mine: false, wrong: false, plain: false })
   let texts = $state.raw<Record<string, Text>>({}) // arrives after the graph
+  let more = $state(false) // git has older commits
+  let coming = $state.raw<Promise<void>>() // the next ones are on their way
+  let ready = $state(false)
+  let hunting = $state(false) // looking for a match in older commits
   let fixable = $state.raw<Fixable>()
   let fixing = $state(false)
   let note = $state<{ text: string; bad?: boolean }>() // how fixing went
@@ -53,6 +58,8 @@
   const own = $derived(all && head ? history(all, head) : [])
   const commits = $derived(scope === 'head' ? own : (all ?? []))
   const plan = $derived(lay(commits, head))
+  // This branch is complete once every line in it has met its parent.
+  const older = $derived(more && (scope === 'all' || plan.edges.some((e) => e.to === commits.length)))
   const keys = $derived(commits.map((c) => (mine.has(c.email) ? keyOf(c.email, account) : 'other')))
   const chosen = $derived(commits[picked])
   // A filter that would keep everything, or nothing, isn't there.
@@ -174,22 +181,75 @@
     calm = setTimeout(() => (fresh = false), 800)
   }
 
-  onMount(async () => {
+  let asked = 0 // how many commits git handed over so far
+  let reading: Promise<unknown> = Promise.resolve() // their texts
+
+  const load = () =>
+    (coming ??= (async () => {
+      const page = await api.graph(repo.path, asked)
+      const before = asked ? all! : []
+      const known = new Set(before.map((c) => c.id)) // a commit made meanwhile moves the others along
+      const next = api.texts(repo.path, asked).then((found) => (texts = { ...texts, ...found }), () => {}) // without it, search still covers the rows
+      reading = Promise.all([reading, next])
+      all = [...before, ...page.filter((c) => !known.has(c.id))]
+      asked += page.length
+      more = page.length === STEP
+    })().finally(() => (coming = undefined)))
+
+  async function loadOlder() {
     try {
-      all = await api.graph(repo.path)
+      await load()
+      return true
+    } catch (e) {
+      more = false
+      note = { text: answer(String(e)), bad: true }
+      return false
+    }
+  }
+
+  // The next ones come before you reach the end.
+  $effect(() => {
+    if (ready && older && !coming && top + height * 3 > sheet.items.length * ROW) loadOlder()
+  })
+
+  /** Goes back until something matches. Pressing again, or another search, stops it. */
+  async function hunt() {
+    play.tap()
+    if (hunting) return void (hunting = false)
+    hunting = true
+    const [from, text] = [commits.length, query]
+    const hit = () => found.find((i) => i >= from)
+    while (hunting && query === text && older && hit() === undefined && (await loadOlder())) {
+      await reading
+      await tick()
+    }
+    if (hunting && query === text && hit() !== undefined) {
+      pick(hit()!)
+      reveal()
+      field?.focus()
+    }
+    hunting = false
+  }
+  $effect(() => () => (hunting = false)) // closed
+
+  onMount(async () => {
+    const find = () => (day ? commits.findIndex((c, i) => c.day === day && keys[i] !== 'other') : commits.findIndex((c) => c.id === head))
+    try {
+      await load()
+      while (day && more && find() < 0 && commits.at(-1)!.day >= day) await load()
     } catch (e) {
       error = answer(String(e))
       return
     }
-    const row = day ? commits.findIndex((c, i) => c.day === day && keys[i] !== 'other') : commits.findIndex((c) => c.id === head)
-    picked = Math.max(0, row)
+    picked = Math.max(0, find())
+    ready = true
     unroll()
     await tick()
     list?.focus()
     // The heading of the day stays in view.
     if (list && picked) list.scrollTop = top = Math.max(0, (sheet.slot[picked] - 2) * ROW)
     api.fixable(repo.path).then((found) => (fixable = found), () => {})
-    texts = await api.texts(repo.path).catch(() => ({})) // without it, search still covers the rows
+    await reading
     if (words.length) seekFrom(start)
   })
 
@@ -262,6 +322,7 @@
 
   async function show(next: 'all' | 'head') {
     const id = chosen?.id
+    hunting = false
     scope = next
     hot = -1
     fresh = false
@@ -316,10 +377,12 @@
       note = { text: t('Fixed {commits}', { commits: commitCount(await api.fix(repo.path)) }) }
       play.success()
       only.wrong = false
-      all = await api.graph(repo.path)
+      while (coming) await coming.catch(() => {})
+      asked = 0
+      await load()
+      picked = Math.min(picked, commits.length - 1)
       onfixed()
       fixable = await api.fixable(repo.path)
-      texts = await api.texts(repo.path)
     } catch (e) {
       note = { text: answer(String(e)), bad: true }
       play.fail()
@@ -387,7 +450,11 @@
         />
         {#if seeking}
           <span class="count" role="status">
-            {found.length ? t('{done} of {total}', { done: found.indexOf(picked) + 1, total: found.length }) : t('No matches')}
+            {hunting
+              ? t('{commits} searched', { commits: commitCount(commits.length) })
+              : found.length
+                ? t('{done} of {total}', { done: found.indexOf(picked) + 1, total: found.length })
+                : t('No matches')}
           </span>
           <button class="round" aria-label={t('Previous match')} title={t('Previous match')} disabled={!found.length} onclick={() => seek(-1)}>
             <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 7.5L6 4l3.5 3.5" /></svg>
@@ -412,6 +479,9 @@
         {#each filters as { key, label, count } (key)}
           <button class={['button chip', key]} aria-pressed={only[key]} onclick={() => toggle(key)}>{label}{#if key === 'wrong'}<span>{count}</span>{/if}</button>
         {/each}
+        {#if seeking && (older || hunting)}
+          <button class="button chip hunt" onclick={hunt}>{hunting ? t('Stop') : t('Search older commits')}</button>
+        {/if}
         {#if note}<span class={['note', { bad: note.bad }]} role="status">{note.text}</span>{/if}
         {#if fixable?.ids.length}
           <button class="button main" disabled={fixing} onclick={fix}>
@@ -424,7 +494,7 @@
 
   {#if error}
     <p class="empty bad">{error}</p>
-  {:else if !all}
+  {:else if !ready}
     <p class="empty wait">{t('Reading the history…')}</p>
   {:else if !commits.length}
     <p class="empty">{t('No commits in this repo yet')}</p>
@@ -498,7 +568,7 @@
             </div>
           {/each}
         </div>
-        {#if all.length === 3000}<p class="end">{t('Showing the latest {n} commits', { n: '3,000' })}</p>{/if}
+        {#if older}<p class="end">{t('Reading older commits…')}</p>{/if}
       </div>
 
       {#if today}
@@ -621,6 +691,10 @@
     height: 8px;
     border-radius: 50%;
     background: var(--alert);
+  }
+
+  .hunt {
+    animation: show 240ms ease;
   }
 
   .note {

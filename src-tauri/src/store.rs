@@ -13,8 +13,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-/// What the graph shows: every branch, children before their parents.
-// shortcut: the latest 3000 commits, load more in steps when someone needs older ones
+/// What the graph shows: every branch, children before their parents. 3000 at a time, `STEP` in GraphDialog knows.
 const GRAPH: [&str; 7] = ["-n3000", "--date-order", "--branches", "--remotes", "--tags", "--ignore-missing", "HEAD"];
 
 pub type Res<T> = Result<T, String>;
@@ -286,15 +285,15 @@ impl Store {
         Ok(saved.repos.into_iter().zip(found).filter(|(_, commits)| !commits.is_empty()).collect())
     }
 
-    /// Everyone's commits. A repo without commits has no HEAD yet, that is why a missing one is ignored.
-    pub fn graph(&self, path: &str) -> Res<Vec<Commit>> {
-        log(path, &GRAPH)
+    /// Everyone's commits after the first `skip`. A repo without commits has no HEAD yet, that is why a missing one is ignored.
+    pub fn graph(&self, path: &str, skip: u32) -> Res<Vec<Commit>> {
+        log(path, &[&[format!("--skip={skip}").as_str()][..], &GRAPH].concat())
     }
 
-    /// Descriptions and file names of the commits in the graph. Slower, so the graph doesn't wait for it.
-    pub fn texts(&self, path: &str) -> Res<BTreeMap<String, Text>> {
+    /// Descriptions and file names of the same commits. Slower, so the graph doesn't wait for it.
+    pub fn texts(&self, path: &str, skip: u32) -> Res<BTreeMap<String, Text>> {
         let format = ["log", "--no-show-signature", "-z", "--name-only", "--no-renames", "--format=%x1e%H%x1f%b%x1f"];
-        let log = git(Some(path), &[&format, &GRAPH[..]].concat())?;
+        let log = git(Some(path), &[&format[..], &[format!("--skip={skip}").as_str()], &GRAPH].concat())?;
         let text = |entry: &str| {
             let (id, rest) = entry.split_once('\x1f')?;
             let (body, files) = rest.rsplit_once('\x1f')?;
@@ -1267,7 +1266,7 @@ mod tests {
     #[test]
     fn a_day_and_the_graph_list_the_commits() {
         let f = fixture("graph");
-        assert!(f.store.graph(&f.repo).unwrap().is_empty());
+        assert!(f.store.graph(&f.repo, 0).unwrap().is_empty());
         f.store.save_account(account("work")).unwrap();
         let commit = |who: &str, subject: &str| {
             let author = format!("--author=x <{who}@example.com>");
@@ -1280,11 +1279,15 @@ mod tests {
         commit("work", "mine \u{1f} odd");
         git(Some(&f.repo), &["merge", "-q", "--no-ff", "-m", "merge", "side"]).unwrap();
 
-        let graph = f.store.graph(&f.repo).unwrap();
+        let graph = f.store.graph(&f.repo, 0).unwrap();
         assert_eq!(graph.len(), 4);
         assert_eq!((graph[0].subject.as_str(), graph[0].parents.len()), ("merge", 2));
         assert!(graph[0].refs.starts_with("HEAD -> refs/heads/"));
         assert_eq!((graph[3].subject.as_str(), graph[3].email.as_str()), ("first", "work@example.com"));
+        let ids = |commits: &[Commit]| commits.iter().map(|c| c.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&f.store.graph(&f.repo, 2).unwrap()), ids(&graph[2..]));
+        assert_eq!(f.store.texts(&f.repo, 3).unwrap().into_keys().collect::<Vec<_>>(), ids(&graph[3..]));
+        assert!(f.store.graph(&f.repo, 4).unwrap().is_empty());
 
         let day = f.store.commits_on(&graph[3].day).unwrap().remove(&f.repo).unwrap();
         let subjects: Vec<_> = day.iter().map(|c| c.subject.as_str()).filter(|s| *s != "merge").collect();
@@ -1295,7 +1298,7 @@ mod tests {
     #[test]
     fn descriptions_and_files_of_commits() {
         let f = fixture("texts");
-        assert!(f.store.texts(&f.repo).unwrap().is_empty());
+        assert!(f.store.texts(&f.repo, 0).unwrap().is_empty());
         let run = |args: &[&str]| git(Some(&f.repo), args).unwrap();
         let write = |name: &str, text: &[u8]| fs::write(Path::new(&f.repo).join(name), text).unwrap();
         run(&["config", "user.name", "x"]);
@@ -1308,9 +1311,9 @@ mod tests {
         write("new.txt", b"one\ntwo\nthree\nFOUR\n");
         run(&["commit", "-qam", "rename"]);
 
-        let graph = f.store.graph(&f.repo).unwrap();
+        let graph = f.store.graph(&f.repo, 0).unwrap();
         let (rename, add) = (&graph[0].id, &graph[1].id);
-        let texts = f.store.texts(&f.repo).unwrap();
+        let texts = f.store.texts(&f.repo, 0).unwrap();
         assert_eq!(texts.len(), 2);
         assert_eq!(texts[add].body, "Why: it was\nmissing.");
         assert_eq!(texts[add].files, ["old name.txt", "ภาพ.bin"]);
@@ -1331,7 +1334,7 @@ mod tests {
         run(&["commit", "-qm", "side"]);
         run(&["checkout", "-q", "-"]);
         run(&["merge", "-q", "--no-ff", "-m", "merge", "side"]);
-        let merge = f.store.detail(&f.repo, &f.store.graph(&f.repo).unwrap()[0].id).unwrap();
+        let merge = f.store.detail(&f.repo, &f.store.graph(&f.repo, 0).unwrap()[0].id).unwrap();
         assert_eq!(merge.files.iter().map(|c| c.path.as_str()).collect::<Vec<_>>(), ["side.txt"]);
 
         assert!(f.store.detail(&f.repo, "--output=x").is_err());
