@@ -445,6 +445,7 @@
       <button
         class="days"
         style:width="{year ? weeks * cell : DAYS * pitch}px"
+        style:cursor={days[hovered]?.sum ? 'pointer' : 'default'}
         aria-label="{t('Commits per day')}{hovered >= 0 ? `, ${tipName}: ${commitCount(tip.sum)}` : ''}"
         aria-expanded={picked >= 0}
         onpointermove={hover}

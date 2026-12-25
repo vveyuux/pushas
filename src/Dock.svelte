@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from './i18n.svelte'
+  import Picker, { type Option } from './Picker.svelte'
   import { play, sound, toggleSound } from './sound.svelte'
 
   let {
@@ -26,6 +27,15 @@
     onhelp: () => void
   } = $props()
 
+  const settings = $derived<Option[]>([
+    { value: 'appearance', label: t('Appearance') },
+    ...(empty ? [] : [{ value: 'storage', label: t('Storage per project') }]),
+    { value: 'sound', label: t('Sound'), note: sound.on ? t('On') : t('Off') },
+    { value: 'help', label: t('How it works') },
+    { value: 'home', label: t('Opening screen') },
+  ])
+  const open: Record<string, () => void> = $derived({ appearance: onappearance, storage: onstorage, sound: toggleSound, help: onhelp, home: onhome })
+
   let nav: HTMLElement
   let marker: HTMLElement
 
@@ -44,9 +54,6 @@
 {/snippet}
 
 <nav bind:this={nav} aria-label={t('Main')}>
-  <button class="tile home" aria-label={t('Opening screen')} onclick={onhome}>
-    {@render icon('', 'M6 3.4v.01M6 6.7v.01M6 10v.01M6 13.3v.01M6 16.6v.01M10 3.4v.01M10 10v.01M13.8 3.4v.01M13.8 6.7v.01M13.8 10v.01')}<span class="tip">{t('Opening screen')}</span>
-  </button>
   <button class="tile all" data-view="all" aria-label={t('All repos')} aria-current={view === 'all'} onclick={() => onview('all')}>
     {@render icon('', 'M4 4h4v4H4zM12 4h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4z')}<span class="tip">{t('All repos')}</span>
   </button>
@@ -62,21 +69,21 @@
     {@render icon('M8 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 16.5c0-3 2.3-4.5 5.5-4.5s5.500 1.500 5.500 4.500', 'M15.500 6v5M13 8.500h5')}<span class="text">{t('Add account')}</span>
     <span class="tip short">{t('Add account')}</span>
   </button>
-  <button class="tile pie" aria-label={t('Storage')} disabled={empty} onclick={onstorage}>
-    {@render icon('M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0z', 'M10 3v7l5 5')}<span class="tip">{t('Storage per project')}</span>
-  </button>
-  <button class="tile palette" aria-label={t('Appearance')} onclick={onappearance}>
-    {@render icon('M10 3a7 7 0 1 0 0 14c1.200 0 1.800-.8 1.800-1.700 0-1.300-1-1.500-1-2.600 0-.9.700-1.500 1.700-1.500H15a2.500 2.500 0 0 0 2-2.600C16.700 5.500 13.700 3 10 3z', 'M6.500 10v.01M8 6.700v.01M12 6.400v.01')}
-    <span class="tip">{t('Appearance')}</span>
-  </button>
-  <button class={['tile speaker', { mute: !sound.on }]} aria-label={t('Sound')} aria-pressed={sound.on} onclick={toggleSound}>
-    {@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.on ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
-    <span class="tip">{sound.on ? t('Turn sound off') : t('Turn sound on')}</span>
-  </button>
-  <button class="tile help" aria-label={t('How it works')} onclick={onhelp}>
-    {@render icon('M10 15.200v.01', 'M7.300 7.600a2.700 2.700 0 1 1 4.100 2.300c-.9.600-1.400 1-1.400 2.100')}
-    <span class="tip">{t('How it works')}</span>
-  </button>
+  <Picker options={settings} value="" label={t('Settings')} onpick={(name) => open[name]()}>
+    {#snippet mark({ value })}
+      <span class={['item', value]}>
+        {#if value === 'appearance'}{@render icon('M10 3a7 7 0 1 0 0 14c1.200 0 1.800-.8 1.800-1.700 0-1.300-1-1.500-1-2.600 0-.9.700-1.500 1.700-1.500H15a2.500 2.500 0 0 0 2-2.600C16.700 5.500 13.700 3 10 3z', 'M6.500 10v.01M8 6.700v.01M12 6.400v.01')}
+        {:else if value === 'storage'}{@render icon('M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0z', 'M10 3v7l5 5')}
+        {:else if value === 'sound'}{@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.on ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
+        {:else if value === 'help'}{@render icon('M10 15.200v.01', 'M7.300 7.600a2.700 2.700 0 1 1 4.100 2.300c-.9.600-1.400 1-1.400 2.100')}
+        {:else}{@render icon('', 'M6 3.4v.01M6 6.7v.01M6 10v.01M6 13.3v.01M6 16.6v.01M10 3.4v.01M10 10v.01M13.8 3.4v.01M13.8 6.7v.01M13.8 10v.01')}{/if}
+      </span>
+    {/snippet}
+    <span class="tile sliders">
+      {@render icon('', 'M3.5 6.5H10M14 6.5h2.5M3.5 13.5H6M10 13.5h6.5M10 6.5a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM6 13.5a2 2 0 1 0 4 0 2 2 0 0 0-4 0z')}
+      <span class="tip">{t('Settings')}</span>
+    </span>
+  </Picker>
   <span class="marker" bind:this={marker}></span>
 </nav>
 
@@ -130,6 +137,39 @@
     opacity: 0.5;
   }
 
+  .item {
+    display: grid;
+  }
+
+  .item svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+
+  .sliders {
+    width: 40px;
+  }
+
+  /* Its menu opens where the name would be. */
+  :global([aria-expanded='true']) .sliders .tip {
+    opacity: 0;
+  }
+
+  :global([aria-expanded='true']) .sliders {
+    background: var(--tile-hover);
+  }
+
+  :global([aria-expanded='true']) .sliders .moves {
+    transform: rotate(180deg);
+  }
+
+  nav :global(.trigger) {
+    border-radius: 12px;
+  }
+
   .tile svg {
     fill: none;
     stroke: currentColor;
@@ -150,7 +190,7 @@
   }
 
   /* A P made of dots. */
-  .home path {
+  .item.home path {
     stroke-width: 2.7;
   }
 
@@ -159,7 +199,7 @@
     stroke-dasharray: 0.1 3.98;
   }
 
-  .pie .moves {
+  .storage .moves {
     transform-box: view-box;
     transform-origin: 10px 10px;
   }
@@ -194,7 +234,8 @@
   }
 
   .tile:hover .tip,
-  .tile:focus-visible .tip {
+  .tile:focus-visible .tip,
+  :global(:focus-visible) .sliders .tip {
     opacity: 1;
     transform: none;
   }
@@ -203,7 +244,7 @@
     display: none;
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 500px) {
     nav {
       gap: 7px;
       margin: 10px 0 12px;
@@ -220,25 +261,16 @@
     .wide {
       padding: 0;
     }
-
-    /* The names at the ends stay inside the window. */
-    .home .tip {
-      left: 0;
-    }
-
-    .help .tip {
-      right: 0;
-    }
   }
 
   @media (max-width: 420px) {
     nav {
-      gap: 4px;
+      gap: 5px;
       padding: 7px;
     }
 
     .tile {
-      min-width: 34px;
+      min-width: 36px;
     }
   }
 
@@ -252,15 +284,13 @@
       transform: rotate(90deg);
     }
 
-    .palette:hover .moves,
     .none:hover .moves,
-    .pie:hover .moves {
+    .sliders:hover .moves,
+    :global([role='option']:hover) :is(.appearance, .storage) .moves {
       transform: rotate(180deg);
     }
 
-    .home:hover .moves,
-    .help:hover .moves,
-    .speaker:hover .moves {
+    :global([role='option']:hover) :is(.sound, .help, .home) .moves {
       transform: scale(1.18);
     }
   }

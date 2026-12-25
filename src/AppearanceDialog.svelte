@@ -266,6 +266,11 @@
     gap: 24px;
   }
 
+  /* A row of its own, so shorter words in another language never pull the next section up. */
+  .pair section:first-child {
+    flex: 1 0 100%;
+  }
+
   footer {
     display: flex;
     align-items: center;

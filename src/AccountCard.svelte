@@ -313,6 +313,15 @@
     -webkit-user-select: text;
   }
 
+  /* A shade over the card, so they stand out on every account color. */
+  .more > :global(.button:not(.main)) {
+    background-color: color-mix(in srgb, var(--ink) 13%, transparent);
+  }
+
+  .more > :global(.button:not(.main):hover:not(:disabled)) {
+    background-color: color-mix(in srgb, var(--ink) 21%, transparent);
+  }
+
   .danger {
     color: var(--alert-text);
   }

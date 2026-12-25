@@ -19,9 +19,9 @@ The dots under the list are your commits, one column per day, in the color of th
 
 **Appearance** sets the theme, the background, the app icon and the language, English or Thai. The theme follows your computer until you change it. The icon you pick shows only while PushAs is open.
 
-The dock also turns the sound on and off.
+These are in **Settings**, the last button in the dock, together with the sound and the opening screen.
 
-**How it works**, the question mark in the dock, answers the common questions with your own repos as the example.
+**How it works**, also in Settings, answers the common questions with your own repos as the example.
 
 ## Submodules, agents and gh
 

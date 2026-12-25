@@ -279,7 +279,7 @@
 
   <!-- Clicking the bar skips to the end. -->
   <div class="bar" bind:clientWidth={width} bind:clientHeight={height}>
-    <canvas bind:this={canvas} aria-hidden="true" onclick={finish} onpointermove={point} onpointerleave={() => ((pointer.on = false), (active = -1))}></canvas>
+    <canvas bind:this={canvas} aria-hidden="true" style:cursor={phase === 'running' ? 'pointer' : null} onclick={finish} onpointermove={point} onpointerleave={() => ((pointer.on = false), (active = -1))}></canvas>
   </div>
 
   <ul aria-busy={phase !== 'done'}>

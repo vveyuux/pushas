@@ -102,12 +102,12 @@ export const th = {
   'All repos': 'Repo ทั้งหมด',
   'Without an account': 'ยังไม่มี account',
   'Add folder': 'เพิ่ม folder',
-  Storage: 'พื้นที่',
   'Storage per project': 'พื้นที่ของแต่ละโปรเจกต์',
+  Settings: 'ตั้งค่า',
+  On: 'เปิด',
+  Off: 'ปิด',
   Appearance: 'หน้าตา',
   Sound: 'เสียง',
-  'Turn sound off': 'ปิดเสียง',
-  'Turn sound on': 'เปิดเสียง',
   'How it works': 'วิธีทำงาน',
 
   // Commits per day
