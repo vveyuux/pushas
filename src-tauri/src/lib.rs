@@ -120,7 +120,24 @@ async fn find_update(app: AppHandle) -> Reply<Option<String>> {
 async fn install_update(app: AppHandle) -> Reply<()> {
     let update = newer(&app).await?.ok_or("There's no newer version any more.")?;
     update.download_and_install(|_, _| {}, || {}).await.map_err(|e| format!("Can't update: {e}"))?;
+    #[cfg(target_os = "macos")]
+    if reopen_when_closed().is_ok() {
+        app.cleanup_before_exit();
+        std::process::exit(0);
+    }
     app.restart()
+}
+
+/// `restart` opens the new version while this one still runs, so the Dock gives it an icon of its own.
+#[cfg(target_os = "macos")]
+fn reopen_when_closed() -> std::io::Result<()> {
+    use std::os::unix::process::CommandExt;
+    let exe = std::env::current_exe()?;
+    let bundle = exe.ancestors().nth(3).ok_or(std::io::ErrorKind::NotFound)?; // PushAs.app/Contents/MacOS/pushas
+    let script = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; open "$1" || { sleep 1; open "$1"; }"#;
+    let pid = std::process::id().to_string();
+    std::process::Command::new("/bin/sh").args(["-c", script, &pid]).arg(bundle).process_group(0).spawn()?;
+    Ok(())
 }
 
 /// Not `async`: macOS only lets the main thread touch the Dock icon.

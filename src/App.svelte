@@ -132,7 +132,12 @@
 
   launch()
   const findUpdate = async () => (update = (await api.findUpdate()) ?? '')
-  findUpdate().catch(() => {}) // without a connection it just asks again next time
+  const look = () => findUpdate().catch(() => {}) // without a connection it just asks again next time
+  look()
+  $effect(() => {
+    const timer = setInterval(look, 3600_000)
+    return () => clearInterval(timer)
+  })
 
   async function install() {
     play.tap()

@@ -541,7 +541,7 @@
 
           {#each seen as { item, slot } (item)}
             {#if typeof item === 'string'}
-              <h3 class={{ asked: item === day }} style:top="{slot * ROW}px" style:--n={slot - first}><span>{long(item)}</span></h3>
+              <h3 class={{ asked: item === day, under: item === today }} style:top="{slot * ROW}px" style:--n={slot - first}><span>{long(item)}</span></h3>
             {/if}
           {/each}
           {#each rows as { commit, i, slot, refs } (commit.id)}
@@ -887,6 +887,11 @@
     border-radius: 999px;
     background: var(--ink);
     color: var(--on-ink);
+  }
+
+  /* The one that stays at the top covers it, but not to the pixel. Screen readers still get this one. */
+  .under > span {
+    opacity: 0;
   }
 
   /* The day at the top stays while its commits scroll by. */

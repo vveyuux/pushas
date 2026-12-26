@@ -38,6 +38,8 @@ jobs:
       - run: cargo test
         working-directory: src-tauri
       - run: pnpm tauri build
+        env:
+          TAURI_BUNDLER_DMG_IGNORE_CI: true # or the Mac installer gets no picture
       - uses: actions/upload-artifact@v4
         with:
           name: PushAs-${{ runner.os }}

@@ -6,6 +6,19 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.3.1',
+    day: '2026-12-26',
+    better: [
+      { en: 'PushAs looks for updates every hour, not only when it opens.', th: 'PushAs เช็คอัปเดตทุกชั่วโมง ไม่ใช่แค่ตอนเปิด' },
+      { en: 'A nicer window when you install it on a Mac.', th: 'หน้าต่างติดตั้งบน Mac สวยขึ้น' },
+    ],
+    fixed: [
+      { en: 'After an update, the Mac Dock showed PushAs twice. From the next update on it stays one icon.', th: 'อัปเดตแล้วมี PushAs สอง icon ใน Dock ของ Mac ตั้งแต่อัปเดตครั้งหน้าจะเหลืออันเดียว' },
+      { en: 'The settings button now turns smoothly into a cross.', th: 'ปุ่มตั้งค่าเปลี่ยนเป็นกากบาทแบบลื่นๆ แล้ว' },
+      { en: 'A second date showed under the one at the top of the git graph.', th: 'วันที่ด้านบนของ git graph มีอีกอันซ้อนอยู่ข้างใต้' },
+    ],
+  },
+  {
     version: '0.3.0',
     day: '2026-12-26',
     new: [{ en: 'Check for updates whenever you like, in this window.', th: 'เช็คอัปเดตเองได้ทุกเมื่อในหน้านี้' }],

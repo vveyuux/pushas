@@ -110,8 +110,12 @@
       </span>
     {/snippet}
     <span class="tile sliders">
-      {@render icon('', 'M3.5 6.5H10M14 6.5h2.5M3.5 13.5H6M10 13.5h6.5M10 6.5a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM6 13.5a2 2 0 1 0 4 0 2 2 0 0 0-4 0z')}
-      <svg class="cross" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+        <g class="moves">
+          <path class="rail" d="M3.5 6.5h13" /><path class="rail low" d="M3.5 13.5h13" />
+          <circle class="knob" cx="12" cy="6.5" r="2" /><circle class="knob" cx="8" cy="13.5" r="2" />
+        </g>
+      </svg>
       <span class="tip">{t('Settings')}</span>
     </span>
   </Picker>
@@ -193,26 +197,37 @@
     background: var(--tile-hover);
   }
 
-  /* The sliders turn into a cross while the menu is open. */
-  .sliders .moves,
-  .cross {
-    transition: transform 320ms var(--ease-out), opacity 160ms ease;
+  /* While the menu is open the knobs are gone and the two rails cross each other. */
+  .rail {
+    stroke-dasharray: 6.5 4 6.5; /* the gap is where the knob sits */
+    transform-box: view-box;
+    transform-origin: 10px 6.5px;
+    transition: transform 380ms var(--ease-out), stroke-dasharray 380ms var(--ease-out);
   }
 
-  .sliders .cross {
-    position: absolute;
+  .low {
+    stroke-dasharray: 2.5 4 6.5;
+    transform-origin: 10px 13.5px;
+  }
+
+  .knob {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 380ms var(--ease-out), opacity 160ms ease;
+  }
+
+  :global([aria-expanded='true']) .rail {
+    stroke-dasharray: 6.5 0 6.5;
+    transform: translateY(3.5px) rotate(45deg);
+  }
+
+  :global([aria-expanded='true']) .low {
+    transform: translateY(-3.5px) rotate(-45deg);
+  }
+
+  :global([aria-expanded='true']) .knob {
     opacity: 0;
-    transform: rotate(-90deg) scale(0.5);
-  }
-
-  :global([aria-expanded='true']) .tile.sliders .moves {
-    opacity: 0;
-    transform: rotate(90deg) scale(0.5);
-  }
-
-  :global([aria-expanded='true']) .tile.sliders .cross {
-    opacity: 1;
-    transform: none;
+    transform: scale(0.2);
   }
 
   nav :global(.trigger.trigger) {
@@ -338,8 +353,10 @@
       transform: rotate(90deg);
     }
 
+    /* Open, it stays turned, so the cross doesn't spin when the pointer leaves. */
     .none:hover .moves,
-    .sliders:hover .moves {
+    .sliders:hover .moves,
+    :global([aria-expanded='true']) .sliders .moves {
       transform: rotate(180deg);
     }
 
@@ -377,9 +394,12 @@
 
     .marker,
     .tip,
-    .sliders .moves,
-    .cross {
+    .knob {
       transition: opacity 140ms ease;
+    }
+
+    .rail {
+      transition: none;
     }
   }
 </style>
