@@ -297,7 +297,9 @@
   const news = () => (play.tap(), (reading = true))
 
   function show(next: string) {
-    play.tap()
+    const folder = (name: string) => accounts.some((a) => a.id === name)
+    if (folder(next) || folder(view)) play.folder(folder(next))
+    else play.tap()
     view = next
     message = undefined
   }
@@ -334,6 +336,13 @@
     view = id
   }
 
+  /** Every key sounds when it goes in. The ones that stay in and the chart have a sound of their own. */
+  function onpointerdown(event: PointerEvent) {
+    skip()
+    unlock()
+    if (!event.button && (event.target as Element).closest('button:enabled:not([role=switch], [aria-pressed], .days, .tick)')) play.press()
+  }
+
   function onkeydown(event: KeyboardEvent) {
     skip()
     if (away && event.key === 'Escape') enter()
@@ -345,7 +354,7 @@
 </script>
 
 <!-- Repos can change in a terminal while PushAs is in the background. -->
-<svelte:window {onkeydown} onpointerdown={() => (skip(), unlock())} onfocus={() => refresh().catch(() => {})} />
+<svelte:window {onkeydown} {onpointerdown} onfocus={() => refresh().catch(() => {})} />
 
 {#if scene !== 'gone'}
   <Opening {scene} first={step === 3 ? 'YOUR' : 'PUSH AS'} {words} room={step === 4 ? 440 : step > 1 || (step && accounts.length) ? 270 : 230} joined={step === 2 && !!joined?.username}>
@@ -672,8 +681,8 @@
     flex-direction: column;
     padding: 18px;
     border-radius: 24px;
-    background: var(--panel);
-    box-shadow: 0 0 0 1px var(--edge), 0 18px 48px rgb(28 28 30 / 0.12);
+    background: var(--panel) var(--sheet);
+    box-shadow: var(--plate);
     transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out);
   }
 
@@ -706,10 +715,17 @@
     padding: 3px 11px;
     border: 0;
     border-radius: 999px;
-    background: var(--alert-well);
+    background: var(--alert-well) var(--sheen);
+    box-shadow: var(--key);
     color: var(--alert-text);
     font-size: 13px;
     white-space: nowrap;
+    transition: box-shadow 140ms ease, transform 140ms var(--ease-out);
+  }
+
+  .pill:active {
+    box-shadow: var(--pressed);
+    transform: translateY(1px);
   }
 
   .pill::before {
@@ -718,6 +734,7 @@
     height: 7px;
     border-radius: 50%;
     background: var(--alert);
+    box-shadow: var(--led), 0 0 7px var(--alert);
   }
 
   header .field {
@@ -726,17 +743,13 @@
     margin-left: auto;
     padding-block: 6px;
     border-radius: 999px;
-    background: var(--card);
-  }
-
-  header > :global(.choice) {
-    background-color: var(--card);
   }
 
   .spot {
     width: 10px;
     height: 10px;
     border-radius: 50%;
+    box-shadow: var(--led);
   }
 
   .cards {
@@ -751,8 +764,8 @@
     min-width: 0;
     overflow-y: auto;
     border-radius: 16px;
-    background: var(--card);
-    box-shadow: 0 1px 2px rgb(28 28 30 / 0.05);
+    background: var(--well);
+    box-shadow: var(--well-shadow);
   }
 
   aside {
@@ -867,12 +880,14 @@
   }
 
   .tool:hover {
-    background: var(--line);
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
     color: var(--ink);
   }
 
   .tool:active {
-    transform: scale(0.92);
+    box-shadow: var(--pressed);
+    transform: translateY(1px);
   }
 
   .tool svg {

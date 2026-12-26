@@ -134,11 +134,14 @@ export const th = {
   'Add folder': 'เพิ่ม folder',
   'Storage per project': 'พื้นที่ของแต่ละโปรเจกต์',
   Settings: 'ตั้งค่า',
-  On: 'เปิด',
   Off: 'ปิด',
   Appearance: 'หน้าตา',
   Sound: 'เสียง',
   Volume: 'ระดับเสียง',
+  'Sound style': 'แบบเสียง',
+  Amp: 'แอมป์',
+  Click: 'คลิก',
+  Wood: 'ไม้',
   'How it works': 'วิธีทำงาน',
 
   // Commits per day

@@ -3,7 +3,6 @@
   import { api, type Account } from './api'
   import { answer, t } from './i18n.svelte'
   import { leave } from './leave'
-  import Segments from './Segments.svelte'
   import { play } from './sound.svelte'
   import Tag from './Tag.svelte'
 
@@ -87,15 +86,13 @@
           : t('Git refuses to commit in a repo that has no account yet.')}
       </span>
     </div>
-    <Segments
-      label={t('Stop commits without an account')}
-      options={[
-        { name: t('Off'), value: 'off' },
-        { name: t('On'), value: 'on' },
-      ]}
-      value={guard ? 'on' : 'off'}
-      onpick={(next, _, i) => (play.tick(i * 4), run(() => api.setGuard(next === 'on')))}
-    />
+    <button
+      class="switch"
+      role="switch"
+      aria-checked={guard}
+      aria-label={t('Stop commits without an account')}
+      onclick={() => (play.flip(!guard), run(() => api.setGuard(!guard)))}
+    ></button>
   </div>
 
   <footer>
@@ -171,6 +168,61 @@
     margin-top: 30px;
   }
 
+  .switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 62px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+    transition: background-color 200ms ease;
+  }
+
+  .switch[aria-checked='true'] {
+    background-color: var(--tint);
+  }
+
+  /* The cap, with a light in it. */
+  .switch::before,
+  .switch::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    transition: transform 260ms var(--ease-out), width 160ms var(--ease-out), background-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  .switch::before {
+    top: 3px;
+    left: 3px;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: light-dark(#f4f4f7, #6a6a73) var(--sheen);
+    box-shadow: var(--key);
+  }
+
+  .switch::after {
+    top: 13px;
+    left: 13px;
+    width: 8px;
+    height: 8px;
+    background: var(--well);
+    box-shadow: inset 0 1px 2px var(--dusk);
+  }
+
+  .switch[aria-checked='true']::before,
+  .switch[aria-checked='true']::after {
+    transform: translateX(28px);
+  }
+
+  .switch[aria-checked='true']::after {
+    background: color-mix(in oklab, var(--tint) 88%, #fff);
+    box-shadow: var(--led), 0 0 7px var(--tint);
+  }
+
   footer {
     display: flex;
     gap: 16px;
@@ -206,6 +258,11 @@
   @media (prefers-reduced-motion: reduce) {
     li {
       animation: none;
+    }
+
+    .switch::before,
+    .switch::after {
+      transition: none;
     }
   }
 </style>

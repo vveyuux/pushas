@@ -56,9 +56,10 @@
     height: 32px;
     padding: 0 14px 0 12px;
     border-radius: 16px;
-    background: var(--well);
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
     font-weight: 500;
-    transition: background-color 140ms ease, transform 140ms var(--ease-out);
+    transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--ease-out);
   }
 
   .empty {
@@ -80,6 +81,7 @@
     width: 10px;
     height: 10px;
     background: var(--color);
+    box-shadow: var(--led), 0 0 7px color-mix(in srgb, var(--color) 70%, transparent);
     transition: background-color 180ms ease;
   }
 
@@ -99,7 +101,12 @@
   }
 
   .tag:hover {
-    background: var(--line);
+    background-color: var(--tile-hover);
+  }
+
+  .tag:active,
+  :global([aria-expanded='true']) > .tag {
+    box-shadow: var(--pressed);
   }
 
   .spot {
@@ -107,6 +114,7 @@
     height: 10px;
     border-radius: 50%;
     background: var(--color);
+    box-shadow: var(--led);
   }
 
   @media (prefers-reduced-motion: reduce) {

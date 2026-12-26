@@ -185,9 +185,9 @@
     overflow: visible;
     border: 0;
     border-radius: 20px;
-    background: var(--card);
+    background: var(--card) var(--sheet);
     color: var(--ink);
-    box-shadow: 0 0 0 1px var(--line), 0 22px 60px rgb(20 20 22 / 0.36);
+    box-shadow: var(--float);
   }
 
   .panel:popover-open {
@@ -214,13 +214,13 @@
     height: 14px;
     border-radius: 0 0 4px;
     background: var(--card);
-    box-shadow: 1px 1px 0 var(--line);
+    box-shadow: 1px 1px 0 var(--rim);
   }
 
   header {
     position: relative;
     display: flex;
-    gap: 4px;
+    gap: 8px;
     align-items: center;
     padding: 16px 14px 12px 20px;
   }
@@ -254,18 +254,19 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: none;
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
     color: var(--quiet);
-    transition: background-color 140ms ease, transform 140ms var(--ease-out), opacity 140ms ease;
+    transition: background-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
   }
 
   .round:hover:not(:disabled) {
-    background: var(--well);
+    background-color: var(--tile-hover);
     color: var(--ink);
   }
 
   .round:active:not(:disabled) {
-    transform: scale(0.92);
+    box-shadow: var(--pressed);
   }
 
   .round:disabled {
@@ -310,7 +311,7 @@
   }
 
   .repo:hover {
-    background: var(--well);
+    background: var(--hover);
   }
 
   .name {
@@ -388,6 +389,7 @@
     margin-left: -3px;
     border-radius: 50%;
     background: var(--dot, var(--line));
+    box-shadow: var(--led);
   }
 
   li::after {
@@ -443,7 +445,7 @@
   }
 
   .more:hover {
-    background: var(--well);
+    background: var(--hover);
     color: var(--ink);
   }
 

@@ -173,9 +173,9 @@
     overflow: hidden auto;
     border: 0;
     border-radius: 16px;
-    background: var(--card);
+    background: var(--card) var(--sheet);
     color: var(--ink);
-    box-shadow: 0 0 0 1px var(--line), 0 18px 44px rgb(20 20 22 / 0.34);
+    box-shadow: var(--float);
     font-size: 14px;
     font-weight: 400;
     opacity: 0;
@@ -197,6 +197,7 @@
     height: 38px;
     border-radius: 10px;
     background: var(--well);
+    box-shadow: var(--well-shadow);
     transition: transform 160ms var(--ease-out);
   }
 

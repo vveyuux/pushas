@@ -87,6 +87,10 @@
       { from: t('Permission denied'), to: t('Key not on the host yet'), color: alert },
       { from: t('No answer'), to: t('Stops after 20 seconds'), color: alert },
     ],
+    look: [
+      { from: t('Appearance'), to: t('App icon'), note: t('Background'), color: first.color },
+      { from: t('Sound'), to: t('Volume'), note: t('Sound style'), color: second.color },
+    ],
     storage: [
       { from: t('Dependencies and builds'), to: t('Can be made again'), color: first.color },
       { from: t('Git history'), to: t('Only on this computer until you push'), color: second.color },
@@ -143,7 +147,7 @@
   </div>
 
   <div class="page">
-    <div class="stage">
+    <div class="stage screen">
       {#key topic}
         <ul>
           {#each pictures[topic.id] as lane, i (i)}
@@ -182,7 +186,7 @@
           { name: 'ไทย', value: 'th' },
         ]}
         value={language.now}
-        onpick={(next, from, i) => (play.tick(i * 5), setLanguage(next, from))}
+        onpick={setLanguage}
       />
       <button class="button main" onclick={onclose}>{t('Done')}</button>
     </footer>
@@ -209,7 +213,8 @@
     gap: 14px;
     width: 236px;
     padding: 20px 0 0 12px;
-    background: var(--panel);
+    background: var(--panel) var(--sheet);
+    box-shadow: 1px 0 0 var(--rim), 2px 0 0 var(--hi);
   }
 
   h2 {
@@ -222,7 +227,7 @@
     flex: 1;
     flex-direction: column;
     gap: 1px;
-    padding-bottom: 14px;
+    padding: 1px 1px 14px;
     overflow-y: auto;
     scrollbar-gutter: stable;
   }
@@ -255,7 +260,8 @@
     top: 0;
     left: 0;
     border-radius: 10px;
-    background: var(--well);
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
     transition: transform 320ms var(--ease-out), width 320ms var(--ease-out), height 320ms var(--ease-out);
   }
 
@@ -270,11 +276,10 @@
     display: grid;
     flex-shrink: 0;
     align-items: center;
-    height: 206px;
-    padding: 0 24px;
-    background:
-      radial-gradient(60% 90% at 50% 110%, var(--glow), transparent),
-      var(--desk);
+    height: 200px;
+    margin: 14px 14px 0;
+    padding: 0 20px;
+    border-radius: 14px;
   }
 
   ul {
@@ -439,8 +444,9 @@
     }
 
     .stage {
-      height: 176px;
-      padding: 0 16px;
+      height: 172px;
+      margin: 4px 12px 0;
+      padding: 0 14px;
     }
 
     ul {

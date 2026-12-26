@@ -20,7 +20,7 @@
   let height = $state(0)
   // A rounded sheet with a tab on the left.
   const shape = $derived(
-    `path('M0 16 Q0 0 16 0 H82 C98 0 100 20 118 20 H${width - 16} Q${width} 20 ${width} 36 V${height - 16} Q${width} ${height} ${width - 16} ${height} H16 Q0 ${height} 0 ${height - 16} Z')`,
+    `M0 16 Q0 0 16 0 H82 C98 0 100 20 118 20 H${width - 16} Q${width} 20 ${width} 36 V${height - 16} Q${width} ${height} ${width - 16} ${height} H16 Q0 ${height} 0 ${height - 16} Z`,
   )
 </script>
 
@@ -32,7 +32,10 @@
       <span class="name">{paper.name}</span>
     </span>
   {/each}
-  <span class="front" bind:clientWidth={width} bind:clientHeight={height} style:clip-path={shape}></span>
+  <svg class="shade" aria-hidden="true"><path d={shape} /></svg>
+  <span class="front" bind:clientWidth={width} bind:clientHeight={height} style:clip-path="path('{shape}')">
+    <svg aria-hidden="true"><path d={shape} /></svg>
+  </span>
   <span class="content">{@render children()}</span>
 </span>
 
@@ -49,6 +52,7 @@
 
   .back,
   .paper,
+  .shade,
   .front {
     position: absolute;
   }
@@ -56,8 +60,8 @@
   .back {
     inset: 20px 0 0;
     border-radius: 16px;
-    background: var(--back, light-dark(#e4e4e8, #3a3a40));
-    box-shadow: 0 10px 24px rgb(28 28 30 / 0.16);
+    background: var(--back, light-dark(#e4e4e8, #3a3a40)) var(--sheen);
+    box-shadow: var(--key), 0 16px 26px -10px var(--dusk);
   }
 
   .paper {
@@ -69,6 +73,7 @@
     padding: 9px 10px;
     overflow: hidden;
     border-radius: 11px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32);
     /* No outline: the shades tell the papers apart, and they fade out behind the front. */
     -webkit-mask-image: linear-gradient(#000 45%, transparent 92%);
     mask-image: linear-gradient(#000 45%, transparent 92%);
@@ -100,11 +105,43 @@
   .front {
     z-index: 3;
     inset: 38px 0 0;
-    background: var(--glass, color-mix(in srgb, var(--card) 58%, transparent));
+    background: var(--glass, color-mix(in srgb, var(--card) 58%, transparent)) linear-gradient(var(--shine, light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1))), transparent 62%);
     -webkit-backdrop-filter: blur(9px);
     backdrop-filter: blur(9px);
     transform-origin: 50% 100%;
     transition: transform 280ms var(--ease-out), background-color 180ms ease;
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+  }
+
+  /* The light on the edge of the plastic, half of it is cut off. */
+  .front path {
+    stroke: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.34));
+    stroke-width: 2;
+  }
+
+  .front svg {
+    display: block;
+    -webkit-mask-image: linear-gradient(#000, rgb(0 0 0 / 0.25) 60%);
+    mask-image: linear-gradient(#000, rgb(0 0 0 / 0.25) 60%);
+  }
+
+  /* What the front throws on the papers. */
+  .shade {
+    inset: 38px 0 0;
+    z-index: 3;
+    height: calc(100% - 38px);
+    stroke: rgb(0 0 0 / 0.34);
+    stroke-width: 5;
+    filter: blur(3px);
+    clip-path: inset(-12px 15px 40% 15px);
+    transform-origin: 50% 100%;
+    transition: transform 280ms var(--ease-out);
   }
 
   .content {
@@ -140,7 +177,7 @@
         transform: translate(9px, calc(var(--rise) * -0.4)) rotate(calc(var(--turn, 2deg) * 4));
       }
 
-      .front {
+      :is(.front, .shade) {
         transform: perspective(520px) rotateX(var(--tilt, -16deg));
       }
     }
@@ -160,7 +197,7 @@
         transform: translate(9px, calc(var(--rise) * -0.4)) rotate(calc(var(--turn, 2deg) * 4));
       }
 
-      .front {
+      :is(.front, .shade) {
         transform: perspective(520px) rotateX(var(--tilt, -16deg));
       }
     }

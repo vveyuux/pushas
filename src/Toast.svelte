@@ -62,8 +62,8 @@
     max-width: min(480px, calc(100vw - 56px));
     padding: 9px 12px 9px 10px;
     border-radius: 32px;
-    background: var(--card);
-    box-shadow: 0 0 0 1px var(--edge), 0 16px 44px rgb(28 28 30 / 0.24);
+    background: var(--card) var(--sheen);
+    box-shadow: var(--float);
   }
 
   .bad {

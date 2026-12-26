@@ -93,7 +93,7 @@
   <form onsubmit={save}>
     <header>
       <h2 id="account-title">{isNew ? t('Add account') : t('Edit {label}', { label: account.label })}</h2>
-      <Letter label={draft.label} color={draft.color} size={63} />
+      <span class="screen"><Letter label={draft.label} color={draft.color} size={56} /></span>
     </header>
 
     <label>
@@ -214,6 +214,13 @@
     justify-content: space-between;
   }
 
+  /* The letter glows in the color you choose below. */
+  .screen {
+    display: grid;
+    padding: 10px 13px;
+    border-radius: 14px;
+  }
+
   .group,
   label {
     display: grid;
@@ -266,13 +273,13 @@
     height: 28px;
     margin: 0;
     border-radius: 50%;
-    background: var(--color);
+    background: var(--bead), var(--color);
+    box-shadow: 0 2px 4px var(--dusk);
     transition: box-shadow 160ms ease, transform 160ms var(--ease-out);
   }
 
   input[type='radio']:checked {
-    box-shadow: inset 0 0 0 2.5px var(--card), 0 0 0 2.5px var(--color);
-    transform: scale(1.08);
+    box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--color), 0 0 12px 3px var(--color);
   }
 
   input[type='radio']:active {
@@ -308,7 +315,8 @@
 
   .tuning,
   .tuning:hover {
-    background-color: var(--line);
+    background: var(--well);
+    box-shadow: var(--pressed);
   }
 
   /* A small copy of the knob, turned to the same place. */
@@ -317,9 +325,9 @@
     height: 20px;
     border-radius: 50%;
     background:
-      radial-gradient(circle at 50% 27%, var(--color) 2.3px, transparent 2.8px),
-      #fbfbfc;
-    box-shadow: inset 0 0 0 2px var(--color);
+      radial-gradient(circle at 50% 24%, var(--color) 2.3px, transparent 2.8px),
+      conic-gradient(from 20deg, #dcdce2, #ffffff 12%, #dcdce2 25%, #aeaeb8 38%, #dcdce2 50%, #ffffff 62%, #dcdce2 75%, #aeaeb8 88%, #dcdce2);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.24), 0 2px 3px var(--dusk);
   }
 
   .title {

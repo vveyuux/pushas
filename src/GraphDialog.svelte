@@ -292,7 +292,7 @@
   function toggle(which: Only) {
     if (!seeking) start = picked
     only[which] = !only[which]
-    play.tap()
+    play.flip(only[which])
     seekFrom(start)
   }
 
@@ -473,7 +473,7 @@
               { name: t('This branch'), value: 'head' },
             ]}
             value={scope}
-            onpick={(next, _, i) => (play.tick(i * 4), show(next))}
+            onpick={show}
           />
         {/if}
         {#each filters as { key, label, count } (key)}
@@ -682,7 +682,7 @@
     display: flex;
     gap: 7px;
     align-items: center;
-    transition: transform 140ms var(--ease-out), background-color 180ms ease, color 180ms ease;
+    transition: transform 140ms var(--ease-out), background-color 180ms ease, box-shadow 140ms ease, color 180ms ease;
   }
 
   .chip.wrong::before {
@@ -691,6 +691,7 @@
     height: 8px;
     border-radius: 50%;
     background: var(--alert);
+    box-shadow: var(--led), 0 0 7px var(--alert);
   }
 
   .hunt {
@@ -712,10 +713,12 @@
     font-size: 13px;
   }
 
+  /* A key that stays down, like the view you are in on the dock. */
   .chip[aria-pressed='true'],
   .chip[aria-pressed='true']:hover {
-    background: var(--ink);
-    color: var(--on-ink);
+    background: var(--well);
+    box-shadow: var(--pressed);
+    color: var(--lamp);
   }
 
   .chip[aria-pressed='true'] span {
@@ -730,6 +733,7 @@
     padding-right: 4px;
     border-radius: 999px;
     background: var(--well);
+    box-shadow: var(--well-shadow);
     transition: width 320ms var(--ease-out);
   }
 
@@ -753,6 +757,7 @@
     padding-block: 6px;
     outline: 0;
     background: none;
+    box-shadow: none;
   }
 
   .field::-webkit-search-cancel-button {
@@ -776,16 +781,21 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: none;
-    transition: background-color 140ms ease, transform 140ms var(--ease-out);
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .round + .round {
+    margin-left: 5px;
   }
 
   .round:hover:not(:disabled) {
-    background: var(--line);
+    background-color: var(--tile-hover);
   }
 
   .round:active:not(:disabled) {
-    transform: scale(0.9);
+    box-shadow: var(--pressed);
   }
 
   .round:disabled {
@@ -806,7 +816,11 @@
     position: relative;
     flex: 1;
     min-height: 0;
-    background: var(--panel);
+    margin: 0 14px;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--well);
+    box-shadow: var(--well-shadow);
   }
 
   .list {
@@ -885,7 +899,8 @@
     padding: 0 9px;
     margin-left: -9px;
     border-radius: 999px;
-    background: var(--ink);
+    background: var(--ink) var(--gloss);
+    box-shadow: var(--inked);
     color: var(--on-ink);
   }
 
@@ -901,7 +916,7 @@
     display: flex;
     height: 34px;
     padding: 0 0 5px calc(var(--gutter) + 4px);
-    background: linear-gradient(var(--panel) 90%, transparent);
+    background: linear-gradient(var(--well) 90%, transparent);
     color: var(--ink);
     pointer-events: none;
     transition: padding-left 320ms var(--ease-out);
@@ -965,7 +980,7 @@
     padding: 1px 9px;
     overflow: hidden;
     border-radius: 999px;
-    background: color-mix(in oklab, var(--color) 36%, var(--panel));
+    background: color-mix(in oklab, var(--color) 36%, var(--well));
     font-size: 12px;
     font-weight: 500;
     text-overflow: ellipsis;
@@ -1014,20 +1029,20 @@
 
   .dot {
     fill: var(--color);
-    stroke: var(--panel);
+    stroke: var(--well);
     stroke-width: 2;
   }
 
   /* Teammates are rings. */
   .other .dot {
-    fill: var(--panel);
+    fill: var(--well);
     stroke: var(--color);
     stroke-width: 2.5;
   }
 
   .other.merge .dot {
     fill: var(--color);
-    stroke: var(--panel);
+    stroke: var(--well);
     stroke-width: 2;
   }
 
@@ -1100,7 +1115,6 @@
     flex-shrink: 0;
     height: 0;
     overflow: hidden;
-    background: var(--card);
     transition: height 340ms var(--ease-out);
   }
 
@@ -1161,7 +1175,7 @@
   }
 
   .inside li button:hover {
-    background: var(--well);
+    background: var(--hover);
   }
 
   .rest {
@@ -1224,6 +1238,7 @@
     height: 6px;
     border-radius: 50%;
     background: var(--unlit);
+    box-shadow: var(--led);
   }
 
   .meter .more {
@@ -1232,10 +1247,6 @@
 
   .meter .less {
     background: light-dark(#d9508f, #ee7fb0);
-  }
-
-  footer .round {
-    margin-left: -8px;
   }
 
   footer .round svg {

@@ -278,7 +278,7 @@
   </header>
 
   <!-- Clicking the bar skips to the end. -->
-  <div class="bar" bind:clientWidth={width} bind:clientHeight={height}>
+  <div class="bar screen" bind:clientWidth={width} bind:clientHeight={height}>
     <canvas bind:this={canvas} aria-hidden="true" style:cursor={phase === 'running' ? 'pointer' : null} onclick={finish} onpointermove={point} onpointerleave={() => ((pointer.on = false), (active = -1))}></canvas>
   </div>
 
@@ -397,15 +397,23 @@
     font-weight: 600;
   }
 
-  /* Dark in both themes: the dots are lights. */
   .bar {
     position: relative;
     flex-shrink: 0;
     height: 108px;
     overflow: hidden;
-    border-radius: 12px;
-    background: #131315;
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    border-radius: 14px;
+  }
+
+  /* The glass lies over the lights. */
+  .bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(rgb(255 255 255 / 0.09), transparent 46%);
+    box-shadow: inset 0 3px 8px rgb(0 0 0 / 0.7);
+    pointer-events: none;
   }
 
   canvas {
@@ -440,7 +448,7 @@
   }
 
   li:not(.big) button:hover {
-    background: var(--well);
+    background: var(--hover);
   }
 
   .big {
@@ -482,6 +490,7 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
+    box-shadow: var(--led);
     transition: transform 220ms var(--ease-out);
   }
 

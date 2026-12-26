@@ -4,10 +4,10 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { changes } from './changes'
   import { t } from './i18n.svelte'
-  import Knob from './Knob.svelte'
   import Picker, { type Option } from './Picker.svelte'
   import Ring from './Ring.svelte'
   import { setVolume, sound } from './sound.svelte'
+  import Wheel from './Wheel.svelte'
 
   let {
     view,
@@ -54,13 +54,13 @@
   ])
   const open: Record<string, () => void> = $derived({ auto: onauto, appearance: onappearance, storage: onstorage, sound: tune, help: onhelp, changes: onchanges, home: onhome })
 
-  let knob: HTMLElement
+  let wheel: HTMLElement
   let tuning = $state(false) // the volume
 
   async function tune() {
     tuning = true
     await tick()
-    knob.querySelector<HTMLElement>('[role=slider]')!.focus()
+    wheel.querySelector<HTMLElement>('[role=slider]')!.focus()
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -91,7 +91,7 @@
   })
 </script>
 
-<svelte:window {onkeydown} onpointerdown={(e) => !knob.contains(e.target as Node) && (tuning = false)} />
+<svelte:window {onkeydown} onpointerdown={(e) => !wheel.contains(e.target as Node) && (tuning = false)} />
 
 {#snippet icon(still: string, moves: string)}
   <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
@@ -139,7 +139,7 @@
       <span class="tip">{t('Settings')}</span>
     </span>
   </Picker>
-  <div class="knob-spot" bind:this={knob}><Knob open={tuning} hue={160} tone={sound.volume + 1} zero={1} label={t('Volume')} up onchange={(tone) => setVolume(tone - 1)} /></div>
+  <div class="wheel-spot" bind:this={wheel}><Wheel open={tuning} value={sound.volume} label={t('Volume')} onchange={setVolume} /></div>
   <span class="marker" bind:this={marker}></span>
 </nav>
 
@@ -152,8 +152,8 @@
     margin: 14px 0 18px;
     padding: 8px;
     border-radius: 20px;
-    background: var(--panel);
-    box-shadow: 0 0 0 1px var(--edge), 0 8px 24px rgb(28 28 30 / 0.12);
+    background: var(--panel) var(--sheen);
+    box-shadow: var(--plate);
     animation: rise 420ms var(--ease-out) backwards;
   }
 
@@ -168,11 +168,12 @@
     padding: 0;
     border: 0;
     border-radius: 12px;
-    background: var(--tile);
-    color: #fff;
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
+    color: var(--ink);
     font-weight: 500;
     white-space: nowrap;
-    transition: transform 200ms var(--ease-out), background-color 160ms ease, color 160ms ease;
+    transition: transform 200ms var(--ease-out), background-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
   }
 
   .wide {
@@ -180,13 +181,23 @@
   }
 
   .tile:hover:not(:disabled) {
-    background: var(--tile-hover);
+    background-color: var(--tile-hover);
   }
 
+  .tile:active:not(:disabled) {
+    box-shadow: var(--pressed);
+  }
+
+  /* The view you are in is a key that stays down, with a light behind its icon. */
   .tile[aria-current='true'],
-  .tile[aria-current='true']:hover {
-    background: var(--ink);
-    color: var(--on-ink);
+  .tile[aria-current='true']:hover:not(:disabled) {
+    background: var(--well);
+    box-shadow: var(--pressed);
+    color: var(--lamp);
+  }
+
+  .tile[aria-current='true'] svg {
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--tint) 70%, transparent));
   }
 
   .tile:disabled {
@@ -215,7 +226,8 @@
   }
 
   :global([aria-expanded='true']) .sliders {
-    background: var(--tile-hover);
+    background: var(--well);
+    box-shadow: var(--pressed);
   }
 
   /* While the menu is open the knobs are gone and the two rails cross each other. */
@@ -298,8 +310,8 @@
     animation: spin 900ms linear infinite;
   }
 
-  /* No place of its own in the row, the knob floats over the settings button. */
-  .knob-spot {
+  /* No place of its own in the row, the wheel floats over the settings button. */
+  .wheel-spot {
     display: contents;
   }
 
@@ -311,6 +323,7 @@
     height: 4px;
     border-radius: 2px;
     background: var(--tint);
+    box-shadow: var(--led), 0 0 8px var(--tint);
     transition: transform 320ms var(--ease-out), opacity 160ms ease;
   }
 
@@ -319,7 +332,8 @@
     bottom: calc(100% + 12px);
     padding: 4px 10px;
     border-radius: 8px;
-    background: var(--ink);
+    background: var(--ink) var(--gloss);
+    box-shadow: var(--inked);
     color: var(--on-ink);
     font-size: 13px;
     opacity: 0;
@@ -370,8 +384,12 @@
   }
 
   @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-    .tile:hover:not(:disabled) {
-      transform: scale(1.06);
+    .tile:hover:not(:disabled, [aria-current='true']) {
+      transform: translateY(-1px);
+    }
+
+    .tile:active:not(:disabled, [aria-current='true']) {
+      transform: translateY(1px);
     }
 
     .all:hover .moves,

@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string | null">
   import { follow } from './follow'
+  import { play } from './sound.svelte'
 
   /** A few choices side by side, with a marker that slides to the chosen one. */
   let {
@@ -7,16 +8,16 @@
     value,
     label,
     onpick,
-  }: { options: { name: string; value: T }[]; value: T; label: string; onpick: (value: T, from: Element, index: number) => void } = $props()
+  }: { options: { name: string; value: T }[]; value: T; label: string; onpick: (value: T, from: Element) => void } = $props()
 
   const name = $props.id()
 </script>
 
 <div class="group" role="radiogroup" tabindex="-1" aria-label={label} {@attach follow(options.findIndex((o) => o.value === value))}>
   <span class="marker"></span>
-  {#each options as option, i (option.value)}
+  {#each options as option (option.value)}
     <label class={{ on: option.value === value }}>
-      <input type="radio" {name} checked={option.value === value} onchange={(e) => onpick(option.value, e.currentTarget, i)} />
+      <input type="radio" {name} checked={option.value === value} onchange={(e) => (onpick(option.value, e.currentTarget), play.slide())} />
       <span>{option.name}</span>
     </label>
   {/each}
@@ -30,6 +31,7 @@
     border-radius: 999px;
     outline: 0;
     background: var(--well);
+    box-shadow: var(--well-shadow);
   }
 
   .marker {
@@ -37,7 +39,8 @@
     top: 0;
     left: 0;
     border-radius: 999px;
-    background: var(--ink);
+    background: var(--ink) var(--gloss);
+    box-shadow: var(--inked);
     transition: transform 340ms var(--ease-out), width 340ms var(--ease-out), height 340ms var(--ease-out);
   }
 

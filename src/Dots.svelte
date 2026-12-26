@@ -5,6 +5,7 @@
   import type { Activity } from './activity'
   import type { Account, Commits, Repo } from './api'
   import DayPanel from './DayPanel.svelte'
+  import { bead, tile } from './gloss'
   import { glyphs, lit, spell } from './glyphs'
   import { commitCount, language, t } from './i18n.svelte'
   import Segments from './Segments.svelte'
@@ -325,14 +326,19 @@
       const over = Math.max(0, turn) * 2 - 1 // -1 to 0 shrinks in the old color, 0 to 1 grows in the new one
       const size = turn >= 1 || turn <= 0 ? 1 : over < 0 ? 1 - (1 + over) ** 2 : 1 + 2.2 * (over - 1) ** 3 + 1.2 * (over - 1) ** 2
       const hop = turn > 0 && turn < 1 ? Math.sin(turn * Math.PI) * pitch * 0.3 : 0
-      pen.fillStyle = over < 0 ? dot.was : dot.color
+      const color = over < 0 ? dot.was : dot.color
       pen.globalAlpha = alpha
       if (dot.square) {
         // The square under the pointer turns into a dot with small ones around it.
         const half = dot.r * dot.shown * (1 - up * 0.22 + glow * 0.12) * Math.max(0, size)
-        pen.beginPath()
-        pen.roundRect(dot.x - half, dot.y - half, half * 2, half * 2, half * (0.42 + 0.58 * up))
-        pen.fill()
+        pen.fillStyle = color
+        const lies = [dot.x - half, dot.y - half, half * 2, half * 2] as const
+        if (up || dot.key === 'empty') {
+          pen.beginPath()
+          pen.roundRect(...lies, half * (0.42 + 0.58 * up))
+          pen.fill()
+          if (dot.key !== 'empty') pen.drawImage(up > 0.5 ? bead() : tile(), ...lies)
+        } else pen.drawImage(tile(color), ...lies)
         if (dot.mark) {
           pen.fillStyle = tones.wrong
           pen.globalAlpha = dot.shown * (quiet ? 0.3 : 1)
@@ -348,10 +354,10 @@
       }
       const r = dot.r * (0.6 + 0.4 * dot.shown) * (1 + up * 0.3 + glow * 0.25) * Math.max(0, size)
       const y = dot.at - lift(up, row) - hop
-      circle(dot.x, y, r)
+      pen.drawImage(bead(color), dot.x - r, y - r, r * 2, r * 2)
       if (dot.falls && total && row < 2) {
         pen.globalAlpha = alpha * (row ? 0.07 : 0.2) * Math.max(0, 1 - (dot.y - dot.at) / 40)
-        circle(dot.x, base + (row + 0.5) * pitch, r)
+        pen.drawImage(bead(color), dot.x - r, base + (row + 0.5) * pitch - r, r * 2, r * 2)
       }
     }
     frame = moving ? requestAnimationFrame(draw) : 0
@@ -503,7 +509,7 @@
           { name: weeks > 51 ? t('Year') : t('{n} weeks', { n: weeks }), value: 'year' },
         ]}
         value={year ? 'year' : 'month'}
-        onpick={(span, _, i) => (play.tick(i * 4), change(span === 'year'))}
+        onpick={(span) => change(span === 'year')}
       />
       <ul onpointerleave={() => (focus = '')}>
         {#each legend as g (g.key)}
@@ -553,7 +559,8 @@
     min-width: 136px;
     padding: 9px 13px;
     border-radius: 12px;
-    background: var(--ink);
+    background: var(--ink) var(--gloss);
+    box-shadow: var(--inked), 0 14px 26px -8px var(--dusk);
     color: var(--on-ink);
     font-size: 13px;
     white-space: nowrap;
@@ -587,6 +594,7 @@
     width: 9px;
     height: 9px;
     border-radius: 50%;
+    box-shadow: var(--led);
   }
 
   strong,
@@ -628,7 +636,7 @@
     padding: 2px 10px;
     border-radius: 999px;
     font-size: 13px;
-    transition: background-color 140ms ease;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
     animation: join 320ms var(--ease-out);
   }
 
@@ -646,7 +654,8 @@
   }
 
   li:hover {
-    background: var(--panel);
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
   }
 
   li b {

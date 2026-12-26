@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
+  import { bead } from './gloss'
   import { spell } from './glyphs'
   import { t } from './i18n.svelte'
   import { isDark } from './theme.svelte'
@@ -189,8 +190,10 @@
           : Math.min(1, dot.size * 1.4)
       pen.fillStyle = `rgb(${dot.color.map(Math.round).join(' ')})`
       pen.beginPath()
-      pen.arc(dot.x, dot.y, size * 0.34 * (0.25 + 0.75 * dot.size), 0, 7)
+      const r = size * 0.34 * (0.25 + 0.75 * dot.size)
+      pen.arc(dot.x, dot.y, r, 0, 7)
       pen.fill()
+      pen.drawImage(bead(), dot.x - r, dot.y - r, r * 2, r * 2)
     }
     frame = moving ? requestAnimationFrame(draw) : 0
   }

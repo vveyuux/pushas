@@ -84,7 +84,7 @@ Every repo has a git graph with one color per branch. Search it by message, pers
 
 ### Make it yours
 
-Light or dark, six backgrounds, nine app icons, English or Thai. All of it is in **Settings**, the last button in the dock.
+Light or dark, six backgrounds, nine app icons, three sound styles, English or Thai. All of it is in **Settings**, the last button in the dock.
 
 <div align="center">
 

@@ -89,7 +89,7 @@
               { name: t('Dark'), value: 'dark' },
             ]}
             value={style.theme}
-            onpick={(theme, from, i) => (play.tick(i * 3), setTheme(theme, from))}
+            onpick={(theme, from) => setTheme(theme, from)}
           />
         </div>
       </section>
@@ -104,7 +104,7 @@
               { name: 'ไทย', value: 'th' },
             ]}
             value={language.now}
-            onpick={(next, from, i) => (play.tick(i * 5), setLanguage(next, from))}
+            onpick={setLanguage}
           />
         </div>
       </section>
@@ -183,6 +183,7 @@
     background:
       radial-gradient(55% 90% at 50% 100%, color-mix(in srgb, var(--tint) 34%, transparent), transparent),
       var(--desk);
+    box-shadow: inset 0 3px 8px var(--dusk), inset 0 -1px 0 var(--rim), 0 1px 0 var(--hi);
     transition: --tint 320ms ease, --amount 320ms ease;
   }
 
@@ -280,7 +281,8 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: linear-gradient(140deg, color-mix(in oklab, var(--tint) 70%, #fff), var(--tint) 45%, color-mix(in oklab, var(--tint) 55%, #000));
+    background: var(--bead), var(--tint);
+    box-shadow: 0 2px 5px var(--dusk);
   }
 
   .icons label,

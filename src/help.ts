@@ -115,6 +115,14 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'look',
+      name: 'Look and sound',
+      text: [
+        'Appearance in Settings has the app icon, the background, light or dark, and the language. Point at an icon or a background to try it before you choose.',
+        'Sound in Settings is a wheel. Push it to the side for the volume, all the way to the left is off. Under it you choose what the keys sound like: Amp, Click or Wood.',
+      ],
+    },
+    {
       id: 'storage',
       name: 'Storage',
       text: [
@@ -247,6 +255,14 @@ export const help: Record<Language, Topic[]> = {
         'ถ้า git บอกว่า `empty ident name` แปลว่า repo นั้นยังไม่มี account และคุณเปิดห้าม commit ไว้ ให้เลือก account ให้มันก่อน',
         'ถ้า host ไม่รู้จัก key ให้ copy public key จากการ์ด account ไปใส่ใน host แล้วเช็คใหม่',
         'ถ้า key มี passphrase ให้รัน `ssh-add` ก่อน แต่ถ้า host ไม่ตอบเลย ลองดูเน็ตหรือ VPN บางออฟฟิศบล็อก SSH ไว้',
+      ],
+    },
+    {
+      id: 'look',
+      name: 'หน้าตาและเสียง',
+      text: [
+        'ในตั้งค่า ตรง “หน้าตา” เปลี่ยน icon ของ app พื้นหลัง โหมดสว่างหรือมืด และภาษาได้ ชี้ที่ icon หรือพื้นหลังเพื่อลองดูก่อนเลือก',
+        'ในตั้งค่า ตรง “เสียง” เป็นล้อหมุน ดันไปด้านข้างเพื่อปรับความดัง สุดทางซ้ายคือปิด ข้างใต้เลือกได้ว่าอยากให้ปุ่มมีเสียงแบบไหน: แอมป์ คลิก หรือไม้',
       ],
     },
     {

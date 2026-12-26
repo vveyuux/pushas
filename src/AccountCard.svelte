@@ -232,16 +232,37 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: radial-gradient(circle, var(--ink) 17px, transparent 17.5px);
+    background: none;
     color: var(--on-ink);
-    transition: transform 140ms var(--ease-out);
   }
 
-  .check:active:not(:disabled) {
-    transform: scale(0.95);
+  /* A round key in a ring of lights. */
+  .check::before {
+    content: '';
+    grid-area: 1 / 1;
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    background: var(--ink) var(--gloss);
+    box-shadow: var(--inked);
+    transition: box-shadow 140ms ease;
+  }
+
+  .check:hover:not(:disabled)::before {
+    background-color: color-mix(in srgb, var(--ink) 85%, var(--card));
+  }
+
+  .check:active::before,
+  .checking::before {
+    box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.45), 0 1px 0 var(--hi);
+  }
+
+  .check:active .icon {
+    transform: translateY(1px);
   }
 
   .check svg {
+    position: relative;
     grid-area: 1 / 1;
     fill: none;
     stroke: currentColor;
@@ -262,11 +283,15 @@
 
   .connected .orbit {
     color: var(--color);
+    filter: drop-shadow(0 0 2.5px var(--color));
   }
 
   .check.doubt {
-    background: radial-gradient(circle, var(--alert) 17px, transparent 17.5px);
     color: #1c1c1e;
+  }
+
+  .check.doubt::before {
+    background-color: var(--alert);
   }
 
   .doubt .orbit {
@@ -348,10 +373,6 @@
 
     .checking .orbit {
       animation-duration: 4s;
-    }
-
-    .check:active:not(:disabled) {
-      transform: none;
     }
   }
 </style>

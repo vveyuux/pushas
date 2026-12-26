@@ -9,7 +9,22 @@
   --unlit: light-dark(rgb(28 28 30 / 0.07), rgb(255 255 255 / 0.09));
   --ring: light-dark(#b4b4bb, #66666e);
   --grid: light-dark(rgb(28 28 30 / 0.1), rgb(255 255 255 / 0.1));
-  --edge: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06));
+  /* What everything is made of. The light comes from above: plates and keys stand out, wells and pressed keys lie deeper. */
+  --hi: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.12));
+  --rim: light-dark(rgb(34 34 56 / 0.13), rgb(0 0 0 / 0.5));
+  --dusk: light-dark(rgb(34 34 56 / 0.2), rgb(0 0 0 / 0.5));
+  --sheen: linear-gradient(light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.1)), transparent 60%, light-dark(rgb(34 34 56 / 0.06), rgb(0 0 0 / 0.16)));
+  --sheet: linear-gradient(light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.05)), transparent 180px);
+  --gloss: linear-gradient(light-dark(rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.7)), transparent 55%, light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.16)));
+  --plate: inset 0 1px 0 var(--hi), 0 0 0 1px var(--rim), 0 2px 4px var(--rim), 0 24px 48px -16px var(--dusk);
+  --float: inset 0 1px 0 var(--hi), 0 0 0 1px var(--rim), 0 4px 10px var(--rim), 0 34px 70px -12px light-dark(rgb(34 34 56 / 0.42), rgb(0 0 0 / 0.75));
+  --key: inset 0 1px 0 var(--hi), 0 0 0 1px var(--rim), 0 2px 2px var(--rim), 0 5px 9px -3px var(--dusk);
+  --inked: inset 0 1px 0 rgb(255 255 255 / 0.34), 0 0 0 1px var(--rim), 0 2px 2px var(--rim), 0 6px 10px -3px var(--dusk);
+  --pressed: inset 0 2px 5px var(--dusk), inset 0 0 0 1px var(--rim), 0 1px 0 var(--hi);
+  --well-shadow: inset 0 2px 6px var(--dusk), inset 0 0 0 1px light-dark(rgb(34 34 56 / 0.06), rgb(0 0 0 / 0.3)), 0 1px 0 var(--hi);
+  --led: inset 0 1px 1px rgb(255 255 255 / 0.5), inset 0 -1px 1px rgb(0 0 0 / 0.18);
+  --screen: light-dark(#25272d, #0d0d0f);
+  --bead: radial-gradient(circle at 36% 24%, rgb(255 255 255 / 0.7), transparent 44%), linear-gradient(transparent 45%, rgb(0 0 0 / 0.24)); /* goes before any color */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   font: 14px/1.45 'Anuphan', system-ui, sans-serif;
   color: var(--ink);
@@ -23,14 +38,15 @@
 /* Each look is a tint and how strongly the surfaces take it on. Previews set it on themselves. */
 :root,
 [data-look] {
-  --desk: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #e9e9eb), color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #131315));
-  --panel: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #f3f3f5), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #1c1c1f));
-  --card: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.4), #ffffff), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.4), #252529));
-  --well: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #e8e8ed), color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #323237));
-  --hover: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #fafafb), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #2b2b30));
-  --line: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #d6d6dd), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #404046));
-  --tile: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 2.2), #77777d), color-mix(in oklab, var(--tint) calc(var(--amount) * 2.2), #4a4a50));
-  --tile-hover: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 2.2), #5b5b61), color-mix(in oklab, var(--tint) calc(var(--amount) * 2.2), #606067));
+  --desk: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #dddde2), color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #161618));
+  --panel: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #ebebef), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #29292d));
+  --card: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.4), #f3f3f6), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.6), #2d2d32));
+  --well: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #dfdfe5), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.8), #1b1b1e));
+  --hover: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.05));
+  --line: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #cfcfd7), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #4a4a51));
+  --tile: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.6), #f1f1f5), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.4), #44444b));
+  --tile-hover: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.6), #ffffff), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.4), #515159));
+  --lamp: light-dark(color-mix(in oklab, var(--tint) 78%, #000), color-mix(in oklab, var(--tint) 82%, #fff)); /* the tint as a light, clear enough for icons */
   --glow: light-dark(color-mix(in srgb, var(--tint) 22%, transparent), color-mix(in srgb, var(--tint) 15%, transparent));
 }
 
@@ -99,7 +115,9 @@ body::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(circle, var(--grid) 1px, transparent 1.5px) 0 0 / 22px 22px;
+  background:
+    radial-gradient(circle, light-dark(rgb(34 34 56 / 0.26), rgb(0 0 0 / 0.75)) 1.1px, transparent 1.6px) 0 0 / 22px 22px,
+    radial-gradient(circle, var(--hi) 1.2px, transparent 1.7px) 0 1px / 22px 22px;
   -webkit-mask-image: linear-gradient(#000 40%, transparent 60%);
   mask-image: linear-gradient(#000 40%, transparent 60%);
 }
@@ -128,7 +146,7 @@ body::before {
   min-height: 44px;
   border: 4px solid transparent;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--tint) calc(var(--amount) * 7), var(--tile)) padding-box;
+  background: color-mix(in oklab, var(--tint) calc(var(--amount) * 7), light-dark(#8a8a92, #5d5d65)) padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover,
@@ -172,18 +190,21 @@ label:has([type='radio']) {
   padding: 6px 13px;
   border: 0;
   border-radius: 999px;
-  background: var(--well);
+  background: var(--tile) var(--sheen);
+  box-shadow: var(--key);
   font-weight: 500;
   white-space: nowrap;
-  transition: transform 140ms var(--ease-out), background-color 140ms ease;
+  transition: transform 140ms var(--ease-out), background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .button:hover:not(:disabled) {
-  background-color: var(--line);
+  background-color: var(--tile-hover);
 }
 
+/* Goes in as far as it stood out. */
 .button:active:not(:disabled) {
-  transform: scale(0.97);
+  box-shadow: var(--pressed);
+  transform: translateY(1px) scale(0.985);
 }
 
 .button:disabled {
@@ -191,12 +212,17 @@ label:has([type='radio']) {
 }
 
 .button.main {
-  background: var(--ink);
+  background: var(--ink) var(--gloss);
+  box-shadow: var(--inked);
   color: var(--on-ink);
 }
 
 .button.main:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 85%, var(--card));
+  background-color: color-mix(in srgb, var(--ink) 85%, var(--card));
+}
+
+.button.main:active:not(:disabled) {
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.4), 0 1px 0 var(--hi);
 }
 
 .field {
@@ -205,6 +231,7 @@ label:has([type='radio']) {
   border: 1px solid transparent;
   border-radius: 10px;
   background: var(--well);
+  box-shadow: var(--well-shadow);
 }
 
 .field:focus-visible {
@@ -234,12 +261,28 @@ label:has([type='radio']) {
   transform: translateY(4px) rotate(225deg);
 }
 
+/* A key, not a place to type. */
 .field.choice {
   height: 38px;
+  background: var(--tile) var(--sheen);
+  box-shadow: var(--key);
 }
 
 .button.choice {
   gap: 10px;
+}
+
+/* Glass with lights behind it. Dark in both themes, and so is everything on it. */
+.screen {
+  --ink: #f1f1f3;
+  --quiet: #a5a5ad;
+  --lamp: color-mix(in oklab, var(--tint) 82%, #fff);
+  --unlit: rgb(255 255 255 / 0.08);
+  color-scheme: dark;
+  border-radius: 10px;
+  background: var(--screen) linear-gradient(rgb(255 255 255 / 0.07), transparent 46%);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.65), inset 0 0 0 1px rgb(0 0 0 / 0.35), 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.12));
+  color: var(--ink);
 }
 
 /* The new choice rises into place. */
@@ -268,9 +311,9 @@ dialog {
   padding: 24px;
   border: 0;
   border-radius: 22px;
-  background: var(--card);
+  background: var(--card) var(--sheet);
   color: var(--ink);
-  box-shadow: 0 30px 80px rgb(28 28 30 / 0.28);
+  box-shadow: var(--float);
   transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
 }
 
@@ -279,7 +322,7 @@ dialog h2 {
 }
 
 dialog::backdrop {
-  background: rgb(20 20 22 / 0.4);
+  background: light-dark(rgb(34 34 56 / 0.34), rgb(0 0 0 / 0.5));
   transition: opacity 220ms ease;
 }
 

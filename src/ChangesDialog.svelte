@@ -52,9 +52,9 @@
 >
   <header>
     <h2 id="changes-title">{t("What's new")}</h2>
-    <div class="number" aria-hidden="true">
+    <div class="number screen" aria-hidden="true">
       {#each changes[at].version as sign, i (i)}
-        <span style:--n={i}><Letter label={sign} color="var(--ink)" size={77} /></span>
+        <span style:--n={i}><Letter label={sign} color="var(--lamp)" size={70} /></span>
       {/each}
     </div>
   </header>
@@ -103,10 +103,7 @@
 
   header {
     flex-shrink: 0;
-    padding: 22px 24px 30px;
-    background:
-      radial-gradient(60% 90% at 50% 110%, var(--glow), transparent),
-      var(--desk);
+    padding: 22px 24px 0;
   }
 
   .number {
@@ -114,6 +111,8 @@
     gap: 11px;
     justify-content: center;
     margin-top: 14px;
+    padding: 24px 0;
+    border-radius: 16px;
   }
 
   .number span {
@@ -151,6 +150,7 @@
     padding: 2px 10px;
     border-radius: 999px;
     background: var(--well);
+    box-shadow: var(--well-shadow);
     font-size: 13px;
     font-weight: 500;
   }

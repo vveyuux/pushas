@@ -23,7 +23,7 @@
 
   function toggle(path: string) {
     if (!picked.delete(path)) picked.add(path)
-    play.tap()
+    play.flip(picked.has(path))
   }
 </script>
 
@@ -111,7 +111,8 @@
   }
 
   .on {
-    --glass: color-mix(in srgb, var(--ink) 74%, transparent);
+    --glass: color-mix(in srgb, var(--ink) 78%, transparent);
+    --shine: rgb(255 255 255 / 0.12);
     --back: color-mix(in srgb, var(--ink) 45%, var(--card));
     color: var(--on-ink);
   }
@@ -152,18 +153,20 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--ink) var(--gloss);
+    box-shadow: var(--inked);
     color: var(--on-ink);
-    transition: transform 140ms var(--ease-out);
+    transition: box-shadow 140ms ease, transform 140ms var(--ease-out);
   }
 
   .on .mark {
-    background: var(--card);
+    background: var(--card) var(--sheen);
     color: var(--ink);
   }
 
   .folder:active .mark {
-    transform: scale(0.9);
+    box-shadow: var(--pressed);
+    transform: translateY(1px);
   }
 
   .mark path {

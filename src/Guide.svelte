@@ -244,19 +244,11 @@
     padding: 9px 18px;
   }
 
-  /* On the desk, not on a card. */
-  .row > :global(.button:not(.main)) {
-    background-color: color-mix(in srgb, var(--ink) 10%, transparent);
-  }
-
-  .row > :global(.button:not(.main):hover:not(:disabled)) {
-    background-color: color-mix(in srgb, var(--ink) 17%, transparent);
-  }
-
   .spot {
     width: 10px;
     height: 10px;
     border-radius: 50%;
+    box-shadow: var(--led);
   }
 
   ul {
@@ -265,8 +257,8 @@
     padding: 8px;
     overflow-y: auto;
     border-radius: 16px;
-    background: var(--card);
-    box-shadow: 0 1px 2px rgb(28 28 30 / 0.05);
+    background: var(--well);
+    box-shadow: var(--well-shadow);
     list-style: none;
     text-align: left;
   }
@@ -341,9 +333,8 @@
 
   nav .button {
     justify-self: start;
-    background: none;
     color: var(--quiet);
-    transition: transform 140ms var(--ease-out), background-color 140ms ease, opacity 200ms ease;
+    transition: transform 140ms var(--ease-out), background-color 140ms ease, box-shadow 140ms ease, opacity 200ms ease;
   }
 
   nav .button:last-child {
@@ -351,7 +342,6 @@
   }
 
   nav .button:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--ink) 10%, transparent);
     color: var(--ink);
   }
 
@@ -368,17 +358,20 @@
     width: 9px;
     height: 9px;
     border-radius: 9px;
-    background: var(--ring);
-    transition: width 420ms var(--ease-out), background-color 240ms ease;
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+    transition: width 420ms var(--ease-out), background-color 240ms ease, box-shadow 240ms ease;
   }
 
   .steps .past {
     background: var(--ink);
+    box-shadow: var(--led);
   }
 
   .steps .now {
     width: 30px;
-    background: var(--ink);
+    background: var(--tint);
+    box-shadow: var(--led), 0 0 8px var(--tint);
   }
 
   /* The words settle first, then the text, then the buttons. */
