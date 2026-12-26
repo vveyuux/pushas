@@ -10,12 +10,10 @@ export const changes: Version[] = [
     day: '2026-12-26',
     new: [
       { en: 'The first time you open PushAs, it takes you through the setup: account, connection, folder, and an account for each repo.', th: 'เปิด PushAs ครั้งแรก จะพาตั้งค่าทีละขั้น: เพิ่ม account, เชื่อมต่อ, เพิ่ม folder แล้วเลือก account ให้แต่ละ repo' },
+      { en: 'Appearance, with the language, opens from the opening screen too.', th: 'เปิดหน้าตาได้ตั้งแต่หน้าเปิด เลือกภาษาในนั้นได้เลย' },
       { en: 'A volume knob for the sounds, under Settings.', th: 'ปรับระดับเสียงได้ด้วยลูกบิด อยู่ในเมนูตั้งค่า' },
     ],
-    better: [
-      { en: 'On a Mac, the app icon you choose also stays while PushAs is closed.', th: 'บน Mac icon ที่เลือกไว้อยู่ต่อแม้ปิด PushAs แล้ว' },
-      { en: 'macOS asks for folder access one more time, and then no longer after every update.', th: 'macOS จะขอสิทธิ์เข้าถึง folder อีกครั้งเดียว แล้วไม่ขอใหม่ทุกครั้งที่อัปเดต' },
-    ],
+    fixed: [{ en: 'PushAs could freeze on its opening screen when macOS asked for folder access.', th: 'PushAs ค้างที่หน้าเปิดได้ ถ้า macOS ถามเรื่องสิทธิ์เข้าถึง folder ตอนนั้นพอดี' }],
   },
   {
     version: '0.3.1',

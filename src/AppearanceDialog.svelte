@@ -107,7 +107,7 @@
     </div>
 
     <footer>
-      <p class={{ error }} role="status">{error || (navigator.userAgent.includes('Mac') ? '' : t('The icon shows only while PushAs is open.'))}</p>
+      <p class={{ error }} role="status">{error || t('The icon shows only while PushAs is open.')}</p>
       <button class="button main" onclick={onclose}>{t('Done')}</button>
     </footer>
   </div>

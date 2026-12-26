@@ -69,7 +69,7 @@
     const counting = api.commits(year ? 372 : 31)
     counting.catch(() => {}) // reported below, unless `load` fails first
     const next = await api.load()
-    if (turn !== latest) return
+    if (data && turn !== latest) return // but the first answer always counts, `launch` waits for it
     data = next
     if (view === 'none' && !missing) view = 'all' // its button is gone
     const counted = await counting
@@ -110,10 +110,10 @@
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
   async function launch() {
-    const loaded = run(async () => {})
+    run(async () => {})
     // The name needs about half a second to gather. A click or a key skips it.
     await Promise.race([wait(560), new Promise<void>((done) => (skip = done))])
-    while (!data && !message) await Promise.race([loaded, wait(50)])
+    while (!data && !message) await wait(16)
     const updated = data && localStorage.getItem('version') !== changes[0].version
     if (updated) localStorage.setItem('version', changes[0].version)
     if (data && (localStorage.getItem('setup') || (!accounts.length && !repos.length))) {
@@ -370,6 +370,7 @@
         onassign={assign}
         onback={back}
         onnext={forward}
+        onappearance={() => (play.tap(), (styling = true))}
       />
     {/snippet}
   </Opening>

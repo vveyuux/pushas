@@ -4,6 +4,7 @@
   import { emailPage } from './hosts'
   import { answer, repoCount, t } from './i18n.svelte'
   import Picker from './Picker.svelte'
+  import Ring from './Ring.svelte'
   import Tag from './Tag.svelte'
 
   /** Everything you read and press on the opening screen: the welcome, then the setup one step at a time. */
@@ -27,6 +28,7 @@
     onassign,
     onback,
     onnext,
+    onappearance,
   }: {
     top: number
     step: number // 0 without a setup
@@ -47,6 +49,7 @@
     onassign: (repos: Repo[], id: string | null) => void
     onback: () => void
     onnext: () => void
+    onappearance: () => void
   } = $props()
 
   const STEPS = 4
@@ -157,6 +160,8 @@
     {/if}
   </section>
 {/key}
+
+<button class="look" title={t('Appearance')} aria-label={t('Appearance')} onclick={onappearance} out:fade|global={{ duration: 140 }}><Ring size={30} running /></button>
 
 {#if step}
   <nav aria-label={t('Step {n} of {total}', { n: step, total: STEPS })} out:fade|global={{ duration: 140 }}>
@@ -304,6 +309,21 @@
     white-space: normal;
   }
 
+  .look {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    animation: arrive 420ms var(--ease-out) 700ms backwards;
+  }
+
   nav {
     position: absolute;
     right: 24px;
@@ -399,6 +419,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     section > *,
+    .look,
     nav {
       animation: none;
     }

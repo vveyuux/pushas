@@ -6,6 +6,7 @@
   import { t } from './i18n.svelte'
   import Knob from './Knob.svelte'
   import Picker, { type Option } from './Picker.svelte'
+  import Ring from './Ring.svelte'
   import { setVolume, sound } from './sound.svelte'
 
   let {
@@ -120,7 +121,7 @@
     {#snippet mark({ value })}
       <span class={['item', value]}>
         {#if value === 'auto'}{@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M7.5 11.2l2 2 3.500-3.700')}
-        {:else if value === 'appearance'}{@render icon('M10 3a7 7 0 1 0 0 14c1.200 0 1.800-.8 1.800-1.700 0-1.300-1-1.500-1-2.600 0-.9.700-1.500 1.700-1.500H15a2.500 2.500 0 0 0 2-2.600C16.700 5.500 13.700 3 10 3z', 'M6.500 10v.01M8 6.700v.01M12 6.400v.01')}
+        {:else if value === 'appearance'}<Ring size={20} />
         {:else if value === 'storage'}{@render icon('M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0z', 'M10 3v7l5 5')}
         {:else if value === 'sound'}{@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.volume ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
         {:else if value === 'help'}{@render icon('M10 15.200v.01', 'M7.300 7.600a2.700 2.700 0 1 1 4.100 2.300c-.9.600-1.400 1-1.400 2.100')}
@@ -390,7 +391,7 @@
       transform: rotate(360deg);
     }
 
-    :global([role='option']:hover) :is(.auto, .appearance, .sound, .help, .changes, .home) .moves {
+    :global([role='option']:hover) :is(.auto, .sound, .help, .changes, .home) .moves {
       transform: scale(1.18);
     }
   }
