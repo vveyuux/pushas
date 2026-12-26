@@ -50,6 +50,8 @@
   let fixing = $state(false)
   let note = $state<{ text: string; bad?: boolean }>() // how fixing went
   let open = $state(false) // the description and files of the chosen commit
+  let settled = $state(false) // the drawer is all the way up, and the list ends above it
+  let covers = $state(0) // the height of the drawer
   let detail = $state.raw<{ id: string; body: string; files: Change[] }>()
 
   const account = $derived(accounts.find((a) => a.id === repo.account))
@@ -263,8 +265,9 @@
   function reveal() {
     if (!list) return
     const at = sheet.slot[picked] * ROW
-    if (at > list.scrollTop + ROW && at < list.scrollTop + height - ROW * 2) return
-    const to = at - height / 2 + ROW
+    const room = list.clientHeight - (open && !settled ? covers : 0)
+    if (at > list.scrollTop + ROW && at < list.scrollTop + room - ROW * 2) return
+    const to = at - room / 2 + ROW
     const near = Math.abs(to - list.scrollTop) < height * 3 && !prefersReducedMotion.current
     list.scrollTo({ top: to, behavior: near ? 'smooth' : 'instant' })
   }
@@ -314,9 +317,30 @@
   }
 
   function press(row: number) {
-    if (row === picked) open = !open
-    else open = true
+    const next = row !== picked || !open
     pick(row)
+    if (next !== open) slide(next)
+  }
+
+  /** The drawer slides over the list, which changes its height only once: resizing it all the way draws the graph again every frame. */
+  async function slide(next: boolean) {
+    const was = list?.scrollTop ?? 0
+    open = next
+    settled = next && prefersReducedMotion.current
+    await tick()
+    if (next) return reveal()
+    if (!list) return
+    // At the end of the list the rows come down with the drawer.
+    ;[top, height] = [list.scrollTop, list.clientHeight]
+    if (was > top && !prefersReducedMotion.current)
+      list.firstElementChild!.animate({ transform: [`translateY(${top - was}px)`, 'none'] }, { duration: 240, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+  }
+
+  async function settle(event: TransitionEvent) {
+    if (!open || event.target !== event.currentTarget || event.propertyName !== 'transform') return
+    settled = true
+    await tick()
+    reveal() // the last rows couldn't scroll up before
   }
 
   function seek(by: 1 | -1) {
@@ -587,28 +611,30 @@
   {/if}
 
   {#if chosen}
-    <div class={['drawer', { open }]} inert={!open} ontransitionend={(e) => open && e.propertyName === 'height' && reveal()}>
-      {#if detail}
-        {#key detail.id}
-          <div class={['inside', { bare: !detail.body }]}>
-            <div class={['body', { none: !detail.body }]}>{#if detail.body}{@render marked(detail.body)}{:else}{t('No description')}{/if}</div>
-            {#if detail.files.length}
-              <ul>
-                {#each detail.files.slice(0, SHOWN) as file, n (file.path)}
-                  {@render change(file, n)}
-                {/each}
-                {#if detail.files.length > SHOWN}<li class="rest">{t('{n} more', { n: detail.files.length - SHOWN })}</li>{/if}
-              </ul>
-            {/if}
-          </div>
-        {/key}
-      {/if}
+    <div class={['drawer', { open, settled }]} inert={!open}>
+      <div class="sheet" bind:clientHeight={covers} ontransitionend={settle}>
+        {#if detail}
+          {#key detail.id}
+            <div class={['inside', { bare: !detail.body }]}>
+              <div class={['body', { none: !detail.body }]}>{#if detail.body}{@render marked(detail.body)}{:else}{t('No description')}{/if}</div>
+              {#if detail.files.length}
+                <ul>
+                  {#each detail.files.slice(0, SHOWN) as file, n (file.path)}
+                    {@render change(file, n)}
+                  {/each}
+                  {#if detail.files.length > SHOWN}<li class="rest">{t('{n} more', { n: detail.files.length - SHOWN })}</li>{/if}
+                </ul>
+              {/if}
+            </div>
+          {/key}
+        {/if}
+      </div>
     </div>
   {/if}
 
   <footer>
     {#if chosen}
-      <button class={['round', { open }]} aria-expanded={open} aria-label={t('Description and files')} title={t('Description and files')} onclick={() => (play.tap(), (open = !open))}>
+      <button class={['round', { open }]} aria-expanded={open} aria-label={t('Description and files')} title={t('Description and files')} onclick={() => (play.tap(), slide(!open))}>
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 7.75L6 4.25l3.5 3.5" /></svg>
       </button>
       {#key chosen.id}
@@ -1116,23 +1142,49 @@
     font-size: 13px;
   }
 
-  /* Slides open under the list. */
+  /* Slides up from behind the footer. */
   .drawer {
+    --height: min(208px, 30vh);
+    position: relative;
     flex-shrink: 0;
-    height: 0;
-    overflow: hidden;
-    transition: height 340ms var(--ease-out);
   }
 
-  .drawer.open {
-    height: min(208px, 30vh);
+  .settled {
+    height: var(--height);
+  }
+
+  .sheet {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--height);
+    background: var(--card);
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform 240ms var(--ease-out), visibility 0s 240ms;
+  }
+
+  .open .sheet {
+    transform: none;
+    visibility: visible;
+    transition: transform 240ms var(--ease-out);
+  }
+
+  /* The round corners of the list, on the way up. */
+  .sheet::before {
+    content: '';
+    position: absolute;
+    inset: -16px 14px 100%;
+    background:
+      radial-gradient(circle at 100% 0, transparent 15.5px, var(--card) 16px) 0 0 / 16px 16px no-repeat,
+      radial-gradient(circle at 0 0, transparent 15.5px, var(--card) 16px) 100% 0 / 16px 16px no-repeat;
+    pointer-events: none;
   }
 
   .inside {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    height: min(208px, 30vh);
+    height: 100%;
     padding: 14px 12px 0 24px;
     gap: 20px;
   }
@@ -1150,7 +1202,7 @@
     overflow-wrap: anywhere;
     user-select: text;
     -webkit-user-select: text;
-    animation: rise 260ms var(--ease-out);
+    animation: rise 200ms var(--ease-out);
   }
 
   .none {
@@ -1165,7 +1217,7 @@
   }
 
   .inside li {
-    animation: rise 260ms var(--ease-out) calc(var(--n) * 18ms) backwards;
+    animation: rise 200ms var(--ease-out) calc(var(--n) * 6ms) backwards;
   }
 
   .inside li button {
@@ -1256,7 +1308,7 @@
   }
 
   footer .round svg {
-    transition: transform 340ms var(--ease-out);
+    transition: transform 240ms var(--ease-out);
   }
 
   footer .round.open svg {
@@ -1264,11 +1316,13 @@
   }
 
   footer {
+    position: relative; /* over the drawer */
     display: flex;
     gap: 10px;
     align-items: center;
     min-height: 78px;
     padding: 12px 20px 12px 24px;
+    background: var(--card);
   }
 
   .chosen {
@@ -1411,9 +1465,8 @@
     }
 
     /* The files go below the description, in one scroller. */
-    .drawer.open,
-    .inside {
-      height: min(230px, 30vh);
+    .drawer {
+      --height: min(230px, 30vh);
     }
 
     .inside {
@@ -1438,7 +1491,8 @@
     h3,
     .now,
     .find,
-    .drawer,
+    .sheet,
+    .open .sheet,
     footer .round svg {
       transition: none;
     }

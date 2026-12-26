@@ -69,9 +69,9 @@ Give a folder an account, and every repo in it uses that account, also the ones 
 
 ### See your commits, and fix the wrong ones
 
-The dots in the main window are your commits, one column per day, in the color of the account that made them. **Orange means the wrong account.** Click a day to see its repos and commits, or switch to **Year**.
+The dots in the main window are your commits, one column per day, in the color of the account that made them. **Orange means the wrong account.** Click a day to see its repos and commits, or switch to **Year**. Click a name under the chart to see only its repos and dots, and the big number counts just those. Each repo in the list has the same dots for its own commits.
 
-Every repo has a git graph with one color per branch. Search it by message, person, day, branch, commit ID or file name. If you haven't pushed the wrong commits yet, **Fix** puts the right name and email on them. The messages, dates and files stay the same, and the commits get new IDs.
+Press a repo's dots for its git graph, with one color per branch. Search it by message, person, day, branch, commit ID or file name. If you haven't pushed the wrong commits yet, **Fix** puts the right name and email on them. The messages, dates and files stay the same, and the commits get new IDs.
 
 <div align="center">
 
@@ -84,7 +84,7 @@ Every repo has a git graph with one color per branch. Search it by message, pers
 
 ### Make it yours
 
-Light or dark, six backgrounds, nine app icons, three sound styles, English or Thai. All of it is in **Settings**, the last button in the dock.
+Your repos as rows, as cards, or grouped by owner. Light or dark, six backgrounds, an app color that changes with each song, nine app icons, three sound styles, a record player with six lo-fi records, English or Thai. The layouts are above the list, and the rest is in **Settings**, the last button in the dock.
 
 <div align="center">
 
@@ -173,6 +173,8 @@ Before a pull request, run `pnpm check`, `pnpm test` and `cargo test` in `src-ta
 ## Credits
 
 Git host logos come from [Simple Icons](https://simpleicons.org) (CC0). They stay trademarks of their owners.
+
+The records are lo-fi songs by [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/) (CC0).
 
 ## License
 

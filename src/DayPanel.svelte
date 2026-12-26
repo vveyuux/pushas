@@ -76,16 +76,22 @@
   let body: HTMLElement
   let step = $state(0)
 
-  // Another day has another height.
+  // Another day has another height, and so has a commit with a warning under it.
   let tall = 0
+  let motion: Animation | undefined
+  let settling = $state(false) // too low for what is in it, but not for long
   $effect.pre(() => {
-    void day
+    void shown
     tall = body?.offsetHeight ?? 0
   })
   $effect(() => {
-    void day
-    if (!tall || prefersReducedMotion.current) return
-    body.animate({ height: [`${tall}px`, `${body.offsetHeight}px`] }, { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+    void shown
+    motion?.cancel() // or the height would be the one it had halfway
+    const goal = body.offsetHeight
+    if (!tall || tall === goal || prefersReducedMotion.current) return void (settling = false)
+    settling = body.scrollHeight <= body.clientHeight
+    motion = body.animate({ height: [`${tall}px`, `${goal}px`] }, { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+    motion.onfinish = () => (settling = false)
   })
 
   function go(by: 1 | -1) {
@@ -147,7 +153,7 @@
     </button>
   </header>
 
-  <div class="body" bind:this={body}>
+  <div class={['body', { settling }]} bind:this={body}>
     {#key day}
       {#each shown as { repo, account, count, lines, rest }, g (repo.path)}
         <section style:--n={Math.min(g, 6)} style:--color={tone(account?.id ?? 'none', accounts)}>
@@ -284,9 +290,15 @@
   .body {
     position: relative; /* above the corner */
     min-height: 0;
-    padding: 0 10px 12px;
-    overflow: hidden auto;
+    padding: 0 0 12px 10px;
+    overflow: hidden scroll; /* the bar always has its place, or the lines would change their width */
     border-radius: 0 0 20px 20px;
+  }
+
+  .body::-webkit-scrollbar-track:disabled,
+  .settling::-webkit-scrollbar-track,
+  .settling::-webkit-scrollbar-thumb {
+    background: none;
   }
 
   section {

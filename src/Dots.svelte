@@ -17,9 +17,10 @@
     commits,
     repos,
     accounts,
-    done,
     busy,
     year,
+    view,
+    onview,
     onyear,
     ongraph,
   }: {
@@ -27,9 +28,11 @@
     commits: Commits
     repos: Repo[]
     accounts: Account[]
-    done: number
     busy: boolean
     year: boolean
+    /** 'all', or the one key the list shows. */
+    view: string
+    onview: (view: string) => void
     onyear: (year: boolean) => void
     ongraph: (repo: Repo, day: string) => void
   } = $props()
@@ -60,6 +63,7 @@
   const FLIP = 460
 
   let canvas: HTMLCanvasElement
+  let stage = $state<HTMLElement>()!
   let width = $state(0)
   let height = $state(0)
   let hovered = $state(-1)
@@ -69,7 +73,7 @@
   const total = $derived(repos.length)
   const roomy = $derived(width >= 720)
   const pitch = $derived(Math.min(27, (roomy ? width * 0.6 : width) / DAYS))
-  const base = $derived(height - pitch * 2) // two rows below it are the reflection
+  const base = $derived(height - 28) // the dates are below it
   const rows = $derived(Math.floor(base / pitch))
   // The year: one column per week, Sunday on top, today in the last one. A narrow window shows fewer weeks.
   const weeks = $derived(Math.max(1, Math.min(53, Math.floor(width / 13))))
@@ -79,7 +83,7 @@
   const tones = $derived(
     isDark()
       ? { none: '#6b6b74', wrong: '#f0834c', ink: '#f1f1f3', off: '#36363c', word: '#5f5f68' }
-      : { none: '#b4b4bc', wrong: '#e8743b', ink: '#1c1c1e', off: '#c6c6cc', word: '#b4b4bc' },
+      : { none: '#8b8b95', wrong: '#e2621f', ink: '#1c1c1e', off: '#a9a9b3', word: '#8b8b95' },
   )
 
   const groups = $derived([
@@ -106,22 +110,63 @@
     }),
   )
   const tip = $derived(days[Math.max(0, hovered)])
-  const tipName = $derived(tip.date.toLocaleDateString(language.now, { weekday: 'short', day: 'numeric', month: 'short' }))
+  const dayName = (date: Date) => date.toLocaleDateString(language.now, { weekday: 'short', day: 'numeric', month: 'short' })
+  const tipName = $derived(dayName(tip.date))
   const sum = $derived(days.reduce((n, d) => n + d.sum, 0))
   const most = $derived(Math.max(1, ...days.map((d) => d.sum)))
   const legend = $derived(
     groups
       .map((g) => ({ ...g, count: days.reduce((n, d) => n + (d.parts.find((p) => p.key === g.key)?.count ?? 0), 0) }))
-      .filter((g) => g.count),
+      .filter((g) => g.count)
+      .sort((a, b) => b.count - a.count),
   )
+  const named = $derived(legend.filter((g) => g.key !== 'wrong'))
+  const wrong = $derived(legend.find((g) => g.key === 'wrong')) // always in sight
+  const lamp = $derived(focus || (legend.some((g) => g.key === view) ? view : '')) // the others are dimmed
+  let fits = $state(99) // how many names one line has room for
+  let listing = $state(false) // the ones without room
+  let rest = $state<HTMLElement>()
+  const behind = $derived(named.slice(fits).find((g) => g.key === view)) // the chosen one is among them
+  const pile = $derived([...(behind ? [behind] : []), ...named.slice(fits).filter((g) => g !== behind)].slice(0, 3)) // as wide either way, or the names would never settle
+  /** How far their list has to move to the right to leave the chart free. The year has no space beside it. */
+  const aside = $derived(listing && rest && roomy && !year ? Math.max(0, DAYS * pitch + 8 - rest.getBoundingClientRect().left + stage.getBoundingClientRect().left) : -1)
+
+  /** Names that don't fit wrap to a line that is cut off. */
+  function room(node: HTMLElement) {
+    void named
+    const measure = () => {
+      const names = [...node.children] as HTMLElement[]
+      fits = names.filter((li) => li.offsetTop === names[0].offsetTop).length
+    }
+    measure()
+    const watch = new ResizeObserver(() => requestAnimationFrame(measure)) // the +N key changes the width again
+    watch.observe(node)
+    return () => watch.disconnect()
+  }
   // One dot is one commit until the busiest day no longer fits.
   const perDot = $derived(Math.max(1, Math.ceil(most / Math.max(1, rows))))
 
-  const counted = new Tween(0, { duration: 900, easing: cubicOut })
-  $effect(() => {
-    counted.set(done, prefersReducedMotion.current ? { duration: 0 } : undefined)
+  // The big number counts what you look at: a day, an account, or everything.
+  const about = $derived(picked >= 0 ? picked : hovered)
+  const showing = $derived.by(() => {
+    const parts = about >= 0 ? days[about].parts : legend
+    return parts.reduce((n, g) => n + (!lamp || g.key === lamp ? g.count : 0), 0)
   })
-  const number = $derived(`${Math.round(counted.current)}/${total}`)
+  const caption = $derived.by(() => {
+    const who = groups.find((g) => g.key === lamp)
+    const whose = !who ? '' : who.key === 'wrong' ? t('from the wrong account') : who.key === 'none' ? t('without an account') : t('by {label}', { label: who.label })
+    const when = about >= 0 ? t('on {day}', { day: dayName(days[about].date) }) : t('in 30 days')
+    return [commitCount(showing).replace(/^\S+ /, ''), whose, when].filter(Boolean).join(' ')
+  })
+  const counted = new Tween(0, { easing: cubicOut })
+  let opened = false
+  $effect(() => {
+    counted.set(showing, { duration: opened || prefersReducedMotion.current ? 0 : 900 }) // it only counts up once
+    opened ||= showing > 0
+  })
+  const number = $derived(`${Math.round(counted.current)}`)
+  // Today is the last column, and every week before it.
+  const marks = $derived([29, 22, 15, 8, 1].map((day) => ({ day, name: day === DAYS - 1 ? t('Today') : days[day].date.toLocaleDateString(language.now, { day: 'numeric', month: 'short' }) })))
 
   const dots = new Map<string, Dot>()
   const swell: number[] = [] // how far each day is raised under the pointer
@@ -318,7 +363,7 @@
       const row = dot.square ? dot.day % 7 : Math.round((base - dot.y) / pitch - 0.5)
       const up = dot.day < 0 || dot.square !== year ? 0 : (swell[dot.day] ?? 0)
       const glow = dot.square ? wave(dot.x / cell, row) : dot.falls ? wave(dot.x / pitch, row) : 0
-      const other = focus && (dot.square ? !days[dot.day]?.parts.some((p) => p.key === focus) : dot.key !== focus)
+      const other = lamp && dot.key && (dot.square ? !days[dot.day]?.parts.some((p) => p.key === lamp) : dot.key !== lamp)
       const quiet = other || (!dot.square && (hovered >= 0 || picked >= 0) && dot.day >= 0 && up < 0.05)
       const alpha = dot.shown * (quiet ? 0.3 : 1) * Math.min(1, dot.level + up + glow * 0.4)
       const turn = still ? 1 : Math.min(1, (time - dot.flip) / FLIP)
@@ -355,10 +400,6 @@
       const r = dot.r * (0.6 + 0.4 * dot.shown) * (1 + up * 0.3 + glow * 0.25) * Math.max(0, size)
       const y = dot.at - lift(up, row) - hop
       pen.drawImage(bead(color), dot.x - r, y - r, r * 2, r * 2)
-      if (dot.falls && total && row < 2) {
-        pen.globalAlpha = alpha * (row ? 0.07 : 0.2) * Math.max(0, 1 - (dot.y - dot.at) / 40)
-        pen.drawImage(bead(color), dot.x - r, base + (row + 0.5) * pitch - r, r * 2, r * 2)
-      }
     }
     frame = moving ? requestAnimationFrame(draw) : 0
   }
@@ -378,7 +419,7 @@
   })
 
   $effect(() => {
-    void [hovered, picked, busy, focus]
+    void [hovered, picked, busy, lamp]
     redraw()
   })
 
@@ -409,7 +450,6 @@
   const middle = $derived((year ? (Math.floor(hovered / 7) + 0.5) * cell : (hovered + 0.5) * pitch))
   const beside = $derived(Math.ceil(84 / pitch))
 
-  let stage: HTMLElement
   let spot = $state({ x: 0, bottom: 0 })
 
   function pick(day: number) {
@@ -450,9 +490,25 @@
   }
 </script>
 
+{#snippet entry(g: (typeof legend)[number], cut = false)}
+  <li style:visibility={cut ? 'hidden' : undefined}>
+    <button class={['name', { wrong: g.key === 'wrong' }]} aria-pressed={view === g.key} onpointerenter={() => (focus = g.key)} onclick={() => onview(view === g.key ? 'all' : g.key)}>
+      <i style:background={g.color}></i><span>{g.label}</span>{#key g.count}<b class="swap">{g.count}</b>{/key}
+    </button>
+  </li>
+{/snippet}
+
 <figure>
   <div class="stage" bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}>
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
+    {#if total && !year}
+      {#each marks as { day, name } (day)}
+        <span class="mark" aria-hidden="true" style:left="{Math.min(width - 20, Math.max(22, (day + 0.5) * pitch))}px">{name}</span>
+      {/each}
+      {#if roomy}
+        <p class="what" role="img" aria-label="{showing} {caption}" style:max-width="{width - DAYS * pitch - 24}px">{caption}</p>
+      {/if}
+    {/if}
     {#if total}
       <button
         class="days"
@@ -501,7 +557,7 @@
   </div>
   {#if total}
     <figcaption>
-      <p><strong>{commitCount(sum)}</strong></p>
+      {#if year || !roomy}<p><strong>{commitCount(sum)}</strong></p>{/if}
       <Segments
         label={t('Time shown')}
         options={[
@@ -511,14 +567,22 @@
         value={year ? 'year' : 'month'}
         onpick={(span) => change(span === 'year')}
       />
-      <ul onpointerleave={() => (focus = '')}>
-        {#each legend as g (g.key)}
-          <li class={{ wrong: g.key === 'wrong' }} onpointerenter={() => (focus = g.key)}>
-            <i style:background={g.color}></i>{g.label}{#key g.count}<b class="swap">{g.count}</b>{/key}
-          </li>
-        {/each}
-      </ul>
-      <p class="done"><strong>{t('{done} of {total}', { done, total })}</strong> {t('repos have an account')}</p>
+      <div class="legend" role="presentation" onpointerleave={() => (focus = '')}>
+        <ul {@attach room}>
+          {#each named as g, n (g.key)}{@render entry(g, n >= fits)}{/each}
+        </ul>
+        {#if fits < named.length}
+          <div class="rest" role="presentation" bind:this={rest} onpointerenter={() => (listing = true)} onpointerleave={() => (listing = false)} onfocusout={(e) => (listing = !!rest?.matches(':hover') || !!rest?.contains(e.relatedTarget as Node | null))}>
+            <button class={['more', { on: behind }]} aria-expanded={listing} aria-label={t('{n} more', { n: named.length - fits })} onclick={() => (listing = true)} onfocus={() => (listing = true)}>
+              <span class="pile">{#each pile as g (g.key)}<i style:background={g.color}></i>{/each}</span>+{named.length - fits}
+            </button>
+            {#if listing}
+              <div class={['others', { beside: aside >= 0 }]} style:padding-left="{Math.max(0, aside)}px"><ul>{#each named.slice(fits) as g (g.key)}{@render entry(g)}{/each}</ul></div>
+            {/if}
+          </div>
+        {/if}
+        {#if wrong}<ul class="last">{@render entry(wrong)}</ul>{/if}
+      </div>
     </figcaption>
   {/if}
 </figure>
@@ -543,6 +607,29 @@
     border: 0;
     border-radius: 12px;
     background: none;
+  }
+
+  .mark,
+  .what {
+    position: absolute;
+    bottom: 5px;
+    color: light-dark(var(--ink), var(--quiet));
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .mark {
+    font-size: 12px;
+    line-height: 16px;
+    transform: translateX(-50%);
+  }
+
+  .what {
+    right: 0;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 16px;
+    text-overflow: ellipsis;
   }
 
   small {
@@ -578,7 +665,7 @@
   }
 
   .bubble span,
-  li {
+  .name {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -607,7 +694,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 18px;
-    color: var(--quiet);
+    min-height: 28px;
+    color: light-dark(var(--ink), var(--quiet));
   }
 
   figcaption > :global(.group) {
@@ -623,20 +711,103 @@
     color: var(--ink);
   }
 
+  /* One line, however many accounts there are. */
+  .legend {
+    display: flex;
+    flex: 1 1 340px;
+    gap: 4px;
+    min-width: 0;
+  }
+
   ul {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    margin: 0;
-    padding: 0;
+    min-width: 0;
+    height: 26px;
+    margin: -4px;
+    padding: 4px;
+    box-sizing: content-box;
+    overflow: clip;
     list-style: none;
   }
 
-  li {
-    padding: 2px 10px;
+  .last {
+    flex-shrink: 0;
+  }
+
+  .rest {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .more {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    height: 26px;
+    padding: 0 11px 0 9px;
+    border: 0;
     border-radius: 999px;
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
+    color: var(--ink);
     font-size: 13px;
-    transition: background-color 140ms ease, box-shadow 140ms ease;
+    font-weight: 600;
+  }
+
+  .pile {
+    display: flex;
+  }
+
+  .pile i + i {
+    margin-left: -3px;
+  }
+
+  /* The space under it and beside it is part of it, so the pointer can cross. */
+  .others {
+    position: absolute;
+    z-index: 3;
+    right: 0;
+    bottom: 100%;
+    padding-bottom: 8px;
+    transform-origin: 100% 100%;
+    transition: opacity 160ms ease, transform 200ms var(--ease-out);
+  }
+
+  .beside {
+    right: auto;
+    left: 0;
+    transform-origin: 0 100%;
+  }
+
+  .others ul {
+    display: grid;
+    width: max-content;
+    min-width: 170px;
+    height: auto;
+    max-height: 60vh;
+    margin: 0;
+    padding: 6px;
+    overflow: hidden auto;
+    border-radius: 16px;
+    background: var(--card) var(--sheet);
+    box-shadow: var(--float);
+  }
+
+  @starting-style {
+    .others {
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+    }
+  }
+
+  .others b {
+    margin-left: auto;
+    padding-left: 14px;
+  }
+
+  li {
     animation: join 320ms var(--ease-out);
   }
 
@@ -653,12 +824,30 @@
     }
   }
 
-  li:hover {
-    background: var(--tile) var(--sheen);
+  .name {
+    width: 100%;
+    max-width: 200px;
+    height: 26px;
+    padding: 2px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    font-size: 13px;
+    white-space: nowrap;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .name:hover {
+    background-color: var(--tile);
     box-shadow: var(--key);
   }
 
-  li b {
+  .name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .name b {
     color: var(--ink);
   }
 
@@ -667,18 +856,20 @@
     color: var(--alert-text);
   }
 
-  .done {
-    margin-left: auto;
+  .name[aria-pressed='true'],
+  .more.on {
+    background: var(--ink) var(--gloss);
+    box-shadow: var(--inked);
+    color: var(--on-ink);
+  }
+
+  .name[aria-pressed='true'] b {
+    color: inherit;
   }
 
   @media (max-width: 820px) {
     .stage {
       height: clamp(110px, 19vh, 200px);
     }
-
-    .done {
-      display: none;
-    }
-
   }
 </style>

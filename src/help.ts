@@ -58,7 +58,8 @@ export const help: Record<Language, Topic[]> = {
       id: 'orange',
       name: 'Dots and colors',
       text: [
-        'Each column is a day and the dots are your commits, in the color of the account. Orange always means something is worth a look: a commit made with another of your emails, a repo without an account, or an email you have not confirmed.',
+        'Each column is a day and the dots are your commits, in the color of the account. If your busiest day is too tall to fit, one dot stands for a few commits. Orange always means something is worth a look: a commit made with another of your emails, a repo without an account, or an email you have not confirmed. The opening screen counts the first two under its button, press one to go straight to those repos.',
+        'In the list, each repo has the same dots for its own last 30 days, up to four a day. Under the chart are the accounts with the most commits. +3 means there are three more, point at it to see them. Click a name to list only its repos and keep its dots lit. Click it again to go back. The big number counts the commits of what you are looking at: a day, an account, or all of them.',
         "Year shows one square per day, in the color of the account you used most. An orange mark means some commits that day were wrong. Click a day in either view to see its repos and commits. Teammates' commits are not counted.",
       ],
     },
@@ -66,7 +67,7 @@ export const help: Record<Language, Topic[]> = {
       id: 'graph',
       name: 'Git graph',
       text: [
-        'Click a repo in a day, or the branch icon in the list. Here a color is a branch, not an account, but orange still means the wrong account. Small dots are merges. Click a commit for its description and files, and a file to find every commit that changed it.',
+        'Click a repo in a day, or its dots in the list. Here a color is a branch, not an account, but orange still means the wrong account. Small dots are merges. Click a commit for its description and files, and a file to find every commit that changed it.',
         'Search looks in messages, descriptions, people, days like `2026-12-25`, branches and commit IDs. For a file, type a name with a dot or a slash, like `App.svelte` or `src/`. Enter goes to the next match, Shift+Enter back, Esc clears.',
         'It starts with the latest 3,000 commits and reads older ones when you scroll down. A search looks through the commits it has read. Search older commits goes further back, until it finds something.',
         'Nothing in your repo changes, unless you press Fix.',
@@ -118,8 +119,10 @@ export const help: Record<Language, Topic[]> = {
       id: 'look',
       name: 'Look and sound',
       text: [
-        'Appearance in Settings has the app icon, the background, light or dark, and the language. Point at an icon or a background to try it before you choose.',
+        'The three icons above the list change how it looks: rows, cards, or grouped by who owns the repos on the git host.',
+        'Appearance in Settings has the app icon, the background, light or dark, and the language. Point at an icon or a background to try it before you choose. With “Change app color with each song” on, here or on the Music page, the app takes on the color of the record while it plays, and goes back to your background when it stops.',
         'Sound in Settings is a wheel. Push it to the side for the volume, all the way to the left is off. Under it you choose what the keys sound like: Amp, Click or Wood.',
+        'The record player, in the dock and on the opening screen, has six lo-fi records by HoliznaCC0. Press the record to play or stop it, or turn it by hand to wind the song. The records play one after the other, round and round. The button on the right repeats just one, the one on the left shuffles. The knob on the player is its volume: turn it, or press it for silence and back. Music gets quieter for a moment when a key sounds.',
       ],
     },
     {
@@ -201,7 +204,8 @@ export const help: Record<Language, Topic[]> = {
       id: 'orange',
       name: 'จุดและสี',
       text: [
-        'หนึ่งแถวตั้งคือหนึ่งวัน จุดคือ commit ของคุณตามสีของ account ส่วนสีส้มแปลว่าควรเข้าไปดูเสมอ เช่น commit ด้วยอีเมลอื่นของคุณ repo ที่ยังไม่มี account หรืออีเมลที่ยังไม่ได้ยืนยัน',
+        'หนึ่งแถวตั้งคือหนึ่งวัน จุดคือ commit ของคุณตามสีของ account ถ้าวันที่ commit เยอะสุดสูงเกินกราฟ หนึ่งจุดจะแทนหลาย commit ส่วนสีส้มแปลว่าควรเข้าไปดูเสมอ เช่น commit ด้วยอีเมลอื่นของคุณ repo ที่ยังไม่มี account หรืออีเมลที่ยังไม่ได้ยืนยัน ใต้ปุ่มในหน้าเปิดแอปจะบอกจำนวนสองอย่างแรก กดแล้วไปที่ repo พวกนั้นได้เลย',
+        'ในรายการ แต่ละ repo มีจุดของตัวเองแบบเดียวกัน ย้อนหลัง 30 วัน วันละไม่เกิน 4 จุด ใต้กราฟเป็นชื่อ account ที่ commit เยอะสุด ถ้าเห็น +3 แปลว่ายังมีอีก 3 ชื่อ ชี้เพื่อดูได้ กดที่ชื่อเพื่อดูเฉพาะ repo กับจุดของ account นั้น กดซ้ำเพื่อกลับ ตัวเลขใหญ่คือจำนวน commit ของสิ่งที่กำลังดู จะเป็นวันเดียว account เดียว หรือทั้งหมดก็ได้',
         'แบบทั้งปีมีวันละช่อง ใช้สีของ account ที่ commit เยอะสุด จุดส้มที่มุมแปลว่าวันนั้นมีบาง commit ผิด account กดที่วันไหนก็ได้ทั้งสองแบบ เพื่อดูว่าทำ repo ไหน commit อะไรบ้าง ส่วน commit ของคนอื่นไม่ถูกนับ',
       ],
     },
@@ -209,7 +213,7 @@ export const help: Record<Language, Topic[]> = {
       id: 'graph',
       name: 'Git graph',
       text: [
-        'เปิดได้จากชื่อ repo ในแผงของแต่ละวัน หรือ icon กิ่งไม้ในรายการ ในหน้านี้สีคือ branch ไม่ใช่ account แต่สีส้มยังแปลว่าผิด account เหมือนเดิม จุดเล็กคือ merge กดที่ commit เพื่อดูคำอธิบายกับไฟล์ที่แก้ แล้วกดที่ไฟล์เพื่อหาทุก commit ที่เคยแก้ไฟล์นั้น',
+        'เปิดได้จากชื่อ repo ในแผงของแต่ละวัน หรือกดที่แถบจุดของ repo ในรายการ ในหน้านี้สีคือ branch ไม่ใช่ account แต่สีส้มยังแปลว่าผิด account เหมือนเดิม จุดเล็กคือ merge กดที่ commit เพื่อดูคำอธิบายกับไฟล์ที่แก้ แล้วกดที่ไฟล์เพื่อหาทุก commit ที่เคยแก้ไฟล์นั้น',
         'ค้นได้จากข้อความ คำอธิบาย ชื่อคน วันที่แบบ `2026-12-25` ชื่อ branch และ ID ของ commit ถ้าจะหาไฟล์ ให้พิมพ์ชื่อที่มีจุดหรือ / เช่น `App.svelte` หรือ `src/` กด Enter ไปอันถัดไป Shift+Enter ย้อนกลับ Esc ล้างคำค้น',
         'เริ่มจาก 3,000 commit ล่าสุด พอเลื่อนลงไปก็อ่านอันเก่ากว่าต่อให้เอง ส่วนการค้นหาดูเฉพาะ commit ที่อ่านมาแล้ว กด “หาใน commit ที่เก่ากว่า” เพื่อย้อนหาต่อจนกว่าจะเจอ',
         'หน้านี้ไม่แก้อะไรใน repo ของคุณ นอกจากคุณกดปุ่มแก้เอง',
@@ -261,8 +265,10 @@ export const help: Record<Language, Topic[]> = {
       id: 'look',
       name: 'หน้าตาและเสียง',
       text: [
-        'ในตั้งค่า ตรง “หน้าตา” เปลี่ยน icon ของ app พื้นหลัง โหมดสว่างหรือมืด และภาษาได้ ชี้ที่ icon หรือพื้นหลังเพื่อลองดูก่อนเลือก',
+        'icon 3 อันเหนือรายการใช้เปลี่ยนการจัดวาง: แบบแถว แบบการ์ด หรือจัดกลุ่มตามเจ้าของ repo บน git host',
+        'ในตั้งค่า ตรง “หน้าตา” เปลี่ยน icon ของ app พื้นหลัง โหมดสว่างหรือมืด และภาษาได้ ชี้ที่ icon หรือพื้นหลังเพื่อลองดูก่อนเลือก ถ้าเปิด “เปลี่ยนสีแอปตามเพลง” ในหน้านี้หรือหน้าเพลง ตอนเพลงเล่นแอปจะเป็นสีของแผ่นนั้น พอหยุดก็กลับเป็นพื้นหลังที่ตั้งไว้',
         'ในตั้งค่า ตรง “เสียง” เป็นล้อหมุน ดันไปด้านข้างเพื่อปรับความดัง สุดทางซ้ายคือปิด ข้างใต้เลือกได้ว่าอยากให้ปุ่มมีเสียงแบบไหน: แอมป์ คลิก หรือไม้',
+        'เครื่องเล่นแผ่นเสียงใน dock และหน้าเปิดแอป มีเพลงโลไฟของ HoliznaCC0 ให้เลือก 6 แผ่น กดที่แผ่นเพื่อเล่นหรือหยุด จับหมุนเพื่อกรอเพลงได้ เล่นครบทุกแผ่นแล้ววนใหม่ไปเรื่อยๆ กดปุ่มขวาเพื่อวนแผ่นเดียว ปุ่มซ้ายเพื่อสุ่มเพลง ปุ่มหมุนบนเครื่องเล่นใช้ปรับเสียงเพลง กดเพื่อปิดหรือเปิดเสียง เสียงเพลงเบาลงเองแวบหนึ่งตอนมีเสียงปุ่ม',
       ],
     },
     {

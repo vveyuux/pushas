@@ -2,17 +2,17 @@
   color-scheme: light dark;
   --ink: light-dark(#1c1c1e, #f1f1f3);
   --on-ink: light-dark(#ffffff, #161618);
-  --quiet: light-dark(#66666c, #a5a5ad);
-  --alert: light-dark(#e8743b, #f0834c);
-  --alert-text: light-dark(#a8481a, #ffae85);
+  --quiet: light-dark(#4b4b53, #a5a5ad);
+  --alert: light-dark(#e2621f, #f0834c);
+  --alert-text: light-dark(#97390c, #ffae85);
   --alert-well: light-dark(#fbe9e0, #40271a);
-  --unlit: light-dark(rgb(28 28 30 / 0.07), rgb(255 255 255 / 0.09));
-  --ring: light-dark(#b4b4bb, #66666e);
-  --grid: light-dark(rgb(28 28 30 / 0.1), rgb(255 255 255 / 0.1));
+  --unlit: light-dark(rgb(28 28 30 / 0.1), rgb(255 255 255 / 0.09));
+  --ring: light-dark(#8b8b95, #66666e);
+  --grid: light-dark(rgb(28 28 30 / 0.26), rgb(255 255 255 / 0.1));
   /* What everything is made of. The light comes from above: plates and keys stand out, wells and pressed keys lie deeper. */
   --hi: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.12));
-  --rim: light-dark(rgb(34 34 56 / 0.13), rgb(0 0 0 / 0.5));
-  --dusk: light-dark(rgb(34 34 56 / 0.2), rgb(0 0 0 / 0.5));
+  --rim: light-dark(rgb(34 34 56 / 0.22), rgb(0 0 0 / 0.5));
+  --dusk: light-dark(rgb(34 34 56 / 0.3), rgb(0 0 0 / 0.5));
   --sheen: linear-gradient(light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.1)), transparent 60%, light-dark(rgb(34 34 56 / 0.06), rgb(0 0 0 / 0.16)));
   --sheet: linear-gradient(light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.05)), transparent 180px);
   --gloss: linear-gradient(light-dark(rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.7)), transparent 55%, light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.16)));
@@ -21,7 +21,7 @@
   --key: inset 0 1px 0 var(--hi), 0 0 0 1px var(--rim), 0 2px 2px var(--rim), 0 5px 9px -3px var(--dusk);
   --inked: inset 0 1px 0 rgb(255 255 255 / 0.34), 0 0 0 1px var(--rim), 0 2px 2px var(--rim), 0 6px 10px -3px var(--dusk);
   --pressed: inset 0 2px 5px var(--dusk), inset 0 0 0 1px var(--rim), 0 1px 0 var(--hi);
-  --well-shadow: inset 0 2px 6px var(--dusk), inset 0 0 0 1px light-dark(rgb(34 34 56 / 0.06), rgb(0 0 0 / 0.3)), 0 1px 0 var(--hi);
+  --well-shadow: inset 0 2px 6px var(--dusk), inset 0 0 0 1px light-dark(rgb(34 34 56 / 0.12), rgb(0 0 0 / 0.3)), 0 1px 0 var(--hi);
   --led: inset 0 1px 1px rgb(255 255 255 / 0.5), inset 0 -1px 1px rgb(0 0 0 / 0.18);
   --screen: light-dark(#25272d, #0d0d0f);
   --bead: radial-gradient(circle at 36% 24%, rgb(255 255 255 / 0.7), transparent 44%), linear-gradient(transparent 45%, rgb(0 0 0 / 0.24)); /* goes before any color */
@@ -35,16 +35,28 @@
   font-kerning: none;
 }
 
+@property --tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --amount {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
 /* Each look is a tint and how strongly the surfaces take it on. Previews set it on themselves. */
 :root,
 [data-look] {
-  --desk: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #dddde2), color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #161618));
-  --panel: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #ebebef), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #29292d));
-  --card: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.4), #f3f3f6), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.6), #2d2d32));
-  --well: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #dfdfe5), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.8), #1b1b1e));
+  --desk: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #d2d2d9), color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #161618));
+  --panel: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #f1f1f5), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.7), #29292d));
+  --card: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.4), #f8f8fb), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.6), #2d2d32));
+  --well: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1), #d6d6de), color-mix(in oklab, var(--tint) calc(var(--amount) * 0.8), #1b1b1e));
   --hover: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.05));
-  --line: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #cfcfd7), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #4a4a51));
-  --tile: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.6), #f1f1f5), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.4), #44444b));
+  --line: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #bfbfc9), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.6), #4a4a51));
+  --tile: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.6), #fcfcfe), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.4), #44444b));
   --tile-hover: light-dark(color-mix(in oklab, var(--tint) calc(var(--amount) * 0.6), #ffffff), color-mix(in oklab, var(--tint) calc(var(--amount) * 1.4), #515159));
   --lamp: light-dark(color-mix(in oklab, var(--tint) 78%, #000), color-mix(in oklab, var(--tint) 82%, #fff)); /* the tint as a light, clear enough for icons */
   --glow: light-dark(color-mix(in srgb, var(--tint) 22%, transparent), color-mix(in srgb, var(--tint) 15%, transparent));
@@ -81,6 +93,19 @@
   --amount: 0%;
 }
 
+/* The record that plays, over the look that is chosen. The app takes on its color and lets go of it slowly.
+   In steps, as every new tint paints all the shadows again. */
+:root[data-tuned] {
+  --tint: var(--record);
+  --amount: 8%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-blend] {
+    transition: --tint 900ms steps(12), --amount 900ms steps(12);
+  }
+}
+
 :root[data-theme='light'] {
   color-scheme: light;
 }
@@ -105,6 +130,7 @@ body {
   user-select: none;
   -webkit-user-select: none;
   background:
+    radial-gradient(60% 50% at 40% 80%, light-dark(rgb(255 255 255 / 0.75), transparent), transparent), /* behind the chart, so its colors stand out by day too */
     radial-gradient(50% 45% at 80% 72%, var(--glow), transparent),
     var(--desk);
 }
@@ -277,6 +303,62 @@ label:has([type='radio']) {
   gap: 10px;
 }
 
+/* On or off. */
+.toggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 62px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  transition: background-color 200ms ease;
+}
+
+.toggle[aria-checked='true'] {
+  background-color: var(--tint);
+}
+
+/* The cap, with a light in it. */
+.toggle::before,
+.toggle::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  transition: transform 260ms var(--ease-out), width 160ms var(--ease-out), background-color 200ms ease, box-shadow 200ms ease;
+}
+
+.toggle::before {
+  top: 3px;
+  left: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: light-dark(#f4f4f7, #6a6a73) var(--sheen);
+  box-shadow: var(--key);
+}
+
+.toggle::after {
+  top: 13px;
+  left: 13px;
+  width: 8px;
+  height: 8px;
+  background: var(--well);
+  box-shadow: inset 0 1px 2px var(--dusk);
+}
+
+.toggle[aria-checked='true']::before,
+.toggle[aria-checked='true']::after {
+  transform: translateX(28px);
+}
+
+.toggle[aria-checked='true']::after {
+  background: color-mix(in oklab, var(--tint) 88%, #fff);
+  box-shadow: var(--led), 0 0 7px var(--tint);
+}
+
 /* Glass with lights behind it. Dark in both themes, and so is everything on it. */
 .screen {
   --ink: #f1f1f3;
@@ -374,6 +456,11 @@ dialog[data-leaving]::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .swap {
     animation: none;
+  }
+
+  .toggle::before,
+  .toggle::after {
+    transition: none;
   }
 
   dialog {

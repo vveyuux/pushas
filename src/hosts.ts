@@ -16,3 +16,9 @@ export const hosts = [
 export const emailPage = (host: string) => (host === 'github.com' ? 'https://github.com/settings/emails' : `https://${host}`)
 
 export const keyPage = (host: string) => hosts.find((h) => h.host === host)?.keys ?? `https://${host}`
+
+/** Splits `github.com/acme/shop`. Only another host than GitHub shows up in the owner. A remote that is a path is all owner. */
+export function place(remote: string | null) {
+  const [, host, owner, name] = remote?.match(/^(\w[\w.-]+)\/(.+)\/([^/]+)$/) ?? [, '', remote ?? '', '']
+  return { host, owner: !host || host === 'github.com' ? owner : `${host}/${owner}`, name }
+}

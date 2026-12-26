@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ask, open } from '@tauri-apps/plugin-dialog'
   import { openUrl } from '@tauri-apps/plugin-opener'
+  import { tick } from 'svelte'
   import { flip } from 'svelte/animate'
   import { prefersReducedMotion } from 'svelte/motion'
   import { fade } from 'svelte/transition'
@@ -18,26 +19,32 @@
   import HelpDialog from './HelpDialog.svelte'
   import StorageDialog from './StorageDialog.svelte'
   import Letter from './Letter.svelte'
+  import MusicDialog from './MusicDialog.svelte'
   import Opening from './Opening.svelte'
   import Picker from './Picker.svelte'
+  import Segments from './Segments.svelte'
   import Tag from './Tag.svelte'
+  import Tape from './Tape.svelte'
   import Toast from './Toast.svelte'
-  import { sortCommits } from './activity'
+  import { sortCommits, strays } from './activity'
   import { changes } from './changes'
   import { api, type Account, type Commits, type Folder as Found, type Repo, type Snapshot } from './api'
   import { hues, paint, read } from './color'
   import { short } from './glyphs'
-  import { keyPage } from './hosts'
-  import { answer, repoCount, t } from './i18n.svelte'
+  import { keyPage, place } from './hosts'
+  import { answer, language, repoCount, t } from './i18n.svelte'
+  import { logos } from './logos'
   import { play, unlock } from './sound.svelte'
 
   let data = $state<Snapshot>()
   let commits = $state.raw<Commits>({})
-  let view = $state('all') // 'all', 'none' or an account id
+  let counted = $state(false) // the commits are in
+  let view = $state('all') // 'all', 'none', 'wrong' or an account id
   let filter = $state('')
   let editing = $state<Account>()
   let measuring = $state(false)
   let styling = $state(false)
+  let listening = $state(false) // the records
   let helping = $state(false)
   let reading = $state(false) // what's new
   let automating = $state(false)
@@ -51,6 +58,9 @@
   let graphing = $state<{ repo: Repo; day?: string }>()
   let year = $state(localStorage.getItem('span') === 'year')
   let filterBox = $state<HTMLInputElement>()
+  type Layout = 'rows' | 'cards' | 'owners'
+  let layout = $state((localStorage.getItem('layout') ?? 'rows') as Layout)
+  let list = $state<HTMLElement>()
   let scrolled = $state(false) // the accounts, off their top
   let below = $state(false) // more accounts, out of sight
 
@@ -64,14 +74,51 @@
   const accounts = $derived(data?.accounts ?? [])
   const repos = $derived(data?.repos ?? [])
   const activity = $derived(sortCommits(commits, repos, accounts))
+  const since = $derived.by(() => {
+    void commits // a window that stays open moves on to the next day
+    const day = new Date()
+    day.setDate(day.getDate() - 29)
+    return year ? '' : day.toLocaleDateString('sv') // Swedish dates are 2026-12-26, like the keys
+  })
+  const wrong = $derived(strays(commits, repos, accounts, since))
+  const astray = $derived(Object.entries(activity).reduce((sum, [day, counts]) => sum + (day >= since ? (counts.wrong ?? 0) : 0), 0))
   const shown = $derived.by(() => {
     const words = filter.toLowerCase()
     return repos.filter(
       (r) =>
-        (view === 'all' || (r.account ?? 'none') === view) &&
+        (view === 'all' || (view === 'wrong' ? wrong.includes(r) : (r.account ?? 'none') === view)) &&
         `${r.name} ${r.path} ${r.remote ?? ''}`.toLowerCase().includes(words),
     )
   })
+  /** Always every repo, so another view or layout only hides and moves rows. By owner, the one with the most repos comes first. */
+  const listed = $derived.by(() => {
+    if (layout !== 'owners') return repos
+    const owned: Record<string, Repo[]> = {}
+    for (const r of shown) (owned[place(r.remote).owner] ??= []).push(r)
+    return [...Object.values(owned).sort((a, b) => b.length - a.length).flat(), ...repos.filter((r) => !shown.includes(r))]
+  })
+  /** When you last committed there, as far as the chart goes back. */
+  function last(repo: Repo) {
+    const day = Object.keys(commits[repo.path] ?? {}).sort().at(-1)
+    if (!day) return ''
+    const back = Math.round((new Date().setHours(12, 0, 0, 0) - +new Date(`${day}T12:00`)) / 864e5)
+    return new Intl.RelativeTimeFormat(language.now, { numeric: 'auto' }).format(-back, 'day')
+  }
+
+  function arrange(next: Layout) {
+    localStorage.setItem('layout', next)
+    layout = next
+    turn()
+  }
+
+  /** The list changes in one go. Rows that come back would play how they came in when the app opened. */
+  async function turn() {
+    await tick()
+    for (const motion of list?.getAnimations({ subtree: true }) ?? []) if (motion instanceof CSSAnimation) motion.finish()
+    if (list) list.scrollTop = 0
+    if (!prefersReducedMotion.current) list?.firstElementChild?.animate({ opacity: [0, 1] }, { duration: 140, easing: 'ease-out' })
+  }
+
   const missing = $derived(repos.filter((r) => !r.account).length)
   const unassigned = $derived(shown.filter((r) => !r.account && !r.problem))
 
@@ -84,13 +131,18 @@
     if (data && turn !== latest) return // but the first answer always counts, `launch` waits for it
     data = next
     if (view === 'none' && !missing) view = 'all' // its button is gone
-    const counted = await counting
-    if (turn === latest) commits = counted
+    const days = await counting
+    if (turn === latest) {
+      commits = days
+      counted = true
+    }
+    if (view === 'wrong' && !wrong.length) view = 'all'
   }
 
   function setYear(next: boolean) {
     year = next
     localStorage.setItem('span', next ? 'year' : 'month')
+    if (view === 'wrong' && !wrong.length) view = 'all'
     if (next) refresh().catch((e) => say(String(e), true)) // the month is already in the year
   }
 
@@ -317,6 +369,7 @@
     if (folder(next) || folder(view)) play.folder(folder(next))
     else play.tap()
     view = next
+    turn()
     messages = []
   }
 
@@ -381,6 +434,10 @@
         {top}
         {step}
         again={ready}
+        {missing}
+        {astray}
+        fine={counted && repos.length > 0 && !repos.some((r) => r.problem)}
+        onshow={(next) => ((filter = ''), show(next), enter())}
         {accounts}
         {repos}
         account={joined}
@@ -392,6 +449,7 @@
         oncopy={copyKey}
         onopen={(account, page = keyPage(account.host)) => run(() => openUrl(page))}
         oncheck={check}
+        onmusic={() => (play.tap(), (listening = true))}
         onconfirm={confirm}
         onfolder={addFolder}
         onassign={assign}
@@ -420,9 +478,23 @@
   {#if data && ready}
     <main>
       <header>
-        <h1>{view === 'none' ? t('Repos without an account') : (accounts.find((a) => a.id === view)?.label ?? t('Repos'))}</h1>
+        <h1>{view === 'none' ? t('Repos without an account') : view === 'wrong' ? t('Wrong account') : (accounts.find((a) => a.id === view)?.label ?? t('Repos'))}</h1>
         {#if missing && view !== 'none'}
           <button class="pill" onclick={() => show('none')}>{t('{n} without an account', { n: missing })}</button>
+        {/if}
+        {#if repos.length}
+          <div class="switch">
+            <Segments
+              label={t('Layout')}
+              options={[
+                { value: 'rows', name: t('Rows'), icon: 'M2.5 4h11M2.5 8h11M2.5 12h11' },
+                { value: 'cards', name: t('Cards'), icon: 'M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z' },
+                { value: 'owners', name: t('By owner'), icon: 'M2.5 3h5M5 6.5h8.5M2.5 10h5M5 13.5h8.5' },
+              ]}
+              value={layout}
+              onpick={arrange}
+            />
+          </div>
         {/if}
         <input
           class="field"
@@ -447,53 +519,62 @@
       </header>
 
       <div class="cards">
-        <section class="list" aria-label={t('Repos')}>
-          {#if shown.length}
-            {#key view}
-            <ul>
-              {#each shown as repo, n (repo.path)}
-                <li style:--n={Math.min(n, 12)}>
-                  <div class="repo" title={`${repo.path}${repo.email && `\n${t('Commits as {email}', { email: repo.email })}`}`}>
-                    <strong>{repo.name}</strong>
-                    <span class="remote">{repo.remote ?? t('No remote yet')}</span>
-                    {#if repo.problem}
-                      <span class="problem">{answer(repo.problem)}</span>
-                    {:else if !repo.account}
-                      <span class="now">{repo.email
-                          ? t('Commits as {email} for now', { email: repo.email })
-                          : data.guard
-                            ? t("Git won't commit here until you choose an account")
-                            : t('Git has no email for this repo yet')}</span>
-                    {/if}
-                    {#if repo.inside.length}
-                      <span class="problem">
-                        {repo.inside.length === 1
-                          ? t("1 submodule inside isn't listed, so nothing sets its account.")
-                          : t("{n} submodules inside aren't listed, so nothing sets their account.", { n: repo.inside.length })}
-                        <button class="more" onclick={() => addInside(repo)}>
-                          {repo.account ? t('Add with {label}', { label: label(repo.account) }) : t('Add to the list')}
-                        </button>
-                      </span>
-                    {/if}
-                  </div>
-                  <button class="tool remove" aria-label={t('Remove {name} from the list', { name: repo.name })} title={t('Remove from list')} onclick={() => removeRepo(repo)}>
-                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
-                  </button>
-                  <button class="tool graph" aria-label={t('Git graph of {name}', { name: repo.name })} title={t('Git graph')} onclick={() => (play.tap(), (graphing = { repo }))}>
-                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-7 1.4-7 3.6" /><circle cx="4.5" cy="3.5" r="1.7" /><circle cx="4.5" cy="12.5" r="1.7" /><circle cx="11.5" cy="5.5" r="1.7" /></svg>
-                  </button>
-                  <Tag
-                    repo={repo.name}
-                    {accounts}
-                    account={accounts.find((a) => a.id === repo.account)}
-                    none={repo.folder ? t('Same as its folder') : undefined}
-                    onpick={(id) => assign([repo], id)}
-                  />
+        <section class="list" aria-label={t('Repos')} bind:this={list}>
+          <ul class={`as-${layout}`} hidden={!shown.length}>
+            {#each listed as repo, n (repo.path)}
+              {const at = $derived(place(repo.remote))}
+              {const account = $derived(accounts.find((a) => a.id === repo.account))}
+              {#if layout === 'owners' && n < shown.length && (!n || at.owner !== place(listed[n - 1].remote).owner)}
+                <li class="owner">
+                  {#if logos[at.host]}<svg viewBox="0 0 24 24" width="16" height="16" role="img" aria-label={at.host}><path d={logos[at.host].path} /></svg>{/if}
+                  <h2>{at.owner || t('No remote yet')}</h2>
+                  <span>{repoCount(shown.filter((r) => place(r.remote).owner === at.owner).length)}</span>
                 </li>
-              {/each}
-            </ul>
-            {/key}
-          {:else}
+              {/if}
+              <li class="item" style:--n={Math.min(n, 12)} hidden={!shown.includes(repo)}>
+                <span class="letter"><Letter label={repo.name} color={account?.color ?? 'var(--ring)'} size={42} /></span>
+                <div class="repo" title={`${repo.path}\n${repo.remote ?? t('No remote yet')}${repo.email && `\n${t('Commits as {email}', { email: repo.email })}`}`}>
+                  <strong>{#each repo.name.split(/(?<=[-_.])/) as part, i (i)}{part}<wbr />{/each}</strong>
+                  <span class="remote">{at.owner || t('No remote yet')}{#if at.name && at.name !== repo.name}<small>/{at.name}</small>{/if}</span>
+                  {#if repo.problem}
+                    <span class="problem">{answer(repo.problem)}</span>
+                  {:else if !repo.account}
+                    <span class="now">{repo.email
+                        ? t('Commits as {email} for now', { email: repo.email })
+                        : data.guard
+                          ? t("Git won't commit here until you choose an account")
+                          : t('Git has no email for this repo yet')}</span>
+                  {/if}
+                  {#if repo.inside.length}
+                    <span class="problem">
+                      {repo.inside.length === 1
+                        ? t("1 submodule inside isn't listed, so nothing sets its account.")
+                        : t("{n} submodules inside aren't listed, so nothing sets their account.", { n: repo.inside.length })}
+                      <button class="more" onclick={() => addInside(repo)}>
+                        {repo.account ? t('Add with {label}', { label: label(repo.account) }) : t('Add to the list')}
+                      </button>
+                    </span>
+                  {/if}
+                </div>
+                <span class="last">{last(repo)}</span>
+                <button class="tool remove" aria-label={t('Remove {name} from the list', { name: repo.name })} title={t('Remove from list')} onclick={() => removeRepo(repo)}>
+                  <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
+                </button>
+                <button class="graph" aria-label={t('Git graph of {name}', { name: repo.name })} title={t('Git graph')} onclick={() => (play.tap(), (graphing = { repo }))}>
+                  <span class="film"><Tape days={commits[repo.path]} {account} {accounts} /></span>
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-7 1.4-7 3.6" /><circle cx="4.5" cy="3.5" r="1.7" /><circle cx="4.5" cy="12.5" r="1.7" /><circle cx="11.5" cy="5.5" r="1.7" /></svg>
+                </button>
+                <div class="tag"><Tag
+                  repo={repo.name}
+                  {accounts}
+                  {account}
+                  none={repo.folder ? t('Same as its folder') : undefined}
+                  onpick={(id) => assign([repo], id)}
+                /></div>
+              </li>
+            {/each}
+          </ul>
+          {#if !shown.length}
             <div class="blank">
               {#if filter}
                 <h2>{t('No repos match “{filter}”', { filter })}</h2>
@@ -547,9 +628,10 @@
         {commits}
         {repos}
         {accounts}
-        done={repos.length - missing}
         busy={scanning}
         {year}
+        {view}
+        onview={show}
         onyear={setYear}
         ongraph={(repo, day) => (play.tap(), (graphing = { repo, day }))}
       /></div>
@@ -564,6 +646,7 @@
       onview={show}
       onfolder={addFolder}
       onaccount={newAccount}
+      onmusic={() => (play.tap(), (listening = true))}
       onauto={() => (play.tap(), (automating = true))}
       onstorage={() => (play.tap(), (measuring = true))}
       onappearance={() => (play.tap(), (styling = true))}
@@ -607,6 +690,10 @@
 
 {#if styling}
   <AppearanceDialog corner={scene !== 'gone'} onclose={() => (styling = false)} />
+{/if}
+
+{#if listening}
+  <MusicDialog onclose={() => (listening = false)} />
 {/if}
 
 {#if helping && data}
@@ -744,6 +831,7 @@
   main {
     display: flex;
     flex-direction: column;
+    isolation: isolate; /* what opens from the chart lies over all of it */
     padding: 18px;
     border-radius: 24px;
     background: var(--panel) var(--sheet);
@@ -807,7 +895,6 @@
   header .field {
     width: 200px;
     min-width: 110px;
-    margin-left: auto;
     padding-block: 6px;
     border-radius: 999px;
     line-height: 20px;
@@ -828,12 +915,17 @@
   }
 
   .list {
+    container-type: inline-size;
     flex: 1;
     min-width: 0;
-    overflow-y: auto;
+    overflow: hidden scroll; /* always there, or the rows change their width when a layout needs it */
     border-radius: 16px;
     background: var(--well);
     box-shadow: var(--well-shadow);
+  }
+
+  :is(.list, .cards)::-webkit-scrollbar-track:disabled {
+    background: none;
   }
 
   aside {
@@ -889,34 +981,314 @@
     opacity: 1;
   }
 
+  .switch {
+    margin-left: auto;
+  }
+
+  /* Every length in here is a whole number of pixels, and icons sit on even ones. Between two pixels, WebKit moves things when it draws them again. */
   ul {
+    --columns: 1;
+    --gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin: 0;
     padding: 8px;
     list-style: none;
   }
 
-  li {
-    display: flex;
+  .as-cards,
+  .as-owners {
+    --wide: calc((100cqi - var(--edge) * 2 - (var(--columns) - 1) * var(--gap)) / var(--columns));
+    grid-template-columns: repeat(var(--columns), round(down, var(--wide), 1px));
+    column-gap: var(--gap);
+    padding: var(--edge);
+  }
+
+  .item {
+    display: grid;
+    grid: 'letter repo last graph remove tag' / auto minmax(0, 1fr) auto auto auto auto;
+    column-gap: 10px;
     align-items: center;
-    gap: 10px;
-    padding: 9px 10px 9px 14px;
+    min-height: 60px;
+    padding: 6px 10px 6px 14px;
     border-radius: 11px;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 60px;
+    transition: background-color 180ms ease;
     animation: arrive 240ms var(--ease-out) calc(var(--n) * 14ms) backwards;
   }
 
-  li:hover {
-    background: var(--hover);
+  ul[hidden],
+  .item[hidden] {
+    display: none;
+  }
+
+  :is(.as-rows, .as-owners) .item {
+    content-visibility: auto;
+    contain-intrinsic-height: auto 60px; /* not the width, or rows out of sight stay as wide as the window once was */
+  }
+
+  :is(.as-rows, .as-owners) .item:hover {
+    background-color: var(--hover);
+  }
+
+  .letter {
+    grid-area: letter;
+    display: flex;
+    width: 30px;
+    margin-right: 4px;
+  }
+
+  .last {
+    grid-area: last;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--quiet);
+    font-size: 13px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .last::first-letter {
+    text-transform: uppercase;
+  }
+
+  .as-rows .last {
+    width: 96px;
+    text-align: right;
+  }
+
+  .tag {
+    grid-area: tag;
+  }
+
+  /* The commits of a repo, and the key to its graph. */
+  .graph {
+    grid-area: graph;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 13px;
+    background: none;
+    color: light-dark(var(--quiet), color-mix(in srgb, var(--quiet) 60%, transparent));
+    transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 140ms var(--ease-out);
+  }
+
+  .film {
+    display: flex;
+    justify-content: flex-end; /* the newest days, when there isn't room for all */
+    width: 240px;
+    overflow: hidden;
+  }
+
+  /* The dots rise as a key. Only plain colors and shadows change: they fade evenly, and a layer that fades makes WebKit draw what is on it again. */
+  .item .graph:is(:hover, :focus-visible) {
+    background-color: var(--tile);
+    box-shadow: var(--key);
+    color: var(--lamp);
+  }
+
+  .item .graph:active {
+    box-shadow: var(--pressed);
+    transform: translateY(1px);
+  }
+
+  .as-cards {
+    --edge: 12px;
+    row-gap: 12px;
+  }
+
+  .as-cards .item {
+    grid: 'letter repo remove' 1fr 'graph graph graph' auto 'last tag tag' auto / auto minmax(0, 1fr) auto;
+    gap: 12px 0;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--card) var(--sheen);
+    box-shadow: var(--key);
+    --tag-width: 130px;
+  }
+
+  .as-cards :is(.letter, .repo, .remove) {
+    align-self: start;
+  }
+
+  .as-cards .letter {
+    margin-right: 12px;
+  }
+
+  .as-cards .last {
+    grid-column: 1 / -1;
+    margin-right: 136px;
+  }
+
+  .as-cards .tag {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .as-cards .repo strong {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .as-cards .remove {
+    margin: -6px -8px 0 -6px;
+  }
+
+  .as-cards .item .graph {
+    --grid: rgb(255 255 255 / 0.13);
+    color: #8a8a92;
+    padding: 9px;
+    border-radius: 10px;
+    background: var(--screen) linear-gradient(rgb(255 255 255 / 0.07), transparent 46%);
+    box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.65), inset 0 0 0 1px rgb(0 0 0 / 0.35), 0 1px 0 var(--hi);
+  }
+
+  .as-cards .item:hover {
+    background-color: light-dark(#ffffff, var(--tile));
+  }
+
+  .as-cards .item .graph:is(:hover, :focus-visible) {
+    background-color: light-dark(#3d404a, #2a2a2f);
+    color: color-mix(in oklab, var(--tint) 82%, #fff);
+  }
+
+  .as-cards .film {
+    flex: 1;
+    width: 0;
+  }
+
+  .as-owners {
+    --edge: 8px;
+    --gap: 8px;
+  }
+
+  .as-owners .item {
+    grid: 'repo remove graph tag' auto 'last remove graph tag' 20px / minmax(0, 1fr) auto auto auto;
+    column-gap: 8px;
+    align-content: center;
+    --tag-width: 128px;
+  }
+
+  .as-cards small,
+  .as-owners :is(.letter, .remote) {
+    display: none;
+  }
+
+  /* Nothing under the name, so it goes in the middle. */
+  .as-owners .item:has(.last:empty) .repo {
+    grid-row: 1 / -1;
+  }
+
+  .as-owners .graph {
+    gap: 6px;
+    margin-block: -4px;
+    padding-inline: 8px;
+  }
+
+  .as-owners .film {
+    width: 56px; /* a week */
+  }
+
+  :is(.as-rows, .as-owners) .repo strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .owner {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 9px;
+    align-items: center;
+    height: 40px;
+    padding: 8px 14px 0;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  .owner:not(:first-child) {
+    margin-top: 10px;
+  }
+
+  .owner svg {
+    fill: var(--ink);
+  }
+
+  .owner h2 {
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 20px;
+    letter-spacing: 0;
+  }
+
+  @container (min-width: 496px) {
+    .as-cards {
+      --columns: 2;
+    }
+  }
+
+  @container (min-width: 744px) {
+    .as-cards {
+      --columns: 3;
+    }
+  }
+
+  @container (min-width: 900px) {
+    .as-owners {
+      --columns: 2;
+    }
+  }
+
+  @container (min-width: 992px) {
+    .as-cards {
+      --columns: 4;
+    }
+  }
+
+  @container (min-width: 1240px) {
+    .as-cards {
+      --columns: 5;
+    }
+  }
+
+  @container (max-width: 900px) {
+    .as-rows .film {
+      width: 136px;
+    }
+
+    .as-rows .last {
+      display: none;
+    }
+  }
+
+  @container (max-width: 720px) {
+    .as-rows .film {
+      width: 96px;
+    }
+  }
+
+  @container (max-width: 560px) {
+    .as-rows .remove {
+      grid-area: graph;
+      margin-left: -32px;
+    }
+
+    :is(.as-rows, .as-owners) .film {
+      display: none;
+    }
   }
 
   .repo {
+    grid-area: repo;
     display: grid;
-    flex: 1;
     min-width: 0;
   }
 
-  /* Whole and even heights, or WebKit draws the icons beside it a pixel off their buttons. */
   .repo strong {
     font-size: 15px;
     font-weight: 500;
@@ -963,6 +1335,7 @@
   }
 
   .tool {
+    padding: 0;
     display: grid;
     place-items: center;
     width: 26px;
@@ -971,32 +1344,28 @@
     border-radius: 50%;
     background: none;
     color: var(--quiet);
-    transition: opacity 140ms ease, color 140ms ease, transform 140ms var(--ease-out), background-color 140ms ease;
+    transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 140ms var(--ease-out);
   }
 
-  /* Shows up in the empty space, so nothing seems to make room for it. */
+  .remote small {
+    font-size: inherit;
+    opacity: 0.7;
+  }
+
+  /* Shows up in the empty space, so nothing seems to make room for it. Only its color changes: a fade lets WebKit draw it again a little further. */
   .remove {
-    margin-right: -6px;
-    opacity: 0;
+    grid-area: remove;
+    margin-inline: -2px;
+    color: transparent;
   }
 
-  /* Only its color changes: a fade lets WebKit draw it again a little further. */
-  .graph {
-    color: color-mix(in srgb, var(--quiet) 50%, transparent);
-  }
-
-  li:hover .graph,
-  .graph:focus-visible {
+  .item:hover .remove,
+  .remove:focus-visible {
     color: var(--quiet);
   }
 
-  li:hover .remove,
-  .remove:focus-visible {
-    opacity: 1;
-  }
-
-  li .tool:hover {
-    background: var(--tile) var(--sheen);
+  .item .tool:hover {
+    background-color: var(--tile);
     box-shadow: var(--key);
     color: var(--ink);
   }
@@ -1006,7 +1375,8 @@
     transform: translateY(1px);
   }
 
-  .tool svg {
+  :is(.tool, .graph) > svg {
+    flex-shrink: 0;
     fill: none;
     stroke: currentColor;
     stroke-linecap: round;
@@ -1107,7 +1477,7 @@
       gap: 10px;
       margin: 0 -12px -12px;
       padding: 2px 12px 12px;
-      overflow-y: auto;
+      overflow: hidden scroll;
       border-radius: 0 0 20px 20px;
     }
 
@@ -1160,18 +1530,17 @@
       margin: 0;
     }
 
-    li {
-      position: relative;
-      gap: 8px;
-      padding: 8px 8px 8px 12px;
+    .item {
       --tag-width: 122px;
     }
 
-    .remove {
-      position: absolute;
-      right: 168px;
-      margin: 0;
-      background: var(--line);
+    :is(.as-rows, .as-owners) .item {
+      column-gap: 6px;
+      padding: 8px 8px 8px 12px;
+    }
+
+    :is(.as-rows, .as-owners) .graph {
+      padding: 5px;
     }
 
     .blank {
@@ -1203,7 +1572,7 @@
       transform: none;
     }
 
-    li {
+    .item {
       animation: none;
     }
   }

@@ -8,7 +8,20 @@ export const changes: Version[] = [
   {
     version: '0.5.1',
     day: '2026-12-26',
+    new: [
+      { en: 'Three layouts for your repos: rows, cards, or grouped by owner. Switch with the icons above the list.', th: 'รายการ repo จัดวางได้ 3 แบบ: แถว การ์ด หรือจัดกลุ่มตามเจ้าของ สลับได้ที่ icon เหนือรายการ' },
+      { en: 'Every repo shows its own commits of the last 30 days. Press the dots to open its git graph.', th: 'แต่ละ repo โชว์จุด commit ของตัวเองย้อนหลัง 30 วัน กดที่จุดเพื่อเปิด git graph' },
+      { en: 'Click a name under the chart to see only its repos and dots. Wrong account works too.', th: 'กดชื่อใต้กราฟเพื่อดูเฉพาะ repo กับจุดของ account นั้น กดที่ผิด account ก็ได้' },
+      { en: 'A record player with six lo-fi records, in the dock and on the opening screen. Press a record to play or stop it, or turn it to wind the song. Play them all round and round, repeat one, or shuffle. A knob on the player is its volume, press it for silence.', th: 'มีเครื่องเล่นแผ่นเสียงพร้อมเพลงโลไฟ 6 แผ่น ทั้งใน dock และหน้าเปิดแอป กดที่แผ่นเพื่อเล่นหรือหยุด จับหมุนเพื่อกรอเพลงได้ วนทุกแผ่น วนแผ่นเดียว หรือสุ่มก็ได้ มีปุ่มหมุนปรับเสียงบนเครื่องเล่น กดเพื่อปิดเสียง' },
+      { en: '“Change app color with each song” is a switch on the Music page and in Appearance. While a record plays, the app slowly takes on its color, and goes back to your background when it stops.', th: 'เปิด “เปลี่ยนสีแอปตามเพลง” ได้ในหน้าเพลงและหน้าตา ตอนเพลงเล่นแอปจะค่อยๆ เปลี่ยนเป็นสีของแผ่นนั้น พอหยุดก็กลับเป็นพื้นหลังที่ตั้งไว้' },
+      { en: 'The opening screen says if every repo is in order. If not, press what it says to go straight to those repos.', th: 'หน้าเปิดแอปบอกเลยว่าทุก repo เรียบร้อยดีไหม ถ้ามีอะไรค้าง กดแล้วไปที่ repo พวกนั้นได้ทันที' },
+    ],
     better: [
+      { en: 'The big number by the chart counts the commits of what you look at: a day, an account, or everything. The chart has dates now, and no reflections that look like commits.', th: 'ตัวเลขใหญ่ข้างกราฟนับ commit ของสิ่งที่กำลังดู: วัน account หรือทั้งหมด กราฟมีวันที่กำกับแล้ว และไม่มีเงาสะท้อนที่ดูเหมือน commit' },
+      { en: 'In the git graph, the description and files slide open faster, and the list stays still while they do.', th: 'ใน git graph คำอธิบายกับไฟล์เปิดปิดเร็วขึ้น และรายการไม่ขยับตามระหว่างเปิด' },
+      { en: 'The commits of a day no longer flash a scroll bar as you go from day to day.', th: 'กดเปลี่ยนวันไปเรื่อยๆ แถบเลื่อนไม่โผล่แวบแล้ว' },
+      { en: 'Light mode is easier to read: darker small text and icons, clearer edges, and a brighter chart.', th: 'โหมดสว่างอ่านง่ายขึ้น ตัวหนังสือเล็กกับ icon เข้มขึ้น ขอบปุ่มชัดขึ้น กราฟสว่างขึ้น' },
+      { en: 'With many accounts, their names under the chart stay on one line. The rest are behind a +.', th: 'มีหลาย account ชื่อใต้กราฟก็อยู่บรรทัดเดียว ที่เหลือรวมไว้ในปุ่ม +' },
       { en: 'In Appearance, the theme is three icons: a screen to match your computer, a sun and a moon.', th: 'ในหน้าตา ธีมเป็นรูป 3 อัน: จอคือตามเครื่อง ดวงอาทิตย์คือสว่าง ดวงจันทร์คือมืด' },
       { en: 'The version in the corner is on a small lit screen. Press it to see what changed.', th: 'เลขเวอร์ชันที่มุมจออยู่บนจอไฟเล็กๆ กดเพื่อดูว่ามีอะไรเปลี่ยน' },
     ],

@@ -1,6 +1,8 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { api } from './api'
 import { drawIcon, icons } from './icons'
+import { records } from './records'
+import { music } from './sound.svelte'
 
 export type Theme = 'light' | 'dark'
 export const looks = ['Ember', 'Ocean', 'Forest', 'Grape', 'Rose', 'Mono']
@@ -11,6 +13,8 @@ export const style = $state({
   theme: localStorage.getItem('theme') as Theme | null,
   look: localStorage.getItem('look') ?? looks[0],
   icon: localStorage.getItem('icon') ?? icons[0].name,
+  /** The color of the record that plays goes over the look. */
+  follow: localStorage.getItem('follow') === 'on',
   system: system.matches,
 })
 system.addEventListener('change', () => (style.system = system.matches))
@@ -22,6 +26,7 @@ function apply() {
   if (style.theme) page.theme = style.theme
   else delete page.theme
   page.look = style.look
+  delete page.blend // these colors spread, they don't blend
 }
 
 /** The new colors spread over the app from the control that was pressed. */
@@ -55,6 +60,11 @@ export function setLook(look: string, from: Element) {
   }, from)
 }
 
+export function setFollow(on: boolean) {
+  localStorage.setItem('follow', on ? 'on' : 'off')
+  style.follow = on
+}
+
 export async function setIcon(name: string) {
   const canvas = document.createElement('canvas')
   drawIcon(canvas, icons.find((i) => i.name === name) ?? icons[0], 512)
@@ -67,6 +77,17 @@ export async function setIcon(name: string) {
 /** The system forgets a chosen icon when the app quits, so it is set again on every start. */
 export function start() {
   apply()
+  $effect.root(() => {
+    $effect(() => {
+      const { style: css, dataset: page } = document.documentElement
+      const { color } = records.find((r) => r.id === music.track)!
+      page.blend = ''
+      if (style.follow && music.on) {
+        css.setProperty('--record', color)
+        page.tuned = ''
+      } else delete page.tuned
+    })
+  })
   if (style.theme) getCurrentWindow().setTheme(style.theme)
   if (style.icon !== icons[0].name) setIcon(style.icon).catch(() => {})
 }

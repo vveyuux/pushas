@@ -2,16 +2,23 @@
   import { fade } from 'svelte/transition'
   import type { Account, Repo } from './api'
   import { emailPage } from './hosts'
-  import { answer, repoCount, t } from './i18n.svelte'
+  import { answer, commitCount, repoCount, t } from './i18n.svelte'
   import Picker from './Picker.svelte'
+  import { records } from './records'
   import Ring from './Ring.svelte'
+  import { music } from './sound.svelte'
   import Tag from './Tag.svelte'
+  import Vinyl from './Vinyl.svelte'
 
   /** Everything you read and press on the opening screen: the welcome, then the setup one step at a time. */
   let {
     top,
     step,
     again,
+    missing,
+    astray,
+    fine,
+    onshow,
     accounts,
     repos,
     account,
@@ -30,10 +37,15 @@
     onnext,
     styling,
     onappearance,
+    onmusic,
   }: {
     top: number
     step: number // 0 without a setup
     again: boolean
+    missing: number // repos without an account
+    astray: number // commits from the wrong account
+    fine: boolean // nothing else is wrong either
+    onshow: (view: 'none' | 'wrong') => void
     accounts: Account[]
     repos: Repo[]
     account: Account | undefined // the one to connect
@@ -52,12 +64,13 @@
     onnext: () => void
     styling: boolean
     onappearance: () => void
+    onmusic: () => void
   } = $props()
 
   const STEPS = 4
   const welcome = $derived(!step || (step === 1 && !accounts.length))
   const link = $derived(!account?.username ? 'new' : account.twin ? 'twin' : account.unsure ? 'unsure' : 'done')
-  const missing = $derived(repos.filter((r) => !r.account && !r.problem))
+  const open = $derived(repos.filter((r) => !r.account && !r.problem))
 
   // The dark button moves along: copy, open, check.
   let told = $state({ id: '', next: 0 })
@@ -72,6 +85,13 @@
       <h1>{t('Give every repo its own account')}</h1>
       <p>{t('Git then commits and pushes as that account, from any terminal or editor.')}</p>
       <div class="row"><button class="button main" onclick={onstart}>{again ? t('Go to your repos') : t('Add your first account')}</button></div>
+      {#if again && (missing || astray || fine)}
+        <div class={['state', { bad: missing || astray }]}>
+          {#if missing}<button onclick={() => onshow('none')}><i></i>{t('{repos} without an account', { repos: repoCount(missing) })}</button>{/if}
+          {#if astray}<button onclick={() => onshow('wrong')}><i></i>{t('{commits} from the wrong account', { commits: commitCount(astray) })}</button>{/if}
+          {#if !missing && !astray}<i></i>{t('Every repo is in order')}{/if}
+        </div>
+      {/if}
     {:else if step === 1}
       <h1>{t('Who do you push as?')}</h1>
       <p>{t('Add an account for each user you push as. Click one to change it.')}</p>
@@ -143,26 +163,27 @@
       </ul>
       <div class="row">
         <button class="button" onclick={onadd}>{t('Add another account')}</button>
-        {#if missing.length > 1 && accounts.length === 1}
-          <button class="button main" onclick={() => onassign(missing, accounts[0].id)}>{t('Use {label} for all {n}', { label: accounts[0].label, n: missing.length })}</button>
-        {:else if missing.length > 1}
+        {#if open.length > 1 && accounts.length === 1}
+          <button class="button main" onclick={() => onassign(open, accounts[0].id)}>{t('Use {label} for all {n}', { label: accounts[0].label, n: open.length })}</button>
+        {:else if open.length > 1}
           <Picker
             options={accounts.map((a) => ({ value: a.id, label: a.label }))}
             value=""
-            label={t('Assign the {n} listed repos that have no account', { n: missing.length })}
+            label={t('Assign the {n} listed repos that have no account', { n: open.length })}
             class="button choice"
-            onpick={(id) => onassign(missing, id)}
+            onpick={(id) => onassign(open, id)}
           >
             {#snippet mark(option)}{@render spot(accounts.find((a) => a.id === option.value)?.color)}{/snippet}
-            {t('Assign all {n} to', { n: missing.length })}
+            {t('Assign all {n} to', { n: open.length })}
           </Picker>
         {/if}
-        <button class={['button', { main: accounts.length > 1 || missing.length < 2 }]} onclick={onnext}>{t('Go to your repos')}</button>
+        <button class={['button', { main: accounts.length > 1 || open.length < 2 }]} onclick={onnext}>{t('Go to your repos')}</button>
       </div>
     {/if}
   </section>
 {/key}
 
+<button class="look tune" title={t('Music')} aria-label={t('Music')} onclick={onmusic} out:fade|global={{ duration: 140 }}><Vinyl size={30} record={records.find((r) => r.id === music.track)!} on /></button>
 <button class="look" title={t('Appearance')} aria-label={t('Appearance')} onclick={onappearance} out:fade|global={{ duration: 140 }}><Ring size={30} running open={styling} /></button>
 
 {#if step}
@@ -244,6 +265,45 @@
     padding: 9px 18px;
   }
 
+  .state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    margin-top: 8px;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+
+  .state i {
+    display: inline-block;
+    --light: light-dark(#1fa37a, #2fbf8b);
+    width: 9px;
+    height: 9px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--light);
+    box-shadow: var(--led), 0 0 7px var(--light);
+  }
+
+  .bad i {
+    --light: var(--alert);
+  }
+
+  .state button {
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+
+  .state button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
   .spot {
     width: 10px;
     height: 10px;
@@ -316,6 +376,10 @@
     border-radius: 50%;
     background: none;
     animation: arrive 420ms var(--ease-out) 700ms backwards;
+  }
+
+  .tune {
+    right: 58px;
   }
 
   nav {

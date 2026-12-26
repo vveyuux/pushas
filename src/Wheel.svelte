@@ -50,6 +50,14 @@
     untrack(wake)
   })
 
+  // The color of the music has come in.
+  $effect(() => {
+    const page = document.documentElement
+    const blended = (e: TransitionEvent) => e.target === page && wake()
+    page.addEventListener('transitionend', blended)
+    return () => page.removeEventListener('transitionend', blended)
+  })
+
   function wake() {
     if (frame || !canvas) return
     last = performance.now()

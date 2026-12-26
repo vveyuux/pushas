@@ -5,8 +5,10 @@
   import { changes } from './changes'
   import { t } from './i18n.svelte'
   import Picker, { type Option } from './Picker.svelte'
+  import { records } from './records'
   import Ring from './Ring.svelte'
-  import { setVolume, sound } from './sound.svelte'
+  import { music, setVolume, sound } from './sound.svelte'
+  import Vinyl from './Vinyl.svelte'
   import Wheel from './Wheel.svelte'
 
   let {
@@ -19,6 +21,7 @@
     onview,
     onfolder,
     onaccount,
+    onmusic,
     onauto,
     onstorage,
     onappearance,
@@ -36,6 +39,7 @@
     onview: (view: string) => void
     onfolder: () => void
     onaccount: () => void
+    onmusic: () => void
     onauto: () => void
     onstorage: () => void
     onappearance: () => void
@@ -116,6 +120,10 @@
   <button class="tile wide plus person" aria-label={t('Add account')} onclick={onaccount}>
     {@render icon('M8 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 16.5c0-3 2.3-4.5 5.5-4.5s5.500 1.500 5.500 4.500', 'M15.500 6v5M13 8.500h5')}<span class="text">{t('Add account')}</span>
     <span class="tip short">{t('Add account')}</span>
+  </button>
+  <button class={['tile deck', { on: music.on }]} aria-label={t('Music')} onclick={onmusic}>
+    <Vinyl size={30} record={records.find((r) => r.id === music.track)!} on arm />
+    <span class="tip">{t('Music')}</span>
   </button>
   <Picker options={settings} value="" label={t('Settings')} onpick={(name) => open[name]()}>
     {#snippet mark({ value })}
@@ -308,6 +316,16 @@
 
   .scanning .moves {
     animation: spin 900ms linear infinite;
+  }
+
+  .deck {
+    justify-content: flex-start;
+    width: 54px;
+    padding-left: 5px;
+  }
+
+  .deck.on {
+    box-shadow: var(--pressed);
   }
 
   /* No place of its own in the row, the wheel floats over the settings button. */

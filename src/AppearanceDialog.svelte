@@ -7,7 +7,7 @@
   import Segments from './Segments.svelte'
   import Ring from './Ring.svelte'
   import { play } from './sound.svelte'
-  import { looks, setIcon, setLook, setTheme, style } from './theme.svelte'
+  import { looks, setFollow, setIcon, setLook, setTheme, style } from './theme.svelte'
 
   /** `corner` when the ring of the opening screen opened this, so pressing it again closes it. */
   let { corner, onclose }: { corner: boolean; onclose: () => void } = $props()
@@ -78,6 +78,14 @@
         </div>
       </section>
 
+      <section class="follow">
+        <div>
+          <h3 id="follow-title">{t('Change app color with each song')}</h3>
+          <p>{t('While a record plays, the app takes on its color.')}</p>
+        </div>
+        <button class="toggle" role="switch" aria-checked={style.follow} aria-labelledby="follow-title" onclick={() => (play.flip(!style.follow), setFollow(!style.follow))}></button>
+      </section>
+
       <section>
         <h3>{t('Theme')}</h3>
         <div class="wide">
@@ -121,18 +129,6 @@
 </dialog>
 
 <style>
-  @property --tint {
-    syntax: '<color>';
-    inherits: true;
-    initial-value: transparent;
-  }
-
-  @property --amount {
-    syntax: '<percentage>';
-    inherits: true;
-    initial-value: 0%;
-  }
-
   dialog {
     width: min(600px, calc(100vw - 24px));
     max-height: calc(100vh - 32px);
@@ -308,8 +304,14 @@
   }
 
   /* A row of its own, so shorter words in another language never pull the next section up. */
-  .pair section:first-child {
+  .pair section:first-child,
+  .follow {
     flex: 1 0 100%;
+  }
+
+  .follow {
+    align-items: center;
+    column-gap: 16px;
   }
 
   footer {

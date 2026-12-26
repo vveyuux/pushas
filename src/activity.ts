@@ -11,6 +11,13 @@ export const keyOf = (email: string, account?: Account) =>
 export const tone = (key: string, accounts: Account[]) =>
   key === 'wrong' ? 'var(--alert)' : (accounts.find((a) => a.id === key)?.color ?? 'var(--ring)')
 
+/** The repos with commits made as another account since a day. */
+export const strays = (commits: Commits, repos: Repo[], accounts: Account[], since: string) =>
+  repos.filter((repo) => {
+    const account = accounts.find((a) => a.id === repo.account)
+    return Object.entries(commits[repo.path] ?? {}).some(([day, emails]) => day >= since && Object.keys(emails).some((email) => keyOf(email, account) === 'wrong'))
+  })
+
 /** Sorts commits by account here and not in git, so a new account shows at once. */
 export function sortCommits(commits: Commits, repos: Repo[], accounts: Account[]) {
   const days: Activity = {}

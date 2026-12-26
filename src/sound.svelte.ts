@@ -1,3 +1,5 @@
+import { records } from './records'
+
 export const sound = $state({
   /** From 0, silent, to 10. Earlier versions only had on and off. */
   volume: Number(localStorage.getItem('volume') ?? (localStorage.getItem('sound') === 'off' ? 0 : 5)),
@@ -15,7 +17,10 @@ const soft = Float32Array.from({ length: 2001 }, (_, i) => {
 
 /** Webviews only allow sound after a click or key press, so call this from one. */
 export function unlock() {
-  if (!sound.volume) return
+  if (sound.volume) wake()
+}
+
+function wake() {
   if (!audio) {
     audio = new AudioContext()
     out = new WaveShaperNode(audio, { curve: soft })
@@ -25,11 +30,18 @@ export function unlock() {
 }
 
 let heard = -1e9 // when the last sound was made
+let beside = false
 
 /** Swells and dies away. `after` is in seconds, like every length here. */
 function ring(source: AudioScheduledSourceNode, last: AudioNode, after: number, length: number, volume: number, rise: number) {
   heard = performance.now()
   const start = audio!.currentTime + after
+  // The music makes room, so a key is as clear as it is without it.
+  if (under && !beside) {
+    under.gain.cancelScheduledValues(0)
+    under.gain.setTargetAtTime(0.4, audio!.currentTime, 0.01)
+    under.gain.setTargetAtTime(1, start + rise + Math.min(length, 0.15), 0.18)
+  }
   const gain = new GainNode(audio!, { gain: 0 })
   gain.gain.setValueAtTime(0, start)
   gain.gain.linearRampToValueAtTime(volume * (sound.volume / 5) ** 2, start + rise)
@@ -207,6 +219,13 @@ function block(pitch: number, volume: number, after = 0) {
 
 export const kits = { amp, click, wood }
 
+/** A sound beside the music, which stays as loud as it is. For the knob that sets how loud. */
+export function aside(sound: () => void) {
+  beside = true
+  sound()
+  beside = false
+}
+
 let rolled = 0
 
 export const play: Kit & { assign: (index: number) => void; success: () => void; fail: () => void } = {
@@ -241,4 +260,152 @@ export function setVolume(volume: number) {
 export function setKit(kit: keyof typeof kits) {
   sound.kit = kit
   localStorage.setItem('kit', kit)
+}
+
+const kept = localStorage.getItem('record')
+const orders = ['on', 'one', 'shuffle'] as const
+export const music = $state({
+  on: false,
+  track: (records.find((r) => r.id === kept) ?? records[0]).id,
+  /** From 0 to 10, on its own: the wheel is for the keys. */
+  volume: Number(localStorage.getItem('music') ?? 5),
+  /** After a song: on to the next record, the same one again, or any of them. */
+  order: orders.find((o) => o === localStorage.getItem('order')) ?? 'on',
+})
+
+let level: GainNode | undefined // its volume
+let under: GainNode | undefined // lower while a key sounds
+let ear: AnalyserNode | undefined
+let pressed: { track: string; buffer: Promise<AudioBuffer> } | undefined
+let record: { source: AudioBufferSourceNode; fade: GainNode; begun: number } | undefined
+let at = 0 // where the needle was lifted, in seconds
+let asked = 0
+
+const loudness = () => 0.26 * (music.volume / 5) ** 1.5
+
+export function setMusicVolume(volume: number, glide = 0.03) {
+  music.volume = volume
+  localStorage.setItem('music', String(volume))
+  level?.gain.setTargetAtTime(loudness(), audio!.currentTime, glide)
+}
+
+const press = async (track: string) => audio!.decodeAudioData(await (await fetch(records.find((r) => r.id === track)!.file)).arrayBuffer())
+
+const lead = 0.1 // the file starts with this much of its own end
+
+/** Where the needle is in the song, in seconds. */
+export function place() {
+  const from = Math.max(0, at - lead)
+  return record ? (from + Math.max(0, audio!.currentTime - record.begun)) % (record.source.loopEnd - lead) : from
+}
+
+/** How loud each pitch is right now, low to high. */
+export const hear = (into: Uint8Array<ArrayBuffer>) => ear?.getByteFrequencyData(into)
+
+/** How fast a hand on the record turns it. 1 is the speed it plays at. */
+export function push(speed: number) {
+  if (!record) return
+  record.source.loop = true // it does not end under a hand
+  record.source.playbackRate.setTargetAtTime(Math.min(3, speed), audio!.currentTime, 0.02)
+}
+
+export function seek(seconds: number) {
+  at = lead + seconds
+  if (!record) return
+  const { source, fade } = record
+  const now = audio!.currentTime
+  fade.gain.setTargetAtTime(0, now, 0.01)
+  source.stop(now + 0.08)
+  lower(source.buffer!, 0.02)
+}
+
+/** The needle comes down on it. */
+function lower(buffer: AudioBuffer, wait: number) {
+  const { seconds } = records.find((r) => r.id === music.track)!
+  const source = new AudioBufferSourceNode(audio!, { buffer, loop: music.order === 'one', loopStart: lead, loopEnd: lead + seconds })
+  const fade = new GainNode(audio!)
+  source.connect(fade).connect(under!)
+  const begun = audio!.currentTime + wait
+  source.start(begun, Math.max(at, lead))
+  record = { source, fade, begun }
+  source.onended = () => {
+    if (record?.source === source) skip(1) // the song is over, nobody stopped it
+  }
+}
+
+export function setOrder(order: typeof music.order) {
+  music.order = order
+  localStorage.setItem('order', order)
+  if (record) record.source.loop = order === 'one'
+}
+
+let turns = [music.track] // the records that had a turn, for a shuffle that plays them all
+
+/** Puts on the next record, or the one before. */
+export function skip(by: 1 | -1) {
+  if (music.order === 'shuffle') {
+    if (by < 0 && turns.length > 1) {
+      const [before] = turns.splice(-2)
+      return spin(before)
+    }
+    if (turns.length >= records.length) turns = [music.track]
+    const rest = records.filter((r) => !turns.includes(r.id))
+    if (by > 0) return spin(rest[Math.floor(Math.random() * rest.length)].id)
+  }
+  const track = records.findIndex((r) => r.id === music.track)
+  return spin(records[(track + by + records.length) % records.length].id)
+}
+
+/** The record slows down under your hand. */
+function lift() {
+  if (!record) return
+  at = lead + place()
+  const { source, fade } = record
+  const now = audio!.currentTime
+  record = pressed = undefined // some 80 MB
+  source.playbackRate.setValueAtTime(1, now)
+  source.playbackRate.linearRampToValueAtTime(0.05, now + 0.5)
+  fade.gain.setValueAtTime(1, now)
+  fade.gain.linearRampToValueAtTime(0, now + 0.5)
+  source.stop(now + 0.5)
+}
+
+/** Puts a record on, or stops the one that is playing. That one goes on where it was. */
+export async function spin(track = music.track) {
+  const mine = ++asked
+  const same = track === music.track
+  lift()
+  if (music.on && same) {
+    music.on = false
+    hit(1500, 1, 0.02, 0.1)
+    return
+  }
+  if (!same) {
+    at = 0
+    music.track = track
+    localStorage.setItem('record', track)
+    turns = [...turns.filter((id) => id !== track), track]
+  }
+  if (!music.on && !music.volume) setMusicVolume(3) // nobody plays a record to hear nothing
+  music.on = true
+  wake()
+  const wait = same ? 0.3 : 0.6 // the arm is on its way, and another record too
+  thud(120, 60, 0.06, 0.16, wait - 0.05)
+  hit(2600, 0.8, 0.05, 0.05, wait - 0.05)
+  if (pressed?.track !== track) pressed = { track, buffer: press(track) }
+  const buffer = await pressed.buffer.catch(() => undefined)
+  if (mine !== asked) return
+  if (!buffer) {
+    pressed = undefined
+    music.on = false
+    return play.fail()
+  }
+  if (!level || !under) {
+    level = new GainNode(audio!, { gain: loudness() })
+    under = new GainNode(audio!)
+    ear = new AnalyserNode(audio!, { smoothingTimeConstant: 0.7 })
+    under.connect(level).connect(audio!.destination)
+    under.connect(ear)
+  }
+  lower(buffer, wait)
 }

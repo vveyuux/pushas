@@ -87,7 +87,7 @@
       </span>
     </div>
     <button
-      class="switch"
+      class="toggle"
       role="switch"
       aria-checked={guard}
       aria-label={t('Stop commits without an account')}
@@ -168,61 +168,6 @@
     margin-top: 30px;
   }
 
-  .switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 62px;
-    height: 34px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: var(--well);
-    box-shadow: var(--well-shadow);
-    transition: background-color 200ms ease;
-  }
-
-  .switch[aria-checked='true'] {
-    background-color: var(--tint);
-  }
-
-  /* The cap, with a light in it. */
-  .switch::before,
-  .switch::after {
-    content: '';
-    position: absolute;
-    border-radius: 50%;
-    transition: transform 260ms var(--ease-out), width 160ms var(--ease-out), background-color 200ms ease, box-shadow 200ms ease;
-  }
-
-  .switch::before {
-    top: 3px;
-    left: 3px;
-    width: 28px;
-    height: 28px;
-    border-radius: 14px;
-    background: light-dark(#f4f4f7, #6a6a73) var(--sheen);
-    box-shadow: var(--key);
-  }
-
-  .switch::after {
-    top: 13px;
-    left: 13px;
-    width: 8px;
-    height: 8px;
-    background: var(--well);
-    box-shadow: inset 0 1px 2px var(--dusk);
-  }
-
-  .switch[aria-checked='true']::before,
-  .switch[aria-checked='true']::after {
-    transform: translateX(28px);
-  }
-
-  .switch[aria-checked='true']::after {
-    background: color-mix(in oklab, var(--tint) 88%, #fff);
-    box-shadow: var(--led), 0 0 7px var(--tint);
-  }
-
   footer {
     display: flex;
     gap: 16px;
@@ -258,11 +203,6 @@
   @media (prefers-reduced-motion: reduce) {
     li {
       animation: none;
-    }
-
-    .switch::before,
-    .switch::after {
-      transition: none;
     }
   }
 </style>
