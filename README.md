@@ -4,9 +4,11 @@
 
 # PushAs
 
-**The right git account in every repo, without switching.**
+**Ever pushed to a work repo with your personal email?**
 
-Work, personal and open source on one computer. Choose an account for each repo once,<br>and git commits and pushes as that account from then on.
+Git uses one name and email everywhere, unless you set up each repo by hand.<br>With two accounts on one computer, you forget once, and notice after the push.
+
+**PushAs gives every repo its own account.** Choose it once, and git commits and pushes as that account from then on.<br>Commits that already went wrong show up in orange, and the ones you haven't pushed can be fixed with one button.
 
 [**Download**](#download) · [Use it](#use-it) · [What it does](#what-it-does) · [Questions](#questions) · [How it works](#how-it-works)
 
@@ -16,6 +18,8 @@ Work, personal and open source on one computer. Choose an account for each repo 
 </picture>
 
 </div>
+
+**Is it safe to try?** PushAs works through normal git settings, and *No account* takes them out of a repo again. Your commits only change if you press **Fix**, and your SSH keys stay where they are. There is no server, and it saves no passwords or tokens. [What it changes, exactly](#how-it-works)
 
 ## Download
 
@@ -54,19 +58,6 @@ That's all. It works in any terminal, editor or AI agent, also while PushAs is c
 
 ## What it does
 
-### One account for a whole folder
-
-Give a folder an account, and every repo in it uses that account, also the ones you clone later. A repo with its own account keeps it. You can also make git refuse commits in repos that have no account yet.
-
-<div align="center">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/auto-dark.webp">
-  <img src="docs/auto-light.webp" alt="The Automatic accounts window with three folders, each with its own account" width="640">
-</picture>
-
-</div>
-
 ### See your commits, and fix the wrong ones
 
 The dots in the main window are your commits, one column per day, in the color of the account that made them. **Orange means the wrong account.** Click a day to see its repos and commits, or switch to **Year**. Click a name under the chart to see only its repos and dots, and the big number counts just those. Each repo in the list has the same dots for its own commits.
@@ -78,6 +69,19 @@ Press a repo's dots for its git graph, with one color per branch. Search it by m
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/graph-dark.webp">
   <img src="docs/graph-light.webp" alt="The git graph of a repo, with one commit in orange and a button to fix it">
+</picture>
+
+</div>
+
+### One account for a whole folder
+
+Give a folder an account, and every repo in it uses that account, also the ones you clone later. A repo with its own account keeps it. You can also make git refuse commits in repos that have no account yet.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/auto-dark.webp">
+  <img src="docs/auto-light.webp" alt="The Automatic accounts window with three folders, each with its own account" width="640">
 </picture>
 
 </div>
@@ -107,7 +111,7 @@ Your repos as rows, as cards, or grouped by owner. Light or dark, six background
 <summary><b>Do my accounts leave my computer?</b></summary>
 <br>
 
-No. PushAs has no server and saves no passwords or tokens. It remembers where an SSH key is and never copies it. When it opens, it asks GitHub which version is the latest. **Check connection** connects to your git host with your key.
+No. PushAs has no server and saves no passwords or tokens. It remembers where an SSH key is and never copies it. When it opens, and once an hour after that, it asks GitHub which version is the latest. **Check connection** connects to your git host with your key.
 
 </details>
 
