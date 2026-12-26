@@ -27,7 +27,8 @@ jobs:
       - id: draft
         run: |
           ID=$(gh api --paginate "$RELEASES" --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id" | head -n 1)
-          [ -n "$ID" ] || ID=$(gh api "$RELEASES" -f tag_name="$GITHUB_REF_NAME" -f name="Not ready, don't publish yet: PushAs $GITHUB_REF_NAME" -F draft=true --jq .id)
+          [ -n "$ID" ] || ID=$(gh api "$RELEASES" -f tag_name="$GITHUB_REF_NAME" -F draft=true --jq .id)
+          gh api -X PATCH "$RELEASES/$ID" -f tag_name="$GITHUB_REF_NAME" -f name="Not ready, don't publish yet: PushAs $GITHUB_REF_NAME" --jq .name
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
   release:

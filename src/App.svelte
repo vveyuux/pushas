@@ -17,6 +17,7 @@
   import Guide from './Guide.svelte'
   import HelpDialog from './HelpDialog.svelte'
   import StorageDialog from './StorageDialog.svelte'
+  import Letter from './Letter.svelte'
   import Opening from './Opening.svelte'
   import Picker from './Picker.svelte'
   import Tag from './Tag.svelte'
@@ -408,7 +409,12 @@
     {#if ready && update && later && !updating}
       <button class="version waiting" title={t('Update')} onclick={install} transition:fade={{ duration: 200 }}><span>{t('Update {version} is waiting', { version: update })}</span></button>
     {/if}
-    {#if ready}<button class="version" title={t("What's new")} onclick={news}>PushAs {changes[0].version}</button>{/if}
+    {#if ready}
+      <button class="version plate" title={t("What's new")} aria-label="PushAs {changes[0].version}" onclick={news}>
+        PushAs
+        <span class="screen">{#each changes[0].version as sign, i (i)}<Letter label={sign} color="var(--lamp)" size={14} />{/each}</span>
+      </button>
+    {/if}
   </div>
 
   {#if data && ready}
@@ -637,7 +643,8 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    height: 24px;
+    gap: 6px;
+    height: 36px;
   }
 
   .version {
@@ -653,6 +660,40 @@
   .version:hover {
     background: var(--line);
     color: var(--ink);
+  }
+
+  /* A key with a small screen in it, like the big one in What's new that it opens. */
+  .plate {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 3px 3px 3px 12px;
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
+    color: var(--ink);
+    font-weight: 500;
+    line-height: 20px;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .plate:hover {
+    background-color: var(--tile-hover);
+  }
+
+  .plate:active {
+    box-shadow: var(--pressed);
+  }
+
+  .plate .screen {
+    display: flex;
+    gap: 2px;
+    padding: 4px 9px;
+    border-radius: 999px;
+  }
+
+  /* So small that the dots have to touch to be bright. */
+  .plate :global(circle) {
+    r: 5px;
   }
 
   /* A light runs through the green letters. */

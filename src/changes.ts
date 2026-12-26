@@ -8,7 +8,10 @@ export const changes: Version[] = [
   {
     version: '0.5.1',
     day: '2026-12-26',
-    better: [{ en: 'In Appearance, the theme is three icons: a screen to match your computer, a sun and a moon.', th: 'ในหน้าตา ธีมเป็นรูป 3 อัน: จอคือตามเครื่อง ดวงอาทิตย์คือสว่าง ดวงจันทร์คือมืด' }],
+    better: [
+      { en: 'In Appearance, the theme is three icons: a screen to match your computer, a sun and a moon.', th: 'ในหน้าตา ธีมเป็นรูป 3 อัน: จอคือตามเครื่อง ดวงอาทิตย์คือสว่าง ดวงจันทร์คือมืด' },
+      { en: 'The version in the corner is on a small lit screen. Press it to see what changed.', th: 'เลขเวอร์ชันที่มุมจออยู่บนจอไฟเล็กๆ กดเพื่อดูว่ามีอะไรเปลี่ยน' },
+    ],
   },
   {
     version: '0.5.0',
