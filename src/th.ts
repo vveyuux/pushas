@@ -231,6 +231,22 @@ export const th = {
   'Add your first account': 'เพิ่ม account แรก',
   'Go to your repos': 'ไปที่ repo ของคุณ',
 
+  // The setup on the first open
+  'Step {n} of {total}': 'ขั้นที่ {n} จาก {total}',
+  Back: 'ย้อนกลับ',
+  Next: 'ต่อไป',
+  Skip: 'ข้าม',
+  'Add another account': 'เพิ่มอีก account',
+  'Add an account for each user you push as. Click one to change it.': 'เพิ่ม account ให้ครบทุก user ที่คุณใช้ push กดที่ชื่อเพื่อแก้ไข',
+  'Connect to {host}': 'เชื่อมต่อกับ {host}',
+  "Copy the public key, add it to {host}, then check the connection. If it's already there, just check.":
+    'Copy public key ไปใส่ใน {host} แล้วเช็คการเชื่อมต่อ ถ้าใส่ไว้อยู่แล้วก็กดเช็คได้เลย',
+  Connected: 'เชื่อมต่อแล้ว',
+  'Is this email right?': 'อีเมลนี้ถูกไหม',
+  'This is the same user': 'User นี้ซ้ำกัน',
+  'Choose an account for each repo': 'เลือก account ให้แต่ละ repo',
+  'Use {label} for all {n}': 'ใช้ {label} ทั้ง {n} ตัว',
+
   // The pictures in How it works
   Topics: 'หัวข้อ',
   'goes to': 'ไปที่',

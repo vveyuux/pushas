@@ -34,3 +34,9 @@ export function spell(word: string) {
   }
   return { dots, width: left - 1 }
 }
+
+/** An account label as a word the dots can draw. A long one becomes its first word. */
+export function short(label: string) {
+  const word = label.toUpperCase().replace(/[^A-Z0-9./]+/g, ' ').trim()
+  return (word.length > 9 ? word.split(' ')[0].slice(0, 9) : word) || 'YOU'
+}

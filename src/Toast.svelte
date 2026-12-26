@@ -53,6 +53,7 @@
   .toast {
     --color: light-dark(#1fa37a, #34c795);
     position: fixed;
+    z-index: 2; /* over the opening screen */
     right: 28px;
     bottom: 88px;
     display: flex;

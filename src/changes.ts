@@ -6,6 +6,13 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.4.0',
+    day: '2026-12-26',
+    new: [
+      { en: 'The first time you open PushAs, it takes you through the setup: account, connection, folder, and an account for each repo.', th: 'เปิด PushAs ครั้งแรก จะพาตั้งค่าทีละขั้น: เพิ่ม account, เชื่อมต่อ, เพิ่ม folder แล้วเลือก account ให้แต่ละ repo' },
+    ],
+  },
+  {
     version: '0.3.1',
     day: '2026-12-26',
     better: [

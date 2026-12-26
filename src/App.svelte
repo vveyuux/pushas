@@ -12,6 +12,7 @@
   import Folder from './Folder.svelte'
   import FolderDialog from './FolderDialog.svelte'
   import GraphDialog from './GraphDialog.svelte'
+  import Guide from './Guide.svelte'
   import HelpDialog from './HelpDialog.svelte'
   import StorageDialog from './StorageDialog.svelte'
   import Opening from './Opening.svelte'
@@ -22,6 +23,7 @@
   import { changes } from './changes'
   import { api, type Account, type Commits, type Folder as Found, type Repo, type Snapshot } from './api'
   import { hues, paint, read } from './color'
+  import { short } from './glyphs'
   import { keyPage } from './hosts'
   import { answer, repoCount, t } from './i18n.svelte'
   import { play, unlock } from './sound.svelte'
@@ -114,11 +116,49 @@
     while (!data && !message) await Promise.race([loaded, wait(50)])
     const updated = data && localStorage.getItem('version') !== changes[0].version
     if (updated) localStorage.setItem('version', changes[0].version)
-    if (data && !accounts.length && !repos.length) scene = 'welcome'
-    else {
+    if (data && (localStorage.getItem('setup') || (!accounts.length && !repos.length))) {
+      localStorage.setItem('setup', 'on') // closed halfway, it goes on from what is there
+      step = !accounts.length ? 1 : accounts.some((a) => !a.username) ? 2 : !repos.length ? 3 : 4
+      scene = 'welcome'
+    } else {
       await enter()
       if (updated && !document.querySelector('dialog[open]')) reading = true
     }
+  }
+
+  let step = $state(0) // of the setup: 1 account, 2 connect, 3 folder, 4 choose accounts. 0 when it isn't running
+  let joining = $state('') // the account it connects, else the first that isn't connected
+  const joined = $derived(accounts.find((a) => a.id === joining) ?? accounts.find((a) => !a.username) ?? accounts[0])
+  const examples = [
+    { text: 'WORK', color: '#3d6df2' },
+    { text: 'HOME', color: '#1fa37a' },
+    { text: 'YOU', color: '#d9478f' },
+    { text: 'CLIENT', color: '#8f5bea' },
+  ]
+  const words = $derived.by(() => {
+    if (step === 3) return [{ text: 'REPOS', color: '#3d6df2' }]
+    const named = !step ? [] : step === 2 && joined ? [joined] : accounts
+    return named.length ? named.map((a) => ({ text: short(a.label), color: a.color })) : examples
+  })
+
+  function forward() {
+    play.tap()
+    message = undefined
+    if (step === 4 || !accounts.length || (step === 3 && !repos.length)) return finish()
+    step = step === 2 && repos.length ? 4 : step + 1
+  }
+
+  function back() {
+    play.tap()
+    message = undefined
+    step--
+  }
+
+  async function finish() {
+    localStorage.removeItem('setup')
+    view = 'all'
+    await enter()
+    step = 0
   }
 
   /** The opening dots drop while the app comes in behind them. */
@@ -188,6 +228,10 @@
     found = undefined
     await api.addRepos(paths)
     play.success()
+    if (step) {
+      data = await api.load()
+      step = 4
+    }
     return t('Added {repos}.', { repos: repoCount(paths.length) })
   }
 
@@ -281,9 +325,13 @@
   async function saved(id: string) {
     editing = undefined
     play.success()
-    await run(async () => {})
+    await run(async () => {
+      if (!step) return
+      data = await api.load()
+      joining = id
+      step = 2
+    })
     view = id
-    if (scene === 'welcome') await enter()
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -299,7 +347,33 @@
 <!-- Repos can change in a terminal while PushAs is in the background. -->
 <svelte:window {onkeydown} onpointerdown={() => (skip(), unlock())} onfocus={() => refresh().catch(() => {})} />
 
-{#if scene !== 'gone'}<Opening {scene} again={ready} onstart={ready ? () => (play.tap(), enter()) : newAccount} />{/if}
+{#if scene !== 'gone'}
+  <Opening {scene} first={step === 3 ? 'YOUR' : 'PUSH AS'} {words} room={step === 4 ? 440 : step > 1 || (step && accounts.length) ? 270 : 230} joined={step === 2 && !!joined?.username}>
+    {#snippet children(top)}
+      <Guide
+        {top}
+        {step}
+        again={ready}
+        {accounts}
+        {repos}
+        account={joined}
+        checking={!!checking}
+        {scanning}
+        onstart={ready ? () => (play.tap(), enter()) : newAccount}
+        onadd={newAccount}
+        onedit={edit}
+        oncopy={copyKey}
+        onopen={(account, page = keyPage(account.host)) => run(() => openUrl(page))}
+        oncheck={check}
+        onconfirm={confirm}
+        onfolder={addFolder}
+        onassign={assign}
+        onback={back}
+        onnext={forward}
+      />
+    {/snippet}
+  </Opening>
+{/if}
 
 <div class={['shell', { away }]} inert={away}>
   <div class="strip" data-tauri-drag-region>
