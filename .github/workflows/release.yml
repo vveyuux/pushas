@@ -1,6 +1,7 @@
 name: Release
 
 # Push a tag like v0.2.0. It makes a draft release, and once you publish that, open copies of PushAs offer the update.
+# Keep copies of TAURI_SIGNING_PRIVATE_KEY and MAC_SIGNING_CERTIFICATE: new ones can't take their place.
 on:
   push:
     tags: ['v*']
@@ -55,10 +56,27 @@ jobs:
           ID: ${{ secrets.APPLE_ID }}
           PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          OWN_CERTIFICATE: ${{ secrets.MAC_SIGNING_CERTIFICATE }}
         run: |
           if [ -z "$CERTIFICATE" ]; then
             echo "::warning::No Apple certificate, so macOS will warn people who download this."
-            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            if [ -z "$OWN_CERTIFICATE" ]; then
+              echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            # The same certificate every time, or macOS asks for folder access again after each update.
+            # Tauri only imports the ones from Apple.
+            KEYCHAIN="$RUNNER_TEMP/sign.keychain-db"
+            LOCK=$(uuidgen)
+            printf %s "$OWN_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/sign.p12"
+            security create-keychain -p "$LOCK" "$KEYCHAIN"
+            security set-keychain-settings -t 7200 -u "$KEYCHAIN"
+            security unlock-keychain -p "$LOCK" "$KEYCHAIN"
+            security import "$RUNNER_TEMP/sign.p12" -k "$KEYCHAIN" -P pushas -T /usr/bin/codesign
+            rm "$RUNNER_TEMP/sign.p12"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$LOCK" "$KEYCHAIN" > /dev/null
+            security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+            echo "APPLE_SIGNING_IDENTITY=PushAs Signing" >> "$GITHUB_ENV"
             exit 0
           fi
           {

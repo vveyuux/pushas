@@ -166,23 +166,9 @@ Needs Node 22, pnpm, Rust and the [Tauri system packages](https://tauri.app/star
 ```sh
 pnpm install
 pnpm tauri dev
-pnpm check
-cd src-tauri && cargo test
-pnpm tauri build
 ```
 
-Every text goes through `t()` in `src/i18n.svelte.ts`. `pnpm check` fails when `src/th.ts` has no Thai for it. Messages from Rust are matched in `answers` in the same file, which nothing checks, so add new ones there by hand. The long texts of *How it works* are in `src/help.ts`.
-
-`.github/workflows/build.yml` tests and builds installers on all three systems. They are not code signed.
-
-### Release
-
-`.github/workflows/release.yml` builds a draft release when you push a tag that matches `version` in `src-tauri/tauri.conf.json`, like `v0.2.0`. First raise the version there, in `package.json` and in `src-tauri/Cargo.toml`, and write what changed in `src/changes.ts`, which is the *What's new* window. `pnpm test` fails when they differ. Once you publish it, PushAs offers it as an update the next time it opens. That needs a public repo, because the app reads the release without signing in.
-
-Add these secrets to the repo on GitHub:
-
-- `TAURI_SIGNING_PRIVATE_KEY`: the key that belongs to `pubkey` in `tauri.conf.json`. Keep a copy. Without it, nobody who has the app can get another update.
-- `APPLE_CERTIFICATE` (the `.p12` file in base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` (an app password) and `APPLE_TEAM_ID`: optional, from a paid Apple Developer account. Without them macOS warns people who download the app.
+Before a pull request, run `pnpm check`, `pnpm test` and `cargo test` in `src-tauri`.
 
 ## Credits
 

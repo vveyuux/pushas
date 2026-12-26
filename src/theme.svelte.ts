@@ -55,18 +55,18 @@ export function setLook(look: string, from: Element) {
   }, from)
 }
 
-export async function setIcon(name: string) {
+export async function setIcon(name: string, starting = false) {
   const canvas = document.createElement('canvas')
   drawIcon(canvas, icons.find((i) => i.name === name) ?? icons[0], 512)
   const png = await new Promise<Blob | null>((done) => canvas.toBlob(done))
-  await api.setIcon([...new Uint8Array(await png!.arrayBuffer())])
+  await api.setIcon([...new Uint8Array(await png!.arrayBuffer())], starting)
   style.icon = name
   localStorage.setItem('icon', name)
 }
 
-/** The system forgets a chosen icon when the app quits, so it is set again on every start. */
+/** The running app forgets a chosen icon when it quits, so it is set again on every start. */
 export function start() {
   apply()
   if (style.theme) getCurrentWindow().setTheme(style.theme)
-  if (style.icon !== icons[0].name) setIcon(style.icon).catch(() => {})
+  if (style.icon !== icons[0].name) setIcon(style.icon, true).catch(() => {})
 }

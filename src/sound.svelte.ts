@@ -1,22 +1,23 @@
-export const sound = $state({ on: localStorage.getItem('sound') !== 'off' })
+/** From 0, silent, to 10. Earlier versions only had on and off. */
+export const sound = $state({ volume: Number(localStorage.getItem('volume') ?? (localStorage.getItem('sound') === 'off' ? 0 : 5)) })
 
 let audio: AudioContext | undefined
 
 /** Webviews only allow sound after a click or key press, so call this from one. */
 export function unlock() {
-  if (!sound.on) return
+  if (!sound.volume) return
   audio ??= new AudioContext()
   if (audio.state === 'suspended') audio.resume()
 }
 
 function note(pitch: number, after: number, length: number, volume: number) {
-  if (!sound.on) return
+  if (!sound.volume) return
   unlock()
   const start = audio!.currentTime + after
   const tone = new OscillatorNode(audio!, { type: 'triangle', frequency: pitch })
   const gain = new GainNode(audio!, { gain: 0 })
   gain.gain.setValueAtTime(0, start)
-  gain.gain.linearRampToValueAtTime(volume, start + 0.004)
+  gain.gain.linearRampToValueAtTime(volume * (sound.volume / 5) ** 2, start + 0.004)
   gain.gain.exponentialRampToValueAtTime(0.0001, start + length)
   tone.connect(gain).connect(audio!.destination)
   tone.start(start)
@@ -39,8 +40,7 @@ export const play = {
   fail: () => [220, 175].forEach((pitch, i) => note(pitch, i * 0.09, 0.18, 0.07)),
 }
 
-export function toggleSound() {
-  sound.on = !sound.on
-  localStorage.setItem('sound', sound.on ? 'on' : 'off')
-  play.success()
+export function setVolume(volume: number) {
+  sound.volume = volume
+  localStorage.setItem('volume', String(volume))
 }

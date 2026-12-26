@@ -138,6 +138,7 @@ export const th = {
   Off: 'ปิด',
   Appearance: 'หน้าตา',
   Sound: 'เสียง',
+  Volume: 'ระดับเสียง',
   'How it works': 'วิธีทำงาน',
 
   // Commits per day

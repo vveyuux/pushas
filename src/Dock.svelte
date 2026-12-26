@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import { cubicOut } from 'svelte/easing'
   import { prefersReducedMotion } from 'svelte/motion'
   import { changes } from './changes'
   import { t } from './i18n.svelte'
+  import Knob from './Knob.svelte'
   import Picker, { type Option } from './Picker.svelte'
-  import { play, sound, toggleSound } from './sound.svelte'
+  import { setVolume, sound } from './sound.svelte'
 
   let {
     view,
@@ -44,12 +46,27 @@
     ...(alone ? [] : [{ value: 'auto', label: t('Automatic accounts') }]),
     { value: 'appearance', label: t('Appearance') },
     ...(empty ? [] : [{ value: 'storage', label: t('Storage per project') }]),
-    { value: 'sound', label: t('Sound'), note: sound.on ? t('On') : t('Off') },
+    { value: 'sound', label: t('Sound'), note: sound.volume ? `${sound.volume}` : t('Off') },
     { value: 'help', label: t('How it works') },
     { value: 'changes', label: t("What's new"), note: changes[0].version },
     { value: 'home', label: t('Opening screen') },
   ])
-  const open: Record<string, () => void> = $derived({ auto: onauto, appearance: onappearance, storage: onstorage, sound: toggleSound, help: onhelp, changes: onchanges, home: onhome })
+  const open: Record<string, () => void> = $derived({ auto: onauto, appearance: onappearance, storage: onstorage, sound: tune, help: onhelp, changes: onchanges, home: onhome })
+
+  let knob: HTMLElement
+  let tuning = $state(false) // the volume
+
+  async function tune() {
+    tuning = true
+    await tick()
+    knob.querySelector<HTMLElement>('[role=slider]')!.focus()
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (!tuning || event.key !== 'Escape') return
+    tuning = false
+    nav.querySelector<HTMLElement>('.trigger')!.focus()
+  }
 
   /** Its place in the row opens and closes with it, so the dock never jumps. */
   function squeeze(node: HTMLElement) {
@@ -72,6 +89,8 @@
     marker.style.opacity = view === 'all' || view === 'none' ? '1' : '0'
   })
 </script>
+
+<svelte:window {onkeydown} onpointerdown={(e) => !knob.contains(e.target as Node) && (tuning = false)} />
 
 {#snippet icon(still: string, moves: string)}
   <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
@@ -103,7 +122,7 @@
         {#if value === 'auto'}{@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M7.5 11.2l2 2 3.500-3.700')}
         {:else if value === 'appearance'}{@render icon('M10 3a7 7 0 1 0 0 14c1.200 0 1.800-.8 1.800-1.700 0-1.300-1-1.500-1-2.600 0-.9.700-1.500 1.700-1.500H15a2.500 2.500 0 0 0 2-2.600C16.700 5.500 13.700 3 10 3z', 'M6.500 10v.01M8 6.700v.01M12 6.400v.01')}
         {:else if value === 'storage'}{@render icon('M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0z', 'M10 3v7l5 5')}
-        {:else if value === 'sound'}{@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.on ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
+        {:else if value === 'sound'}{@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.volume ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
         {:else if value === 'help'}{@render icon('M10 15.200v.01', 'M7.300 7.600a2.700 2.700 0 1 1 4.100 2.300c-.9.600-1.400 1-1.400 2.100')}
         {:else if value === 'changes'}{@render icon('', 'M10 3.500c.700 4 2.500 5.800 6.500 6.500-4 .700-5.800 2.500-6.500 6.500-.700-4-2.500-5.800-6.500-6.500 4-.700 5.800-2.500 6.500-6.500z')}
         {:else}{@render icon('', 'M6 3.4v.01M6 6.7v.01M6 10v.01M6 13.3v.01M6 16.6v.01M10 3.4v.01M10 10v.01M13.8 3.4v.01M13.8 6.7v.01M13.8 10v.01')}{/if}
@@ -119,6 +138,7 @@
       <span class="tip">{t('Settings')}</span>
     </span>
   </Picker>
+  <div class="knob-spot" bind:this={knob}><Knob open={tuning} hue={160} tone={sound.volume + 1} zero={1} label={t('Volume')} up onchange={(tone) => setVolume(tone - 1)} /></div>
   <span class="marker" bind:this={marker}></span>
 </nav>
 
@@ -275,6 +295,11 @@
 
   .scanning .moves {
     animation: spin 900ms linear infinite;
+  }
+
+  /* No place of its own in the row, the knob floats over the settings button. */
+  .knob-spot {
+    display: contents;
   }
 
   .marker {

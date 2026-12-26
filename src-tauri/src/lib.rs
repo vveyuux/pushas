@@ -121,37 +121,47 @@ async fn install_update(app: AppHandle) -> Reply<()> {
     let update = newer(&app).await?.ok_or("There's no newer version any more.")?;
     update.download_and_install(|_, _| {}, || {}).await.map_err(|e| format!("Can't update: {e}"))?;
     #[cfg(target_os = "macos")]
-    if reopen_when_closed().is_ok() {
+    if bundle().is_some_and(|app| reopen_when_closed(&app).is_ok()) {
         app.cleanup_before_exit();
         std::process::exit(0);
     }
     app.restart()
 }
 
+/// The app this runs from, none in development.
+#[cfg(target_os = "macos")]
+fn bundle() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?; // PushAs.app/Contents/MacOS/pushas
+    exe.ancestors().nth(3).filter(|app| app.extension().is_some_and(|e| e == "app")).map(Into::into)
+}
+
 /// `restart` opens the new version while this one still runs, so the Dock gives it an icon of its own.
 #[cfg(target_os = "macos")]
-fn reopen_when_closed() -> std::io::Result<()> {
+fn reopen_when_closed(app: &std::path::Path) -> std::io::Result<()> {
     use std::os::unix::process::CommandExt;
-    let exe = std::env::current_exe()?;
-    let bundle = exe.ancestors().nth(3).ok_or(std::io::ErrorKind::NotFound)?; // PushAs.app/Contents/MacOS/pushas
     let script = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; open "$1" || { sleep 1; open "$1"; }"#;
     let pid = std::process::id().to_string();
-    std::process::Command::new("/bin/sh").args(["-c", script, &pid]).arg(bundle).process_group(0).spawn()?;
+    std::process::Command::new("/bin/sh").args(["-c", script, &pid]).arg(app).process_group(0).spawn()?;
     Ok(())
 }
 
 /// Not `async`: macOS only lets the main thread touch the Dock icon.
 #[tauri::command]
-fn set_icon(#[allow(unused)] window: tauri::Window, png: Vec<u8>) -> Reply<()> {
+fn set_icon(#[allow(unused)] window: tauri::Window, png: Vec<u8>, #[allow(unused)] starting: bool) -> Reply<()> {
     #[cfg(target_os = "macos")]
     {
         use objc2::{AllocAnyThread, MainThreadMarker};
-        use objc2_app_kit::{NSApplication, NSImage};
-        use objc2_foundation::NSData;
+        use objc2_app_kit::{NSApplication, NSImage, NSWorkspace, NSWorkspaceIconCreationOptions};
+        use objc2_foundation::{NSData, NSString};
         let main = MainThreadMarker::new().ok_or("The icon can only change on the main thread.")?;
         let image =
             NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png)).ok_or("That icon can't be read.")?;
         unsafe { NSApplication::sharedApplication(main).setApplicationIconImage(Some(&image)) };
+        // Also on the app itself, for when it is closed. An update takes that off, so a start puts it back.
+        if let Some(app) = bundle().filter(|app| !starting || !app.join("Icon\r").exists()) {
+            let path = NSString::from_str(&app.to_string_lossy());
+            NSWorkspace::sharedWorkspace().setIcon_forFile_options(Some(&image), &path, NSWorkspaceIconCreationOptions(0));
+        }
         Ok(())
     }
     #[cfg(not(target_os = "macos"))]

@@ -6,7 +6,25 @@
   import Letter from './Letter.svelte'
   import { play } from './sound.svelte'
 
-  let { open, hue, tone, onchange }: { open: boolean; hue: number; tone: number; onchange: (tone: number) => void } = $props()
+  let {
+    open,
+    hue,
+    tone,
+    label = t('Shade'),
+    zero = 0,
+    up = false,
+    onchange,
+  }: {
+    open: boolean
+    hue: number
+    tone: number // 1 to 11
+    label?: string
+    /** The tone that reads as 0. */
+    zero?: number
+    /** Opens above the button instead of below. */
+    up?: boolean
+    onchange: (tone: number) => void
+  } = $props()
 
   let dial: HTMLElement
   let turning = $state(false)
@@ -24,8 +42,8 @@
   function set(next: number) {
     next = Math.min(TONES, Math.max(1, Math.round(next)))
     if (next === tone) return
-    play.tick(next)
     onchange(next)
+    play.tick(next) // after, so a new volume is heard right away
   }
 
   function turn(event: PointerEvent) {
@@ -60,7 +78,7 @@
   }
 </script>
 
-<div class={['panel', { open }]} style:--color={paint(hue, tone)} inert={!open}>
+<div class={['knob', { open, up }]} style:--color={paint(hue, tone)} inert={!open}>
   <div class="face">
     {#each { length: TONES }, i}
       <button
@@ -78,10 +96,10 @@
       bind:this={dial}
       role="slider"
       tabindex="0"
-      aria-label={t('Shade')}
-      aria-valuemin="1"
-      aria-valuemax={TONES}
-      aria-valuenow={tone}
+      aria-label={label}
+      aria-valuemin={1 - zero}
+      aria-valuemax={TONES - zero}
+      aria-valuenow={tone - zero}
       onpointerdown={grab}
       onpointermove={turn}
       onpointerup={() => (turning = false)}
@@ -93,13 +111,13 @@
     </div>
   </div>
   <div class="screen" aria-hidden="true">
-    {#each String(tone).padStart(2, ' ') as digit, i (i)}<Letter label={digit} color="#1c1c1e" size={24} />{/each}
+    {#each String(tone - zero).padStart(2, ' ') as digit, i (i)}<Letter label={digit} color="#1c1c1e" size={24} />{/each}
   </div>
 </div>
 
 <style>
   /* Floats over the form and grows out of the Shade button, so nothing else moves. */
-  .panel {
+  .knob {
     position: absolute;
     top: calc(100% + 10px);
     right: 0;
@@ -119,6 +137,13 @@
     transform: translateY(-6px) scale(0.92);
     transform-origin: calc(100% - 74px) -28px;
     transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out), visibility 0s 200ms;
+  }
+
+  .up {
+    top: auto;
+    bottom: calc(100% + 10px);
+    transform: translateY(6px) scale(0.92);
+    transform-origin: calc(100% - 28px) calc(100% + 38px);
   }
 
   .open {
@@ -215,7 +240,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .panel {
+    .knob {
       transform: none;
     }
   }
