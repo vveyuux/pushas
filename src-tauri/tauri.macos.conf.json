@@ -1,0 +1,10 @@
+{
+  "build": {
+    "beforeBundleCommand": "sh src-tauri/dock/build.sh"
+  },
+  "bundle": {
+    "macOS": {
+      "files": { "PlugIns/PushAs.docktileplugin": "target/PushAs.docktileplugin" }
+    }
+  }
+}

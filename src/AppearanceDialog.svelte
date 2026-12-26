@@ -5,10 +5,14 @@
   import IconStage from './IconStage.svelte'
   import { leave } from './leave'
   import Segments from './Segments.svelte'
+  import Ring from './Ring.svelte'
   import { play } from './sound.svelte'
   import { looks, setIcon, setLook, setTheme, style } from './theme.svelte'
 
-  let { onclose }: { onclose: () => void } = $props()
+  /** `corner` when the ring of the opening screen opened this, so pressing it again closes it. */
+  let { corner, onclose }: { corner: boolean; onclose: () => void } = $props()
+
+  const mac = navigator.userAgent.includes('Mac')
 
   let icon = $state(style.icon) // shown at once, the system follows
   let picks = $state(0)
@@ -34,7 +38,7 @@
 </script>
 
 <dialog
-  {@attach (node) => node.showModal()}
+  {@attach (node) => (node.showModal(), node.querySelector<HTMLElement>('[popover]')?.showPopover?.())}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}
@@ -107,10 +111,13 @@
     </div>
 
     <footer>
-      <p class={{ error }} role="status">{error || t('The icon shows only while PushAs is open.')}</p>
+      <p class={{ error }} role="status">{error || t(mac ? 'Keep PushAs in the Dock, and the icon stays when you close it.' : 'The icon shows only while PushAs is open.')}</p>
       <button class="button main" onclick={onclose}>{t('Done')}</button>
     </footer>
   </div>
+
+  <!-- Nothing behind a dialog can be pressed, so this lies over the ring. -->
+  {#if corner}<button class="corner" popover="manual" title={t('Done')} aria-label={t('Done')} onclick={onclose}><Ring size={30} running open /></button>{/if}
 </dialog>
 
 <style>
@@ -136,6 +143,38 @@
   /* Lighter than other dialogs, the app behind it is the preview. */
   dialog::backdrop {
     background: rgb(20 20 22 / 0.22);
+  }
+
+  /* The same place as `.look` in Guide. */
+  .corner {
+    position: fixed;
+    place-items: center;
+    inset: 12px 12px auto auto;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    overflow: visible;
+  }
+
+  /* In a narrow window the dialog covers the ring, so this shows its own. */
+  @media (max-width: 724px) {
+    .corner {
+      background: var(--card);
+    }
+  }
+
+  @media (min-width: 725px) {
+    .corner > :global(*) {
+      display: none;
+    }
+  }
+
+  .corner:popover-open {
+    display: grid;
   }
 
   .stage {

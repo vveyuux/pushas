@@ -6,6 +6,14 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.4.1',
+    day: '2026-12-26',
+    new: [
+      { en: 'On a Mac, the icon you choose stays in the Dock when PushAs is closed. If PushAs was in your Dock before this version, do this once: take it out of the Dock, quit PushAs, open it again, then keep it in the Dock.', th: 'บน Mac ปิด PushAs แล้ว icon ที่เลือกไว้ยังอยู่ใน Dock ถ้าปัก PushAs ไว้ก่อนเวอร์ชันนี้ ให้ทำครั้งเดียว: เอาออกจาก Dock ปิด PushAs เปิดใหม่ แล้วปักอีกที' },
+    ],
+    better: [{ en: 'On the opening screen, the ring of dots opens into a flower with Appearance. Press it again to close.', th: 'ที่หน้าเปิด กดวงจุดแล้วบานเป็นดอกไม้พร้อมเปิดหน้าตา กดซ้ำเพื่อปิดได้' }],
+  },
+  {
     version: '0.4.0',
     day: '2026-12-26',
     new: [

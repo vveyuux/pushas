@@ -207,6 +207,7 @@ export const th = {
   Light: 'สว่าง',
   Dark: 'มืด',
   Language: 'ภาษา',
+  'Keep PushAs in the Dock, and the icon stays when you close it.': 'ปัก PushAs ไว้ใน Dock แล้ว icon นี้จะอยู่ต่อแม้ปิด app',
   'The icon shows only while PushAs is open.': 'Icon นี้เห็นเฉพาะตอนเปิด PushAs อยู่',
 
   // Storage

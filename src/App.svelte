@@ -370,6 +370,7 @@
         onassign={assign}
         onback={back}
         onnext={forward}
+        {styling}
         onappearance={() => (play.tap(), (styling = true))}
       />
     {/snippet}
@@ -566,7 +567,7 @@
 {/if}
 
 {#if styling}
-  <AppearanceDialog onclose={() => (styling = false)} />
+  <AppearanceDialog corner={scene !== 'gone'} onclose={() => (styling = false)} />
 {/if}
 
 {#if helping && data}

@@ -147,16 +147,21 @@ fn reopen_when_closed(app: &std::path::Path) -> std::io::Result<()> {
 
 /// Not `async`: macOS only lets the main thread touch the Dock icon.
 #[tauri::command]
-fn set_icon(#[allow(unused)] window: tauri::Window, png: Vec<u8>) -> Reply<()> {
+fn set_icon(window: tauri::Window, png: Vec<u8>) -> Reply<()> {
     #[cfg(target_os = "macos")]
     {
         use objc2::{AllocAnyThread, MainThreadMarker};
         use objc2_app_kit::{NSApplication, NSImage};
-        use objc2_foundation::NSData;
+        use objc2_foundation::{NSData, NSDistributedNotificationCenter, NSString};
         let main = MainThreadMarker::new().ok_or("The icon can only change on the main thread.")?;
         let image =
             NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png)).ok_or("That icon can't be read.")?;
         unsafe { NSApplication::sharedApplication(main).setApplicationIconImage(Some(&image)) };
+        // For dock/tile.m, which shows it when PushAs is closed.
+        let dir = window.path().app_config_dir().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join("icon.png"), &png)).map_err(|e| e.to_string())?;
+        let changed = NSString::from_str(&format!("{}.icon", window.config().identifier));
+        unsafe { NSDistributedNotificationCenter::defaultCenter().postNotificationName_object(&changed, None) };
         Ok(())
     }
     #[cfg(not(target_os = "macos"))]

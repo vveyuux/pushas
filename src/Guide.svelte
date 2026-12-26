@@ -28,6 +28,7 @@
     onassign,
     onback,
     onnext,
+    styling,
     onappearance,
   }: {
     top: number
@@ -49,6 +50,7 @@
     onassign: (repos: Repo[], id: string | null) => void
     onback: () => void
     onnext: () => void
+    styling: boolean
     onappearance: () => void
   } = $props()
 
@@ -161,7 +163,7 @@
   </section>
 {/key}
 
-<button class="look" title={t('Appearance')} aria-label={t('Appearance')} onclick={onappearance} out:fade|global={{ duration: 140 }}><Ring size={30} running /></button>
+<button class="look" title={t('Appearance')} aria-label={t('Appearance')} onclick={onappearance} out:fade|global={{ duration: 140 }}><Ring size={30} running open={styling} /></button>
 
 {#if step}
   <nav aria-label={t('Step {n} of {total}', { n: step, total: STEPS })} out:fade|global={{ duration: 140 }}>
