@@ -13,9 +13,13 @@ Git uses one name and email everywhere, unless you set up each repo by hand.<br>
 [**Download**](#download) · [Use it](#use-it) · [What it does](#what-it-does) · [Questions](#questions) · [How it works](#how-it-works)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/main-dark.webp">
-  <img src="docs/main-light.webp" alt="PushAs showing a list of repos, each with its account, and the commits of the last 30 days as colored dots">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/main-dark.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/main-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/fix-dark.webp">
+  <img src="docs/fix-light.webp" alt="Two commits in orange, made with the wrong account. A click lists their repo, its git graph opens, Fix is pressed, and no orange is left">
 </picture>
+
+<sub>Before it changes a commit, PushAs asks you once. Commits you already pushed stay as they are.</sub>
 
 </div>
 
