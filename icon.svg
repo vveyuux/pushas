@@ -1,33 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfdfe"/><stop offset="1" stop-color="#e2e2e6"/></linearGradient>
     <radialGradient id="glow" cx="0.78" cy="0.8" r="0.7"><stop offset="0" stop-color="#f0966e" stop-opacity="0.42"/><stop offset="1" stop-color="#f0966e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="0.42" stop-color="#fff" stop-opacity="0"/><stop offset="0.7" stop-opacity="0"/><stop offset="1" stop-opacity="0.1"/></linearGradient>
+    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="924"><stop offset="0" stop-color="#fff" stop-opacity="0.85"/><stop offset="0.25" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.6" stop-opacity="0.04"/><stop offset="1" stop-opacity="0.24"/></linearGradient>
+    <radialGradient id="under"><stop offset="0.6" stop-opacity="0.4"/><stop offset="1" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-opacity="0"/><stop offset="1" stop-opacity="0.3"/></linearGradient>
+    <radialGradient id="shine" cx="0.39" cy="0.25" r="0.45"><stop offset="0" stop-color="#fff" stop-opacity="0.62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <g id="hole"><circle cy="4.62" r="15.18" fill="#fff" fill-opacity="0.8"/><circle r="15.18" fill-opacity="0.42"/></g>
+    <g id="bead"><circle cy="12.7" r="69.7" fill="url(#under)"/><circle r="52.8" fill="currentColor"/><circle r="52.8" fill="url(#shade)"/><circle r="52.8" fill="url(#shine)"/></g>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#face)"/>
   <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#glow)"/>
-  <circle cx="248" cy="248" r="13" fill="#b9b9c0"/>
-  <circle cx="380" cy="248" r="13" fill="#b9b9c0"/>
-  <circle cx="512" cy="248" r="53" fill="#e8743b"/>
-  <circle cx="644" cy="248" r="13" fill="#b9b9c0"/>
-  <circle cx="776" cy="248" r="13" fill="#b9b9c0"/>
-  <circle cx="248" cy="380" r="13" fill="#b9b9c0"/>
-  <circle cx="380" cy="380" r="53" fill="#1c1c1e"/>
-  <circle cx="512" cy="380" r="53" fill="#1c1c1e"/>
-  <circle cx="644" cy="380" r="53" fill="#1c1c1e"/>
-  <circle cx="776" cy="380" r="13" fill="#b9b9c0"/>
-  <circle cx="248" cy="512" r="53" fill="#1c1c1e"/>
-  <circle cx="380" cy="512" r="13" fill="#b9b9c0"/>
-  <circle cx="512" cy="512" r="53" fill="#1c1c1e"/>
-  <circle cx="644" cy="512" r="13" fill="#b9b9c0"/>
-  <circle cx="776" cy="512" r="53" fill="#1c1c1e"/>
-  <circle cx="248" cy="644" r="13" fill="#b9b9c0"/>
-  <circle cx="380" cy="644" r="13" fill="#b9b9c0"/>
-  <circle cx="512" cy="644" r="53" fill="#1c1c1e"/>
-  <circle cx="644" cy="644" r="13" fill="#b9b9c0"/>
-  <circle cx="776" cy="644" r="13" fill="#b9b9c0"/>
-  <circle cx="248" cy="776" r="13" fill="#b9b9c0"/>
-  <circle cx="380" cy="776" r="13" fill="#b9b9c0"/>
-  <circle cx="512" cy="776" r="53" fill="#1c1c1e"/>
-  <circle cx="644" cy="776" r="13" fill="#b9b9c0"/>
-  <circle cx="776" cy="776" r="13" fill="#b9b9c0"/>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#light)"/>
+  <rect x="106" y="106" width="812" height="812" rx="184" fill="none" stroke="url(#edge)" stroke-width="12"/>
+  <use xlink:href="#hole" x="248" y="248"/>
+  <use xlink:href="#hole" x="380" y="248"/>
+  <use xlink:href="#hole" x="644" y="248"/>
+  <use xlink:href="#hole" x="776" y="248"/>
+  <use xlink:href="#hole" x="248" y="380"/>
+  <use xlink:href="#hole" x="776" y="380"/>
+  <use xlink:href="#hole" x="380" y="512"/>
+  <use xlink:href="#hole" x="644" y="512"/>
+  <use xlink:href="#hole" x="248" y="644"/>
+  <use xlink:href="#hole" x="380" y="644"/>
+  <use xlink:href="#hole" x="644" y="644"/>
+  <use xlink:href="#hole" x="776" y="644"/>
+  <use xlink:href="#hole" x="248" y="776"/>
+  <use xlink:href="#hole" x="380" y="776"/>
+  <use xlink:href="#hole" x="644" y="776"/>
+  <use xlink:href="#hole" x="776" y="776"/>
+  <use xlink:href="#bead" x="512" y="248" color="#e8743b"/>
+  <use xlink:href="#bead" x="380" y="380" color="#1c1c1e"/>
+  <use xlink:href="#bead" x="512" y="380" color="#1c1c1e"/>
+  <use xlink:href="#bead" x="644" y="380" color="#1c1c1e"/>
+  <use xlink:href="#bead" x="248" y="512" color="#1c1c1e"/>
+  <use xlink:href="#bead" x="512" y="512" color="#1c1c1e"/>
+  <use xlink:href="#bead" x="776" y="512" color="#1c1c1e"/>
+  <use xlink:href="#bead" x="512" y="644" color="#1c1c1e"/>
+  <use xlink:href="#bead" x="512" y="776" color="#1c1c1e"/>
 </svg>
