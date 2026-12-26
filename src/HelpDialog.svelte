@@ -153,7 +153,7 @@
           {#each pictures[topic.id] as lane, i (i)}
             <li style:--n={i} style:--color={lane.color ?? 'var(--quiet)'}>
               <strong title={lane.from}>{lane.from}</strong>
-              <span class="track" aria-label={t('goes to')} role="img"></span>
+              <span class="track" aria-label={t('goes to')} role="img"><i></i></span>
               <span class="end"><strong title={lane.to}>{lane.to}</strong>{#if lane.note}<span class="note">{lane.note}</span>{/if}</span>
             </li>
           {/each}
@@ -211,7 +211,7 @@
     flex-shrink: 0;
     flex-direction: column;
     gap: 14px;
-    width: 236px;
+    width: 244px;
     padding: 20px 0 0 12px;
     background: var(--panel) var(--sheet);
     box-shadow: 1px 0 0 var(--rim), 2px 0 0 var(--hi);
@@ -227,7 +227,7 @@
     flex: 1;
     flex-direction: column;
     gap: 1px;
-    padding: 1px 1px 14px;
+    padding: 1px 9px 14px 1px;
     overflow-y: auto;
     scrollbar-gutter: stable;
   }
@@ -292,7 +292,7 @@
 
   li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 1.35fr);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 1.35fr);
     gap: 16px;
     align-items: center;
     min-height: 42px;
@@ -303,20 +303,24 @@
     text-align: right;
   }
 
-  strong,
+  strong {
+    display: -webkit-box;
+    overflow: hidden;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
   .note {
     display: block;
     overflow: hidden;
+    color: var(--quiet);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  strong {
-    font-weight: 600;
-  }
-
-  .note {
-    color: var(--quiet);
     font-size: 13px;
   }
 
@@ -324,16 +328,27 @@
   .track {
     position: relative;
     height: 27px;
+    overflow: hidden;
     background: radial-gradient(circle, color-mix(in srgb, var(--ink) 18%, transparent) 1.1px, transparent 1.6px) 0 0 / 9px 9px;
   }
 
-  .track::after {
-    content: '';
+  /* The light moves and the dots in it move back as far, so they stay in place. Only transforms, or it paints all the time. */
+  .track i {
     position: absolute;
-    inset: 0;
-    background: radial-gradient(circle, var(--color) 3px, transparent 3.5px) 0 0 / 9px 9px;
-    mask: linear-gradient(90deg, transparent, #000 60%, #000 78%, transparent) no-repeat 0 0 / 55% 100%;
+    inset: 0 45% 0 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%, #000 78%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 60%, #000 78%, transparent);
     animation: flow 1900ms linear calc(var(--n) * 260ms) infinite backwards;
+  }
+
+  .track i::after {
+    content: '';
+    display: block;
+    width: calc(100% / 0.55);
+    height: 100%;
+    background: radial-gradient(circle, var(--color) 3px, transparent 3.5px) 0 0 / 9px 9px;
+    animation: stay 1900ms linear calc(var(--n) * 260ms) infinite backwards;
   }
 
   .answer {
@@ -406,11 +421,21 @@
 
   @keyframes flow {
     from {
-      mask-position: -122% 0;
+      transform: translateX(-100%);
     }
 
     to {
-      mask-position: 222% 0;
+      transform: translateX(182%);
+    }
+  }
+
+  @keyframes stay {
+    from {
+      transform: translateX(55%);
+    }
+
+    to {
+      transform: translateX(-100.1%);
     }
   }
 
@@ -470,12 +495,15 @@
   @media (prefers-reduced-motion: reduce) {
     li,
     .answer > *,
-    .track::after {
+    .track i,
+    .track i::after {
       animation: none;
     }
 
-    .track::after {
+    .track i {
+      inset: 0;
       mask: none;
+      -webkit-mask: none;
     }
 
     .marker {

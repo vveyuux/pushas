@@ -307,6 +307,12 @@
     return () => clearTimeout(timer)
   })
 
+  function onscroll() {
+    const was = today
+    top = list!.scrollTop
+    if (today !== was) play.roll()
+  }
+
   function press(row: number) {
     if (row === picked) open = !open
     else open = true
@@ -457,10 +463,10 @@
                 : t('No matches')}
           </span>
           <button class="round" aria-label={t('Previous match')} title={t('Previous match')} disabled={!found.length} onclick={() => seek(-1)}>
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 7.5L6 4l3.5 3.5" /></svg>
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 7.75L6 4.25l3.5 3.5" /></svg>
           </button>
           <button class="round" aria-label={t('Next match')} title={t('Next match')} disabled={!found.length} onclick={() => seek(1)}>
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" /></svg>
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.25L6 7.75l3.5-3.5" /></svg>
           </button>
         {/if}
       </div>
@@ -510,7 +516,7 @@
         tabindex="0"
         aria-label={t('Git graph of {name}', { name: repo.name })}
         aria-activedescendant="commit-{picked}"
-        onscroll={() => (top = list!.scrollTop)}
+        {onscroll}
         onpointerleave={() => (hot = -1)}
         onkeydown={onlist}
       >
@@ -603,7 +609,7 @@
   <footer>
     {#if chosen}
       <button class={['round', { open }]} aria-expanded={open} aria-label={t('Description and files')} title={t('Description and files')} onclick={() => (play.tap(), (open = !open))}>
-        <svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true"><path d="M2.5 7.5L6 4l3.5 3.5" /></svg>
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 7.75L6 4.25l3.5 3.5" /></svg>
       </button>
       {#key chosen.id}
         <div class="chosen">

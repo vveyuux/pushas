@@ -1,4 +1,6 @@
 mod fix;
+#[cfg(target_os = "macos")]
+mod glide;
 mod store;
 
 use fix::Fixable;
@@ -176,6 +178,10 @@ pub fn run() {
         .setup(|app| {
             let path = app.path();
             app.manage(Store::new(path.app_config_dir()?, path.home_dir()?.join(".ssh")));
+            #[cfg(target_os = "macos")]
+            if let Some(main) = objc2::MainThreadMarker::new() {
+                glide::start(main);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

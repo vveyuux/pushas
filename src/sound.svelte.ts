@@ -6,22 +6,35 @@ export const sound = $state({
 })
 
 let audio: AudioContext | undefined
+let out: AudioNode
+// Leaves everything alone up to 0.7 and bends what is louder, so sounds on top of each other never crackle.
+const soft = Float32Array.from({ length: 2001 }, (_, i) => {
+  const x = i / 1000 - 1
+  return Math.sign(x) * (Math.abs(x) < 0.7 ? Math.abs(x) : 0.7 + 0.3 * Math.tanh((Math.abs(x) - 0.7) / 0.3))
+})
 
 /** Webviews only allow sound after a click or key press, so call this from one. */
 export function unlock() {
   if (!sound.volume) return
-  audio ??= new AudioContext()
+  if (!audio) {
+    audio = new AudioContext()
+    out = new WaveShaperNode(audio, { curve: soft })
+    out.connect(audio.destination)
+  }
   if (audio.state === 'suspended') audio.resume()
 }
 
+let heard = -1e9 // when the last sound was made
+
 /** Swells and dies away. `after` is in seconds, like every length here. */
 function ring(source: AudioScheduledSourceNode, last: AudioNode, after: number, length: number, volume: number, rise: number) {
+  heard = performance.now()
   const start = audio!.currentTime + after
   const gain = new GainNode(audio!, { gain: 0 })
   gain.gain.setValueAtTime(0, start)
   gain.gain.linearRampToValueAtTime(volume * (sound.volume / 5) ** 2, start + rise)
   gain.gain.exponentialRampToValueAtTime(0.0001, start + rise + length)
-  last.connect(gain).connect(audio!.destination)
+  last.connect(gain).connect(out)
   source.start(start)
   source.stop(start + rise + length)
 }
@@ -75,6 +88,8 @@ type Kit = {
   tap: () => void
   /** One tooth of a wheel. Short, so a flick stays a row of clicks. */
   tick: (step: number) => void
+  /** A heading goes by while you scroll. About half as loud as `press`. */
+  roll: () => void
   flip: (on: boolean) => void
   /** Slides along and falls into place. */
   slide: () => void
@@ -96,6 +111,7 @@ const amp: Kit = {
     hit(2000 + step * 80, 6, 0.013, 0.72)
     hit(4400, 1.5, 0.005, 0.22)
   },
+  roll: () => hit(1700, 1.5, 0.012, 0.09),
   flip(on: boolean) {
     if (on) {
       thud(190, 95, 0.06, 0.17)
@@ -140,6 +156,7 @@ const click: Kit = {
     hit(2400 + step * 100, 7, 0.013, 0.9)
     hit(5200, 1.5, 0.005, 0.3)
   },
+  roll: () => hit(2200, 4, 0.014, 0.22),
   flip(on) {
     const [first, second] = on ? [1500, 2700] : [2500, 1250]
     hit(first * 2, 2, 0.01, 0.4)
@@ -166,6 +183,7 @@ const wood: Kit = {
   press: () => block(523, 0.06),
   tap: () => block(784, 0.035),
   tick: (step) => block(392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][step] / 12), 0.1),
+  roll: () => block(659, 0.026),
   flip(on) {
     block(on ? 523 : 784, 0.1)
     block(on ? 784 : 523, 0.12, 0.075)
@@ -189,10 +207,19 @@ function block(pitch: number, volume: number, after = 0) {
 
 export const kits = { amp, click, wood }
 
+let rolled = 0
+
 export const play: Kit & { assign: (index: number) => void; success: () => void; fail: () => void } = {
   press: () => kits[sound.kit].press(),
   tap: () => kits[sound.kit].tap(),
   tick: (step) => kits[sound.kit].tick(step),
+  /** Not on top of another sound, so a jump by key or search only makes its own. */
+  roll() {
+    const now = performance.now()
+    if (now - heard < (heard === rolled ? 90 : 600)) return
+    kits[sound.kit].roll()
+    rolled = heard
+  },
   flip: (on) => kits[sound.kit].flip(on),
   slide: () => kits[sound.kit].slide(),
   folder: (open) => kits[sound.kit].folder(open),

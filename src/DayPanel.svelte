@@ -34,7 +34,7 @@
   } = $props()
 
   const WIDTH = Math.min(400, innerWidth - 16)
-  const left = $derived(Math.min(innerWidth - WIDTH - 8, Math.max(8, x - WIDTH / 2)))
+  const left = $derived(Math.round(Math.min(innerWidth - WIDTH - 8, Math.max(8, x - WIDTH / 2)))) // on a whole pixel, or the icons sit beside the middle of their buttons
   const caret = $derived(Math.min(WIDTH - 24, Math.max(24, x - left)))
 
   // The counts are here already, so the panel has its full size before git answers with the messages.
@@ -137,10 +137,10 @@
       {/key}
     </div>
     <button class="round" aria-label={t('Earlier day')} title={t('Earlier day')} disabled={!before} onclick={() => go(-1)}>
-      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" /></svg>
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M7.75 2.5L4.25 6l3.5 3.5" /></svg>
     </button>
     <button class="round" aria-label={t('Later day')} title={t('Later day')} disabled={!after} onclick={() => go(1)}>
-      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.5 2.5L8 6l-3.5 3.5" /></svg>
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.25 2.5L7.75 6l-3.5 3.5" /></svg>
     </button>
     <button class="round" aria-label={t('Dismiss')} title={t('Dismiss')} onclick={onclose}>
       <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
@@ -154,7 +154,7 @@
           <button class="repo" onclick={() => ongraph(repo)}>
             <Letter label={repo.name} color="var(--color)" size={30} />
             <span class="name"><strong>{repo.name}</strong><span>{account?.label ?? t('No account')} · {commitCount(count)}</span></span>
-            <span class="open">{t('Git graph')}<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.5 2.5L8 6l-3.5 3.5" /></svg></span>
+            <span class="open">{t('Git graph')}<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.25 2.5L7.75 6l-3.5 3.5" /></svg></span>
           </button>
           <ul>
             {#each lines as commit, i (i)}

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { ask, open } from '@tauri-apps/plugin-dialog'
   import { openUrl } from '@tauri-apps/plugin-opener'
+  import { flip } from 'svelte/animate'
+  import { prefersReducedMotion } from 'svelte/motion'
   import { fade } from 'svelte/transition'
   import AccountCard from './AccountCard.svelte'
   import AppearanceDialog from './AppearanceDialog.svelte'
@@ -42,12 +44,21 @@
   let updating = $state(false)
   let later = $state(false) // it waits in the corner instead
   let found = $state<Found[]>()
-  let message = $state<{ text: string; bad: boolean }>()
-  let checking = $state('') // the account being checked
+  let messages = $state<{ id: number; text: string; bad: boolean; about?: Account }[]>([]) // the last one is the newest
+  let checking = $state<string[]>([]) // the accounts being checked
   let scanning = $state(false)
   let graphing = $state<{ repo: Repo; day?: string }>()
   let year = $state(localStorage.getItem('span') === 'year')
   let filterBox = $state<HTMLInputElement>()
+  let scrolled = $state(false) // the accounts, off their top
+  let below = $state(false) // more accounts, out of sight
+
+  /** Sits after the last account, and is out of sight while there are more below. */
+  function atEnd(node: HTMLElement) {
+    const watch = new IntersectionObserver(([end]) => (below = !end.isIntersecting), { root: node.parentElement })
+    watch.observe(node)
+    return () => watch.disconnect()
+  }
 
   const accounts = $derived(data?.accounts ?? [])
   const repos = $derived(data?.repos ?? [])
@@ -83,21 +94,25 @@
   }
 
   const LASTS = 4000
-  let hide: ReturnType<typeof setTimeout>
-  function say(text: string, bad = false) {
-    clearTimeout(hide)
-    message = { text: answer(text), bad }
+  let said = 0
+  const drop = (id: number) => (messages = messages.filter((m) => m.id !== id))
+  /** Each account keeps its own message, and the rest share one. */
+  const hush = (about?: Account) => (messages = messages.filter((m) => m.about?.id !== about?.id))
+  function say(text: string, bad = false, about?: Account) {
+    hush(about)
+    const id = ++said
+    messages.push({ id, text: answer(text), bad, about })
     if (bad) play.fail()
-    else hide = setTimeout(() => (message = undefined), LASTS)
+    else setTimeout(() => drop(id), LASTS)
   }
 
-  async function run(task: () => Promise<string | void>) {
-    message = undefined
+  async function run(task: () => Promise<string | void>, about?: Account) {
+    hush(about)
     try {
       const text = await task()
-      if (text) say(text)
+      if (text) say(text, false, about)
     } catch (e) {
-      say(String(e), true)
+      say(String(e), true, about)
     }
     await refresh().catch((e) => say(String(e), true))
   }
@@ -113,7 +128,7 @@
     run(async () => {})
     // The name needs about half a second to gather. A click or a key skips it.
     await Promise.race([wait(560), new Promise<void>((done) => (skip = done))])
-    while (!data && !message) await wait(16)
+    while (!data && !messages.length) await wait(16)
     const updated = data && localStorage.getItem('version') !== changes[0].version
     if (updated) localStorage.setItem('version', changes[0].version)
     if (data && (localStorage.getItem('setup') || (!accounts.length && !repos.length))) {
@@ -143,14 +158,14 @@
 
   function forward() {
     play.tap()
-    message = undefined
+    messages = []
     if (step === 4 || !accounts.length || (step === 3 && !repos.length)) return finish()
     step = step === 2 && repos.length ? 4 : step + 1
   }
 
   function back() {
     play.tap()
-    message = undefined
+    messages = []
     step--
   }
 
@@ -194,7 +209,7 @@
   function home() {
     if (scene !== 'gone') return
     play.tap()
-    message = undefined
+    messages = []
     scene = 'welcome'
   }
 
@@ -267,15 +282,15 @@
   const check = async (account: Account) => {
     await run(async () => {
       play.tap()
-      checking = account.id
+      checking.push(account.id)
       try {
         const answer = await api.checkAccount(account.id)
         play.success()
         return answer
       } finally {
-        checking = ''
+        checking = checking.filter((id) => id !== account.id)
       }
-    })
+    }, account)
     // Opens the card that asks about the email.
     const now = accounts.find((a) => a.id === account.id)
     if (now?.username && (now.unsure || now.twin)) view = now.id
@@ -301,13 +316,13 @@
     if (folder(next) || folder(view)) play.folder(folder(next))
     else play.tap()
     view = next
-    message = undefined
+    messages = []
   }
 
   function edit(account: Account) {
     play.tap()
     editing = account
-    message = undefined
+    messages = []
   }
 
   const remoteHosts = () => repos.flatMap((r) => r.remote?.match(/^[a-z0-9.-]+\.[a-z]+(?=\/)/i)?.[0] ?? [])
@@ -338,12 +353,14 @@
 
   /** Every key sounds when it goes in. The ones that stay in and the chart have a sound of their own. */
   function onpointerdown(event: PointerEvent) {
+    document.documentElement.dataset.mouse = ''
     skip()
     unlock()
     if (!event.button && (event.target as Element).closest('button:enabled:not([role=switch], [aria-pressed], .days, .tick)')) play.press()
   }
 
   function onkeydown(event: KeyboardEvent) {
+    delete document.documentElement.dataset.mouse
     skip()
     if (away && event.key === 'Escape') enter()
     if ((event.metaKey || event.ctrlKey) && event.key === 'f' && !away && !document.querySelector('dialog[open]')) {
@@ -366,7 +383,7 @@
         {accounts}
         {repos}
         account={joined}
-        checking={!!checking}
+        checking={checking.length > 0}
         {scanning}
         onstart={ready ? () => (play.tap(), enter()) : newAccount}
         onadd={newAccount}
@@ -453,11 +470,11 @@
                       </span>
                     {/if}
                   </div>
-                  <button class="tool graph" aria-label={t('Git graph of {name}', { name: repo.name })} title={t('Git graph')} onclick={() => (play.tap(), (graphing = { repo }))}>
-                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-7 1.4-7 3.6" /><circle cx="4.5" cy="3.5" r="1.7" /><circle cx="4.5" cy="12.5" r="1.7" /><circle cx="11.5" cy="5.5" r="1.7" /></svg>
-                  </button>
                   <button class="tool remove" aria-label={t('Remove {name} from the list', { name: repo.name })} title={t('Remove from list')} onclick={() => removeRepo(repo)}>
                     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
+                  </button>
+                  <button class="tool graph" aria-label={t('Git graph of {name}', { name: repo.name })} title={t('Git graph')} onclick={() => (play.tap(), (graphing = { repo }))}>
+                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-7 1.4-7 3.6" /><circle cx="4.5" cy="3.5" r="1.7" /><circle cx="4.5" cy="12.5" r="1.7" /><circle cx="11.5" cy="5.5" r="1.7" /></svg>
                   </button>
                   <Tag
                     repo={repo.name}
@@ -496,14 +513,14 @@
         </section>
 
         {#if accounts.length}
-          <aside aria-label={t('Accounts')}>
+          <aside class={{ scrolled, below }} aria-label={t('Accounts')} onscroll={(e) => (scrolled = e.currentTarget.scrollTop > 0)}>
             {#each accounts as account, n (account.id)}
               <AccountCard
                 {account}
                 {n}
                 names={repos.filter((r) => r.account === account.id).map((r) => r.name)}
                 selected={view === account.id}
-                checking={checking === account.id}
+                checking={checking.includes(account.id)}
                 onselect={() => show(view === account.id ? 'all' : account.id)}
                 oncheck={() => check(account)}
                 oncopy={() => copyKey(account)}
@@ -513,6 +530,7 @@
                 ondelete={() => deleteAccount(account)}
               />
             {/each}
+            <i class="end" {@attach atEnd}></i>
           </aside>
         {/if}
       </div>
@@ -549,16 +567,22 @@
   {/if}
 </div>
 
-{#if message}
-  <Toast text={message.text} kind={message.bad ? 'bad' : 'good'} lasts={message.bad ? undefined : LASTS} onclose={() => (message = undefined)} />
-{:else if updating}
-  <Toast text={t('Updating. PushAs opens again by itself.')} kind="busy" />
-{:else if update && ready && !later}
-  <Toast text={t('PushAs {version} is ready', { version: update })} kind="update">
-    <button class="button" onclick={() => (play.tap(), (later = true))}>{t('Later')}</button>
-    <button class="button main" onclick={install}>{t('Update')}</button>
-  </Toast>
-{/if}
+<div class="toasts">
+  {#each messages as { id, text, bad, about } (id)}
+    <div animate:flip={{ duration: prefersReducedMotion.current ? 0 : 240 }}>
+      <Toast {text} {about} kind={bad ? 'bad' : 'good'} lasts={bad ? undefined : LASTS} onclose={() => drop(id)} />
+    </div>
+  {:else}
+    {#if updating}
+      <Toast text={t('Updating. PushAs opens again by itself.')} kind="busy" />
+    {:else if update && ready && !later}
+      <Toast text={t('PushAs {version} is ready', { version: update })} kind="update">
+        <button class="button" onclick={() => (play.tap(), (later = true))}>{t('Later')}</button>
+        <button class="button main" onclick={install}>{t('Update')}</button>
+      </Toast>
+    {/if}
+  {/each}
+</div>
 
 {#if reading}
   <ChangesDialog {update} oncheck={findUpdate} oninstall={() => ((reading = false), install())} onclose={() => (reading = false)} />
@@ -694,6 +718,8 @@
   }
 
   header {
+    position: relative;
+    z-index: 6; /* the ring of the search field lies over the strip on the cards */
     display: flex;
     align-items: center;
     gap: 10px;
@@ -743,6 +769,7 @@
     margin-left: auto;
     padding-block: 6px;
     border-radius: 999px;
+    line-height: 20px;
   }
 
   .spot {
@@ -783,6 +810,44 @@
     flex-shrink: 0;
   }
 
+  /* The cards are gone at the top and bottom of the repos. Strips of the sheet, as a mask on them all is slow. */
+  aside::before,
+  aside::after {
+    content: '';
+    position: sticky;
+    z-index: 5;
+    background: var(--panel);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease;
+  }
+
+  aside::before {
+    top: -14px;
+    flex: 0 0 34px;
+    margin: -14px -6px -34px -8px;
+    background: var(--sheet) 0 -54px / 100% 200px no-repeat var(--panel);
+    -webkit-mask-image: linear-gradient(#000 14px, transparent);
+    mask-image: linear-gradient(#000 14px, transparent);
+  }
+
+  aside::after {
+    bottom: -8px;
+    flex: 0 0 28px;
+    margin: -42px -6px 0 -8px;
+    -webkit-mask-image: linear-gradient(transparent, #000 20px);
+    mask-image: linear-gradient(transparent, #000 20px);
+  }
+
+  .end {
+    margin-top: -14px;
+  }
+
+  .scrolled::before,
+  .below::after {
+    opacity: 1;
+  }
+
   ul {
     margin: 0;
     padding: 8px;
@@ -796,7 +861,7 @@
     padding: 9px 10px 9px 14px;
     border-radius: 11px;
     content-visibility: auto;
-    contain-intrinsic-size: auto 59px;
+    contain-intrinsic-size: auto 60px;
     animation: arrive 240ms var(--ease-out) calc(var(--n) * 14ms) backwards;
   }
 
@@ -810,12 +875,15 @@
     min-width: 0;
   }
 
+  /* Whole and even heights, or WebKit draws the icons beside it a pixel off their buttons. */
   .repo strong {
     font-size: 15px;
     font-weight: 500;
+    line-height: 22px;
   }
 
   .remote {
+    line-height: 20px;
     overflow: hidden;
     color: var(--quiet);
     text-overflow: ellipsis;
@@ -862,24 +930,31 @@
     border-radius: 50%;
     background: none;
     color: var(--quiet);
-    transition: opacity 140ms ease, transform 140ms var(--ease-out), background-color 140ms ease;
+    transition: opacity 140ms ease, color 140ms ease, transform 140ms var(--ease-out), background-color 140ms ease;
   }
 
+  /* Shows up in the empty space, so nothing seems to make room for it. */
   .remove {
+    margin-right: -6px;
     opacity: 0;
   }
 
+  /* Only its color changes: a fade lets WebKit draw it again a little further. */
   .graph {
-    margin-right: -6px;
-    opacity: 0.5;
+    color: color-mix(in srgb, var(--quiet) 50%, transparent);
   }
 
-  li:hover .tool,
-  .tool:focus-visible {
+  li:hover .graph,
+  .graph:focus-visible {
+    color: var(--quiet);
+  }
+
+  li:hover .remove,
+  .remove:focus-visible {
     opacity: 1;
   }
 
-  .tool:hover {
+  li .tool:hover {
     background: var(--tile) var(--sheen);
     box-shadow: var(--key);
     color: var(--ink);
@@ -940,6 +1015,19 @@
     padding-top: 22px;
   }
 
+  .toasts {
+    position: fixed;
+    z-index: 2; /* over the opening screen */
+    right: 28px;
+    bottom: 88px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-end;
+    max-width: min(480px, calc(100vw - 56px));
+    pointer-events: none;
+  }
+
   @media (max-width: 900px) {
     aside {
       width: 286px;
@@ -947,6 +1035,12 @@
   }
 
   @media (max-width: 820px) {
+    .toasts {
+      right: 12px;
+      bottom: 78px;
+      max-width: calc(100vw - 24px);
+    }
+
     .shell {
       padding: 0 12px;
     }
@@ -995,7 +1089,10 @@
       scrollbar-gutter: auto;
     }
 
-    aside::-webkit-scrollbar {
+    aside::-webkit-scrollbar,
+    aside::before,
+    aside::after,
+    aside > .end {
       display: none;
     }
 
@@ -1031,7 +1128,8 @@
 
     .remove {
       position: absolute;
-      right: 134px;
+      right: 168px;
+      margin: 0;
       background: var(--line);
     }
 

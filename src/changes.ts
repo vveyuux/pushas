@@ -6,6 +6,24 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.5.0',
+    day: '2026-12-26',
+    new: [
+      { en: 'A new look: keys you press, a wheel for the volume, and lit screens. The logo is new too.', th: 'หน้าตาใหม่ มีปุ่มที่กดแล้วยุบ ล้อหมุนปรับเสียง และจอมีไฟ logo ก็เปลี่ยนใหม่ด้วย' },
+      { en: 'Three sound styles: Amp, Click and Wood. Pick one under the volume wheel.', th: 'เสียงมีให้เลือก 3 แบบ: Amp, Click และ Wood เลือกได้ใต้ล้อปรับเสียง' },
+      { en: 'A soft tick as you scroll past a day in the git graph, or a version here.', th: 'เลื่อนผ่านวันใน git graph หรือเลื่อนผ่านเวอร์ชันในหน้านี้ จะมีเสียงติ๊กเบาๆ' },
+    ],
+    better: [
+      { en: 'On a Mac, the page glides when you turn a mouse wheel.', th: 'บน Mac หมุนล้อเมาส์แล้วหน้าเลื่อนนุ่มขึ้น ไม่กระโดด' },
+      { en: 'Check a few accounts at once. Each one gets its own answer, with its name.', th: 'เช็กการเชื่อมต่อหลาย account พร้อมกันได้ แต่ละอันมีคำตอบของตัวเองพร้อมชื่อ' },
+      { en: 'How it works uses far less power while it is open.', th: 'หน้าวิธีทำงานกินเครื่องน้อยลงมากตอนเปิดค้างไว้' },
+    ],
+    fixed: [
+      { en: 'Account cards ran into the search field when you scrolled.', th: 'เลื่อนแล้วการ์ด account ไปชนช่องค้นหา' },
+      { en: 'Some icons sat a pixel off the middle of their button.', th: 'icon บางอันเยื้องจากกลางปุ่มไปนิดหนึ่ง' },
+    ],
+  },
+  {
     version: '0.4.1',
     day: '2026-12-26',
     new: [

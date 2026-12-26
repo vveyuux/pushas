@@ -186,6 +186,11 @@ label:has([type='radio']) {
   outline-offset: 2px;
 }
 
+/* A window that opens puts the focus on a button by itself. With the mouse nobody needs to see that. */
+:root[data-mouse] :focus-visible:not(input) {
+  outline: 0;
+}
+
 .button {
   padding: 6px 13px;
   border: 0;

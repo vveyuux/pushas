@@ -417,7 +417,7 @@
     const box = stage.getBoundingClientRect()
     spot = {
       x: box.left + (year ? (Math.floor(day / 7) + 0.5) * cell : (day + 0.5) * pitch),
-      bottom: innerHeight - box.bottom + (year ? height - above + 8 : reach(0, DAYS)),
+      bottom: Math.round(innerHeight - box.bottom + (year ? height - above + 8 : reach(0, DAYS))),
     }
     if (picked < 0) play.tap()
     else play.tick(day % 11)

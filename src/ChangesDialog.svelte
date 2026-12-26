@@ -37,9 +37,11 @@
     new Date(`${day}T12:00`).toLocaleDateString(language.now, { day: 'numeric', month: 'long', year: 'numeric' })
 
   function read() {
+    const was = at
     const end = list.scrollTop + list.clientHeight >= list.scrollHeight - 2 && list.scrollTop > 0
     const sections = [...list.children] as HTMLElement[]
     at = end ? sections.length - 1 : sections.findLastIndex((s, i) => !i || s.offsetTop - list.offsetTop <= list.scrollTop + 60)
+    if (at !== was) play.roll()
   }
 </script>
 

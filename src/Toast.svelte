@@ -7,12 +7,15 @@
   /** A short message in the corner, with the same seal as the account cards. */
   let {
     text,
+    about,
     kind,
     lasts,
     onclose,
     children,
   }: {
     text: string
+    /** Whose answer it is, as there can be a few at the same time. */
+    about?: { label: string; color: string }
     kind: 'good' | 'bad' | 'update' | 'busy'
     /** Milliseconds until it goes. The dots around the seal count them down. */
     lasts?: number
@@ -26,6 +29,7 @@
 
 <div
   class={['toast', kind]}
+  style:--color={kind === 'good' ? about?.color : undefined}
   role={kind === 'bad' ? 'alert' : 'status'}
   transition:fly={{ y: prefersReducedMotion.current ? 0 : 16, duration: 200 }}
 >
@@ -39,7 +43,7 @@
       </svg>
       <svg class="icon" viewBox="0 0 16 16" width="15" height="15"><path d={marks[kind]} pathLength="1" /></svg>
     </span>
-    <span class="text">{text}</span>
+    <span class="text">{#if about}<b>{about.label}</b>{/if}{text}</span>
   {/key}
   {@render children?.()}
   {#if onclose}
@@ -52,14 +56,10 @@
 <style>
   .toast {
     --color: light-dark(#1fa37a, #34c795);
-    position: fixed;
-    z-index: 2; /* over the opening screen */
-    right: 28px;
-    bottom: 88px;
     display: flex;
     gap: 8px;
     align-items: center;
-    max-width: min(480px, calc(100vw - 56px));
+    pointer-events: auto;
     padding: 9px 12px 9px 10px;
     border-radius: 32px;
     background: var(--card) var(--sheen);
@@ -144,6 +144,11 @@
     -webkit-user-select: text;
   }
 
+  .text b {
+    display: block;
+    font-weight: 600;
+  }
+
   .close {
     display: grid;
     flex-shrink: 0;
@@ -188,14 +193,6 @@
   @keyframes orbit {
     to {
       transform: rotate(360deg);
-    }
-  }
-
-  @media (max-width: 820px) {
-    .toast {
-      right: 12px;
-      bottom: 78px;
-      max-width: calc(100vw - 24px);
     }
   }
 
