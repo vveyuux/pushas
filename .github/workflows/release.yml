@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag like v0.2.0. It makes a draft release, and once you publish that, open copies of PushAs offer the update.
+# Push a tag like v0.2.0. It makes a draft release that is called "Not ready" until the files for every system are in it.
+# Once you publish it, open copies of PushAs offer the update.
 # Keep copies of TAURI_SIGNING_PRIVATE_KEY and MAC_SIGNING_CERTIFICATE: new ones can't take their place.
 on:
   push:
@@ -9,8 +10,28 @@ on:
 permissions:
   contents: write
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  RELEASES: repos/${{ github.repository }}/releases
+
 jobs:
+  # One release for every system, so none of them starts another if this one is published too soon.
+  draft:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.draft.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag is the version of the app
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./src-tauri/tauri.conf.json').version")"
+      - id: draft
+        run: |
+          ID=$(gh api --paginate "$RELEASES" --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | .id" | head -n 1)
+          [ -n "$ID" ] || ID=$(gh api "$RELEASES" -f tag_name="$GITHUB_REF_NAME" -f name="Not ready, don't publish yet: PushAs $GITHUB_REF_NAME" -F draft=true --jq .id)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: draft
     strategy:
       fail-fast: false
       matrix:
@@ -22,9 +43,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check that the tag is the version of the app
-        shell: bash
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./src-tauri/tauri.conf.json').version")"
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
       - uses: pnpm/action-setup@v4
@@ -94,7 +112,25 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' # without this it waits for someone to type one
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: PushAs ${{ github.ref_name }}
-          releaseDraft: true
+          releaseId: ${{ needs.draft.outputs.id }}
           args: --config src-tauri/tauri.release.json ${{ matrix.args }}
+
+  ready:
+    needs: [draft, release]
+    runs-on: ubuntu-latest
+    env:
+      ID: ${{ needs.draft.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check that every system can update
+        run: |
+          LIST=$(gh api "$RELEASES/$ID/assets?per_page=100" --jq '.[] | select(.name == "latest.json") | .id')
+          gh api "$RELEASES/assets/$LIST" -H 'Accept: application/octet-stream' > latest.json
+          jq -e --arg version "${GITHUB_REF_NAME#v}" '.version == $version and ((["darwin-aarch64", "darwin-x86_64", "linux-x86_64", "windows-x86_64"] - (.platforms | keys)) == [])' latest.json
+      - name: Give it its name and notes
+        run: |
+          node --experimental-strip-types .github/notes.mjs > notes.md
+          gh api -X PATCH "$RELEASES/$ID" -f tag_name="$GITHUB_REF_NAME" -f name="PushAs $GITHUB_REF_NAME" -F body=@notes.md --jq .html_url

@@ -8,7 +8,7 @@
     value,
     label,
     onpick,
-  }: { options: { name: string; value: T }[]; value: T; label: string; onpick: (value: T, from: Element) => void } = $props()
+  }: { options: { name: string; value: T; icon?: string }[]; value: T; label: string; onpick: (value: T, from: Element) => void } = $props()
 
   const name = $props.id()
 </script>
@@ -16,9 +16,13 @@
 <div class="group" role="radiogroup" tabindex="-1" aria-label={label} {@attach follow(options.findIndex((o) => o.value === value))}>
   <span class="marker"></span>
   {#each options as option (option.value)}
-    <label class={{ on: option.value === value }}>
+    <label class={{ on: option.value === value }} title={option.icon && option.name}>
       <input type="radio" {name} checked={option.value === value} onchange={(e) => (onpick(option.value, e.currentTarget), play.slide())} />
-      <span>{option.name}</span>
+      {#if option.icon}
+        <svg viewBox="0 0 16 16" width="16" height="20" role="img" aria-label={option.name}><path d={option.icon} /></svg>
+      {:else}
+        <span>{option.name}</span>
+      {/if}
     </label>
   {/each}
 </div>
@@ -58,6 +62,16 @@
 
   label:hover {
     color: var(--ink);
+  }
+
+  svg {
+    display: block;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
   }
 
   .on,

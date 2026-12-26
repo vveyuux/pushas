@@ -6,6 +6,11 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.5.1',
+    day: '2026-12-26',
+    better: [{ en: 'In Appearance, the theme is three icons: a screen to match your computer, a sun and a moon.', th: 'ในหน้าตา ธีมเป็นรูป 3 อัน: จอคือตามเครื่อง ดวงอาทิตย์คือสว่าง ดวงจันทร์คือมืด' }],
+  },
+  {
     version: '0.5.0',
     day: '2026-12-26',
     new: [

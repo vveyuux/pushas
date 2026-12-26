@@ -84,9 +84,9 @@
           <Segments
             label={t('Theme')}
             options={[
-              { name: t('Match computer'), value: null },
-              { name: t('Light'), value: 'light' },
-              { name: t('Dark'), value: 'dark' },
+              { name: t('Match computer'), value: null, icon: 'M3.5 2.5h9a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5h-9a1.5 1.5 0 0 1-1.5-1.5V4a1.5 1.5 0 0 1 1.5-1.5zM8 11v2.5M5.5 13.5h5' },
+              { name: t('Light'), value: 'light', icon: 'M8 5.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM8 1.2v1.3M8 13.5v1.3M1.2 8h1.3M13.5 8h1.3M3.2 3.2l.9.9M11.9 11.9l.9.9M3.2 12.8l.9-.9M11.9 4.1l.9-.9' },
+              { name: t('Dark'), value: 'dark', icon: 'M13.4 9.6A5.8 5.8 0 0 1 6.4 2.6a5.8 5.8 0 1 0 7 7z' },
             ]}
             value={style.theme}
             onpick={(theme, from) => setTheme(theme, from)}
