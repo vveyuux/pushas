@@ -1,5 +1,7 @@
 #[cfg(target_os = "macos")]
 mod bar;
+#[cfg(target_os = "macos")]
+mod bulk;
 mod fix;
 #[cfg(target_os = "macos")]
 mod glide;
@@ -17,6 +19,11 @@ type Reply<T> = Result<T, String>;
 #[tauri::command(async)]
 fn load(store: State<Store>) -> Reply<Snapshot> {
     store.snapshot()
+}
+
+#[tauri::command(async)]
+fn stamp(store: State<Store>) -> Reply<String> {
+    store.stamp()
 }
 
 #[tauri::command(async)]
@@ -215,6 +222,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             load,
+            stamp,
             commits,
             commits_on,
             past,

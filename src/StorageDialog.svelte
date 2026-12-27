@@ -456,7 +456,8 @@
     --turn: 1.2deg;
     --paper: 104px;
     --back: color-mix(in oklab, var(--color) 60%, var(--card));
-    --glass: color-mix(in srgb, color-mix(in oklab, var(--color) 10%, var(--card)) 80%, transparent);
+    --glass: color-mix(in srgb, color-mix(in oklab, var(--color) 10%, var(--card)) 88%, transparent);
+    --frost: none; /* WebKit leaves a copy of the papers behind when something with a blur in it fades */
     height: 124px;
     margin-bottom: 10px;
   }

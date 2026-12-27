@@ -14,7 +14,9 @@
 
   let {
     activity,
+    ages,
     commits,
+    older,
     repos,
     accounts,
     busy,
@@ -25,7 +27,10 @@
     ongraph,
   }: {
     activity: Activity
+    /** The same for every day there is. It comes in later. */
+    ages: Activity
     commits: Commits
+    older: Commits
     repos: Repo[]
     accounts: Account[]
     busy: boolean
@@ -58,6 +63,9 @@
     mark: boolean // some of its commits are wrong
     was: string // its color before it flipped
     flip: number // when it starts to flip to another account
+    leaves: boolean // it slides out with its days
+    dim: number // 1 while something else is looked at
+    pop: number // 1 while its name is pointed at
   }
 
   const FLIP = 460
@@ -69,6 +77,8 @@
   let hovered = $state(-1)
   let picked = $state(-1) // the day whose panel is open
   let focus = $state('') // the account pointed at in the legend
+  let back = $state(0) // how many times 30 days, or years, before now
+  let heading = $state(1) // 1 into the past, -1 to now
 
   const total = $derived(repos.length)
   const roomy = $derived(width >= 720)
@@ -92,15 +102,18 @@
     { key: 'wrong', label: t('Wrong account'), color: tones.wrong },
   ])
 
-  const length = $derived(year ? weeks * 7 - 6 + new Date().getDay() : DAYS)
+  // The last week of the year ends today, the years before it end on a Saturday.
+  const length = $derived(!year ? DAYS : back ? weeks * 7 : weeks * 7 - 6 + new Date().getDay())
+  const ago = $derived(!back ? 0 : year ? new Date().getDay() + 1 + (back - 1) * weeks * 7 : back * DAYS) // the last day shown
+  const counts = $derived(back ? ages : activity)
   const days = $derived(
     Array.from({ length }, (_, i) => {
       const date = new Date()
       date.setHours(12)
-      date.setDate(date.getDate() - (length - 1 - i))
+      date.setDate(date.getDate() - ago - (length - 1 - i))
       const key = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => `${n}`.padStart(2, '0')).join('-')
-      const counts = activity[key] ?? {}
-      const parts = groups.map((g) => ({ ...g, count: counts[g.key] ?? 0 })).filter((g) => g.count)
+      const made = counts[key] ?? {}
+      const parts = groups.map((g) => ({ ...g, count: made[g.key] ?? 0 })).filter((g) => g.count)
       return {
         key,
         date,
@@ -110,15 +123,22 @@
     }),
   )
   const tip = $derived(days[Math.max(0, hovered)])
-  const dayName = (date: Date) => date.toLocaleDateString(language.now, { weekday: 'short', day: 'numeric', month: 'short' })
+  const write = (date: Date, style: Intl.DateTimeFormatOptions) =>
+    date.toLocaleDateString(language.now, { ...style, year: style.year ?? (date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric') })
+  const dayName = (date: Date) => write(date, { weekday: 'short', day: 'numeric', month: 'short' })
+  const from = $derived(days[0].date.toLocaleDateString(language.now, year ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }))
+  const to = $derived(!back ? t('Today') : write(days.at(-1)!.date, year ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }))
+  const first = $derived(Object.keys(ages).sort()[0]) // your very first commit
   const tipName = $derived(dayName(tip.date))
   const sum = $derived(days.reduce((n, d) => n + d.sum, 0))
   const most = $derived(Math.max(1, ...days.map((d) => d.sum)))
+  /** Back in time the names keep the order they have now, or they would all jump. */
+  const now = $derived(Object.fromEntries(groups.map((g) => [g.key, Object.values(activity).reduce((n, day) => n + (day[g.key] ?? 0), 0)])))
   const legend = $derived(
     groups
       .map((g) => ({ ...g, count: days.reduce((n, d) => n + (d.parts.find((p) => p.key === g.key)?.count ?? 0), 0) }))
       .filter((g) => g.count)
-      .sort((a, b) => b.count - a.count),
+      .sort((a, b) => (back ? now[b.key] - now[a.key] : 0) || b.count - a.count),
   )
   const named = $derived(legend.filter((g) => g.key !== 'wrong'))
   const wrong = $derived(legend.find((g) => g.key === 'wrong')) // always in sight
@@ -155,7 +175,7 @@
   const caption = $derived.by(() => {
     const who = groups.find((g) => g.key === lamp)
     const whose = !who ? '' : who.key === 'wrong' ? t('from the wrong account') : who.key === 'none' ? t('without an account') : t('by {label}', { label: who.label })
-    const when = about >= 0 ? t('on {day}', { day: dayName(days[about].date) }) : t('in 30 days')
+    const when = about >= 0 ? t('on {day}', { day: dayName(days[about].date) }) : back ? t('from {from} to {to}', { from, to }) : t('in 30 days')
     return [commitCount(showing).replace(/^\S+ /, ''), whose, when].filter(Boolean).join(' ')
   })
   const counted = new Tween(0, { easing: cubicOut })
@@ -166,20 +186,24 @@
   })
   const number = $derived(`${Math.round(counted.current)}`)
   // Today is the last column, and every week before it.
-  const marks = $derived([29, 22, 15, 8, 1].map((day) => ({ day, name: day === DAYS - 1 ? t('Today') : days[day].date.toLocaleDateString(language.now, { day: 'numeric', month: 'short' }) })))
+  const marks = $derived([29, 22, 15, 8, 1].map((day) => ({ day, name: day === DAYS - 1 && !back ? t('Today') : days[day].date.toLocaleDateString(language.now, { day: 'numeric', month: 'short' }) })))
 
   const dots = new Map<string, Dot>()
   const swell: number[] = [] // how far each day is raised under the pointer
   let frame = 0
   let last = 0
   let sweep = -1e9 // when the last wave of light started
+  let pointed = -1e9 // when another name was pointed at or chosen
+
+  // Going back in time, the dots slide along like the beads of an abacus. Every row is on a spring of its own.
+  const slip = Array.from({ length: 40 }, () => ({ x: 0, speed: 0 }))
 
   let field = 1 // how much of the unlit grid shows
   let beam = 0 // lights the grid between a day and its panel
 
   type Rest = 'x' | 'y' | 'r' | 'color' | 'key' | 'day' | 'delay' | 'falls'
   function put(id: string, given: Pick<Dot, Rest> & Partial<Dot>) {
-    const dot = { level: 1, square: false, mark: false, ...given }
+    const dot = { level: 1, square: false, mark: false, leaves: false, ...given }
     const old = dots.get(id)
     if (old) {
       const resting = old.at === old.y
@@ -194,8 +218,9 @@
       Object.assign(old, dot, { on: true, delay: old.delay })
       if (resting) old.at = old.y
     } else {
-      const at = dot.falls && !prefersReducedMotion.current ? -20 : dot.y
-      dots.set(id, { ...dot, on: true, at, speed: 0, shown: 0, born: performance.now(), was: dot.color, flip: -1e9 })
+      const slides = dot.day >= 0 && slip[0].x !== 0
+      const at = dot.falls && !slides && !prefersReducedMotion.current ? -20 : dot.y
+      dots.set(id, { ...dot, delay: slides ? 0 : dot.delay, on: true, at, speed: 0, shown: +slides, dim: 0, pop: 0, born: performance.now(), was: dot.color, flip: -1e9 })
     }
   }
 
@@ -209,7 +234,7 @@
       for (let row = 0; row < tall; row++) {
         // The top dot is always the last group, so one wrong commit is never rounded away.
         const g = row === tall - 1 ? order.at(-1)! : order[Math.floor((row + 0.5) * perDot)]
-        put(`day ${day} ${row}`, {
+        put(`day ${d.key} ${row}`, {
           x: (day + 0.5) * pitch,
           y: base - (row + 0.5) * pitch,
           r: pitch * 0.34,
@@ -245,10 +270,10 @@
 
   /** One square per day. The color is the account with the most commits, with an orange mark if some were wrong. */
   function grid() {
-    days.forEach(({ parts, sum }, day) => {
+    days.forEach(({ key, parts, sum }, day) => {
       const main = parts.toSorted((a, b) => b.count - a.count)[0]
       const [column, row] = [Math.floor(day / 7), day % 7]
-      put(`cell ${days.length - day}`, {
+      put(`cell ${key}`, {
         x: (column + 0.5) * cell,
         y: above + (row + 0.5) * cell,
         r: cell * 0.41,
@@ -318,12 +343,23 @@
     field = toward(field, year ? 0 : 1)
     beam = toward(beam, picked >= 0 && !year ? 1 : 0)
 
+    let sliding = false
+    slip.forEach((wire, row) => {
+      if (!wire.x && !wire.speed) return
+      const pull = 15 - Math.min(row, 14) * 0.35 // the higher, the later
+      wire.speed -= (pull * pull * wire.x + 1.85 * pull * wire.speed) * dt
+      wire.x += wire.speed * dt
+      if (still || (Math.abs(wire.x) < 0.2 && Math.abs(wire.speed) < 6)) wire.x = wire.speed = 0
+      else sliding = moving = true
+    })
+    const wide = year ? weeks * cell : DAYS * pitch
+
     // The unlit grid. Commits land on its dots.
     const across = year ? DAYS : columns
     for (let i = 0; field && i < across * rows; i++) {
       const column = i % across
       const row = Math.floor(i / across)
-      const over = dots.get(`day ${column} ${row}`)
+      const over = sliding ? undefined : dots.get(`day ${days[column]?.key} ${row}`)
       if (over?.shown === 1 && over.at === over.y) continue // it would show through while the commit is dimmed
       const raised = swell[column] ?? 0
       const lead = column === hovered && column !== picked ? 0 : beam * raised ** 4
@@ -341,11 +377,13 @@
         moving = true
         continue
       }
-      const goal = dot.on ? 1 : 0
+      const row = dot.square ? dot.day % 7 : Math.round((base - dot.y) / pitch - 0.5)
+      const x = dot.x + (dot.day >= 0 ? (slip[row]?.x ?? 0) : 0)
+      const goal = dot.on || (dot.leaves && sliding) ? 1 : 0
       dot.shown += (goal - dot.shown) * ease
       if (Math.abs(goal - dot.shown) < 0.01) dot.shown = goal
       else moving = true
-      if (!dot.shown && !dot.on) {
+      if (!dot.on && (!dot.shown || (dot.leaves && (x < -pitch || x > wide + pitch)))) {
         dots.delete(id)
         continue
       }
@@ -360,12 +398,17 @@
           if (dot.speed) dot.at = dot.y - 0.01
         }
       }
-      const row = dot.square ? dot.day % 7 : Math.round((base - dot.y) / pitch - 0.5)
-      const up = dot.day < 0 || dot.square !== year ? 0 : (swell[dot.day] ?? 0)
+      const up = dot.day < 0 || dot.square !== year || dot.leaves ? 0 : (swell[dot.day] ?? 0)
       const glow = dot.square ? wave(dot.x / cell, row) : dot.falls ? wave(dot.x / pitch, row) : 0
       const other = lamp && dot.key && (dot.square ? !days[dot.day]?.parts.some((p) => p.key === lamp) : dot.key !== lamp)
-      const quiet = other || (!dot.square && (hovered >= 0 || picked >= 0) && dot.day >= 0 && up < 0.05)
-      const alpha = dot.shown * (quiet ? 0.3 : 1) * Math.min(1, dot.level + up + glow * 0.4)
+      const quiet = !!other || (!dot.square && (hovered >= 0 || picked >= 0) && dot.day >= 0 && up < 0.05)
+      // Pointing at a name runs through the chart from left to right.
+      if (still || dot.day < 0 || time - pointed > (dot.x / wide) * 260) {
+        dot.dim = toward(dot.dim, +quiet)
+        dot.pop = toward(dot.pop, +(!still && !!focus && dot.key === focus))
+      } else moving = true
+      const edge = dot.day < 0 || dot.square ? 1 : Math.min(1, Math.max(0, 0.5 + Math.min(x, wide - x) / pitch)) // out of the chart, not over the number
+      const alpha = edge * dot.shown * (1 - 0.7 * dot.dim) * Math.min(1, dot.level + up + glow * 0.4)
       const turn = still ? 1 : Math.min(1, (time - dot.flip) / FLIP)
       if (turn < 1) moving = true
       const over = Math.max(0, turn) * 2 - 1 // -1 to 0 shrinks in the old color, 0 to 1 grows in the new one
@@ -375,9 +418,9 @@
       pen.globalAlpha = alpha
       if (dot.square) {
         // The square under the pointer turns into a dot with small ones around it.
-        const half = dot.r * dot.shown * (1 - up * 0.22 + glow * 0.12) * Math.max(0, size)
+        const half = dot.r * dot.shown * (1 - up * 0.22 + glow * 0.12 + dot.pop * 0.12) * Math.max(0, size)
         pen.fillStyle = color
-        const lies = [dot.x - half, dot.y - half, half * 2, half * 2] as const
+        const lies = [x - half, dot.y - half, half * 2, half * 2] as const
         if (up || dot.key === 'empty') {
           pen.beginPath()
           pen.roundRect(...lies, half * (0.42 + 0.58 * up))
@@ -386,20 +429,20 @@
         } else pen.drawImage(tile(color), ...lies)
         if (dot.mark) {
           pen.fillStyle = tones.wrong
-          pen.globalAlpha = dot.shown * (quiet ? 0.3 : 1)
-          circle(dot.x + half * 0.62, dot.y - half * 0.62, cell * 0.15)
+          pen.globalAlpha = dot.shown * (1 - 0.7 * dot.dim)
+          circle(x + half * 0.62, dot.y - half * 0.62, cell * 0.15)
         }
         if (!up) continue
         if (dot.day === hovered && !still) moving = true
         for (let i = 0; i < 8; i++) {
           const turned = i * (Math.PI / 4) + (still ? 0 : time / 900)
-          circle(dot.x + Math.cos(turned) * cell * 0.46 * up, dot.y + Math.sin(turned) * cell * 0.46 * up, cell * 0.045 * up)
+          circle(x + Math.cos(turned) * cell * 0.46 * up, dot.y + Math.sin(turned) * cell * 0.46 * up, cell * 0.045 * up)
         }
         continue
       }
-      const r = dot.r * (0.6 + 0.4 * dot.shown) * (1 + up * 0.3 + glow * 0.25) * Math.max(0, size)
+      const r = dot.r * (0.6 + 0.4 * dot.shown) * (1 + up * 0.3 + glow * 0.25 + dot.pop * 0.18) * Math.max(0, size)
       const y = dot.at - lift(up, row) - hop
-      pen.drawImage(bead(color), dot.x - r, y - r, r * 2, r * 2)
+      pen.drawImage(bead(color), x - r, y - r, r * 2, r * 2)
     }
     frame = moving ? requestAnimationFrame(draw) : 0
   }
@@ -412,14 +455,22 @@
 
   $effect(() => {
     if (!width || !height) return
-    canvas.width = width * window.devicePixelRatio
-    canvas.height = height * window.devicePixelRatio
+    // Setting it clears the canvas, even to the same size, and that would blink.
+    const [w, h] = [width, height].map((n) => Math.round(n * window.devicePixelRatio))
+    if (canvas.width !== w) canvas.width = w
+    if (canvas.height !== h) canvas.height = h
     layout()
     redraw()
   })
 
   $effect(() => {
-    void [hovered, picked, busy, lamp]
+    void [hovered, picked, busy]
+    redraw()
+  })
+
+  $effect(() => {
+    void [focus, lamp]
+    pointed = performance.now()
     redraw()
   })
 
@@ -482,18 +533,42 @@
     else hovered = day
   }
 
-  // The same day has another place in the other view.
+  // The same day has another place in the other view. The last day shown stays in sight.
   function change(next: boolean) {
     picked = hovered = -1
     swell.length = 0
+    back = next ? Math.max(0, Math.ceil((ago - new Date().getDay()) / (weeks * 7))) : Math.floor(ago / DAYS)
     onyear(next)
   }
+
+  /** To other days. What is in sight moves along, so pressing again meanwhile just adds to it. */
+  function travel(to: number) {
+    const by = Math.sign(to - back)
+    if (!by) return
+    picked = hovered = -1
+    swell.length = 0
+    if (!prefersReducedMotion.current) {
+      const wide = by * (year ? weeks * cell : DAYS * pitch)
+      for (const dot of dots.values()) if (dot.day >= 0) ((dot.x += wide), (dot.leaves = true))
+      for (const wire of slip) wire.x -= wide
+    }
+    heading = by
+    back = to
+    play.slide()
+  }
+
+  /** Days come in from the side they are on, and leave on the other one before they could meet. */
+  const drift = (_: Element, { far = 34, out = false } = {}) => ({
+    duration: out ? 150 : 380,
+    easing: cubicOut,
+    css: (on: number, off: number) => `opacity: ${on}; transform: ${prefersReducedMotion.current ? 'none' : `translateX(${off * far * heading * (out ? 1 : -1)}px)`}`,
+  })
 </script>
 
 {#snippet entry(g: (typeof legend)[number], cut = false)}
   <li style:visibility={cut ? 'hidden' : undefined}>
     <button class={['name', { wrong: g.key === 'wrong' }]} aria-pressed={view === g.key} onpointerenter={() => (focus = g.key)} onclick={() => onview(view === g.key ? 'all' : g.key)}>
-      <i style:background={g.color}></i><span>{g.label}</span>{#key g.count}<b class="swap">{g.count}</b>{/key}
+      <i style:background={g.color}></i><span>{g.label}</span><b>{g.count}</b>
     </button>
   </li>
 {/snippet}
@@ -502,9 +577,13 @@
   <div class="stage" bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}>
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
     {#if total && !year}
-      {#each marks as { day, name } (day)}
-        <span class="mark" aria-hidden="true" style:left="{Math.min(width - 20, Math.max(22, (day + 0.5) * pitch))}px">{name}</span>
-      {/each}
+      {#key back}
+        <div class="marks" aria-hidden="true" in:drift={{ far: 90 }} out:drift={{ out: true }}>
+          {#each marks as { day, name } (day)}
+            <span class="mark" style:left="{Math.min(width - 20, Math.max(22, (day + 0.5) * pitch))}px">{name}</span>
+          {/each}
+        </div>
+      {/key}
       {#if roomy}
         <p class="what" role="img" aria-label="{showing} {caption}" style:max-width="{width - DAYS * pitch - 24}px">{caption}</p>
       {/if}
@@ -530,7 +609,7 @@
       <DayPanel
         day={days[picked].key}
         {...spot}
-        {commits}
+        commits={back ? older : commits}
         {repos}
         {accounts}
         before={next(picked, -1) >= 0}
@@ -567,6 +646,17 @@
         value={year ? 'year' : 'month'}
         onpick={(span) => change(span === 'year')}
       />
+      <div class={['when', { past: back }]} role="group" aria-label={t('Time shown')}>
+        <button class="step" aria-label={t('Earlier days')} title={t('Earlier days')} disabled={!first || days[0].key <= first} onclick={() => travel(back + 1)}>
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M7.5 2.75L4.250 6l3.250 3.250" /></svg>
+        </button>
+        <button class="range" title={back ? t('Back to today') : undefined} disabled={!back} onclick={() => travel(0)}>
+          {#key `${from} ${to}`}<span in:drift={{ far: 130 }} out:drift={{ far: 80, out: true }}>{from} – {to}</span>{/key}
+        </button>
+        <button class="step" aria-label={t('Later days')} title={t('Later days')} disabled={!back} onclick={() => travel(back - 1)}>
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.500 2.750L7.750 6 4.500 9.250" /></svg>
+        </button>
+      </div>
       <div class="legend" role="presentation" onpointerleave={() => (focus = '')}>
         <ul {@attach room}>
           {#each named as g, n (g.key)}{@render entry(g, n >= fits)}{/each}
@@ -607,6 +697,12 @@
     border: 0;
     border-radius: 12px;
     background: none;
+  }
+
+  .marks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
   }
 
   .mark,
@@ -707,8 +803,109 @@
     padding: 2px 11px;
   }
 
+  /* As wide for any number, so the arrows stay under the pointer. */
   p strong {
+    display: block;
+    min-width: 106px;
     color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A window on the tape, with a key on both ends. */
+  .when {
+    display: flex;
+    align-items: center;
+    margin-right: -8px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+    font-size: 13px;
+  }
+
+  .step {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
+    color: var(--ink);
+    transition: background-color 140ms ease, box-shadow 200ms ease, color 200ms ease;
+  }
+
+  .step svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+    transition: transform 200ms var(--ease-out);
+  }
+
+  .step:hover:not(:disabled) {
+    background-color: var(--tile-hover);
+  }
+
+  .step:active:not(:disabled) {
+    box-shadow: var(--pressed);
+  }
+
+  .step:active:not(:disabled) svg {
+    transform: scale(0.8);
+  }
+
+  /* Nothing further: the key lies flat in the well. */
+  .step:disabled {
+    background: none;
+    box-shadow: none;
+    color: var(--ring);
+  }
+
+  .range {
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    width: 172px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: none;
+    color: var(--quiet);
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    mask: linear-gradient(90deg, transparent, #000 10px calc(100% - 10px), transparent);
+    transition: color 200ms ease;
+  }
+
+  .range span {
+    grid-area: 1 / 1;
+  }
+
+  /* Lit while it isn't about now. */
+  .past .range {
+    color: var(--lamp);
+  }
+
+  .past .range:hover {
+    color: var(--ink);
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    .step:first-child:hover:not(:disabled) svg {
+      transform: translateX(-1.5px);
+    }
+
+    .step:last-child:hover:not(:disabled) svg {
+      transform: translateX(1.5px);
+    }
   }
 
   /* One line, however many accounts there are. */
@@ -840,6 +1037,16 @@
   .name:hover {
     background-color: var(--tile);
     box-shadow: var(--key);
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    .name i {
+      transition: transform 260ms var(--ease-out);
+    }
+
+    .name:hover i {
+      transform: scale(1.4);
+    }
   }
 
   .name span {

@@ -45,6 +45,7 @@
   let data = $state<Snapshot>()
   let commits = $state.raw<Commits>({})
   let past = $state.raw<Past>() // it comes in after the commits
+  let older = $state.raw<Commits>({}) // every day there is, for going back in time
   let view = $state('all') // 'all', 'none', 'wrong' or an account id
   let filter = $state('')
   let editing = $state<Account>()
@@ -81,6 +82,7 @@
   const accounts = $derived(data?.accounts ?? [])
   const repos = $derived(data?.repos ?? [])
   const activity = $derived(sortCommits(commits, repos, accounts))
+  const ages = $derived(sortCommits(older, repos, accounts))
   const others = $derived(data?.others ?? {})
   /** Every email you commit with, like `Saved::emails` in Rust. */
   const own = $derived(new Set([...accounts.map((a) => a.email), data?.default_email ?? '', ...Object.keys(others).filter((email) => others[email])].map((e) => e.toLowerCase())))
@@ -127,27 +129,48 @@
   const unassigned = $derived(shown.filter((r) => !r.account && !r.problem))
 
   let latest = 0
+  let stamp = $state('') // how the repos were when they were last read
+  let seen = '' // what the commits on screen were read for
+  const now = () => JSON.stringify([stamp, year, new Date().toDateString(), [...own], accounts.map((a) => a.name), data?.default_name])
   async function refresh() {
     const turn = ++latest
-    const counting = api.commits(year ? 372 : 31)
-    counting.catch(() => {}) // reported below, unless `load` fails first
+    stamp = await api.stamp().catch(() => stamp) // first, so what comes in while reading is seen as new
+    const count = () => api.commits(year ? 372 : 31)
+    const counting = now() === seen ? undefined : count()
+    counting?.catch(() => {}) // reported below, unless `load` fails first
     const next = await api.load()
     if (data && turn !== latest) return // but the first answer always counts, `launch` waits for it
-    data = next
+    if (JSON.stringify(next) !== JSON.stringify(data)) data = next // the same again would still draw every row
     if (view === 'none' && !missing) view = 'all' // its button is gone
-    const days = await counting
+    const key = now()
+    if (key === seen) return // nothing new, so the chart is left alone
+    const days = await (counting ?? count())
     if (turn !== latest) return
     commits = days
-    look(turn)
+    look(turn, key)
   }
 
   /** Nothing waits for this, all commits of a big repo take a second. */
-  async function look(turn: number) {
+  async function look(turn: number, key: string) {
     const next = await api.past().catch(() => past)
     if (turn !== latest) return
     past = next
     if (view === 'wrong' && !Object.keys(all.wrong).length) view = 'all'
+    const days = await api.commits(20_000).catch(() => older) // git finds nothing at all from before 1970
+    if (turn !== latest) return
+    older = days
+    seen = key
   }
+
+  // Commits made in an editor or a terminal show up by themselves, but not in a window nobody sees.
+  $effect(() => {
+    const timer = setInterval(async () => {
+      if (document.hidden) return
+      const next = await api.stamp().catch(() => stamp)
+      if (next !== stamp) refresh().catch(() => {})
+    }, 1000)
+    return () => clearInterval(timer)
+  })
 
   function setYear(next: boolean) {
     year = next
@@ -231,6 +254,8 @@
   const recheck = () =>
     run(async () => {
       play.tap()
+      const question = t("Check every commit again? PushAs forgets what you said about emails it didn't know, and asks again.")
+      if (Object.keys(others).length && !(await ask(question, { title: t('Check every commit'), okLabel: t('Check again'), cancelLabel: t('Cancel') }))) return
       localStorage.removeItem('checked')
       await api.setEmails({})
       data!.others = {}
@@ -426,6 +451,10 @@
 
   const assign = (targets: Repo[], id: string | null) =>
     run(async () => {
+      if (targets.length > 1 && id) {
+        const question = t('Use {label} for {repos}? To change that later, you choose for each repo again.', { label: label(id), repos: repoCount(targets.length) })
+        if (!(await ask(question, { title: t('Assign account'), okLabel: t('Assign'), cancelLabel: t('Cancel') }))) return
+      }
       play.assign(accounts.findIndex((a) => a.id === id))
       const paths = targets.map((r) => r.path)
       for (const repo of targets) repo.account = id ?? repo.folder // show it now, git catches up
@@ -806,7 +835,9 @@
 
     <div class="dots"><Dots
         {activity}
+        {ages}
         {commits}
+        {older}
         {repos}
         {accounts}
         busy={scanning}
@@ -878,11 +909,15 @@
 {/if}
 
 {#if helping && data}
-  <HelpDialog {accounts} {repos} email={data.default_email} dir={data.dir} onclose={() => (helping = false)} />
+  <HelpDialog
+    dir={data.dir}
+    onopen={(id) => (play.tap(), (helping = false), (automating = id === 'auto'), (styling = id === 'look'), (measuring = id === 'storage'), (reading = id === 'update'))}
+    onclose={() => (helping = false)}
+  />
 {/if}
 
 {#if graphing && data}
-  <GraphDialog {...graphing} {accounts} mine={own} onfixed={() => refresh().catch(() => {})} onclose={() => (graphing = undefined)} />
+  <GraphDialog {...graphing} {stamp} {accounts} mine={own} onfixed={() => refresh().catch(() => {})} onclose={() => (graphing = undefined)} />
 {/if}
 
 {#if measuring}

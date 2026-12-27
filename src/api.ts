@@ -88,6 +88,8 @@ export type BarSong = { name: string; color: number[]; on: boolean; volume: numb
 
 export const api = {
   load: () => invoke<Snapshot>('load'),
+  /** Changes when something is committed, pushed or set in a repo. Cheap enough to ask every second. */
+  stamp: () => invoke<string>('stamp'),
   commits: (days: number) => invoke<Commits>('commits', { days }),
   past: () => invoke<Past>('past'),
   setEmails: (emails: Record<string, boolean>) => invoke<void>('set_emails', { emails }),

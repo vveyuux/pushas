@@ -25,7 +25,7 @@
   const options = $derived([{ value: '', label: none }, ...accounts.map((a) => ({ value: a.id, label: a.label }))])
 
   function pick(id: string) {
-    if (id === (account?.id ?? '')) return
+    if (id && id === account?.id) return // without one, the first row can still take a folder off its list
     onpick(id || null)
     if (prefersReducedMotion.current) return
     const easing = 'cubic-bezier(0.23, 1, 0.32, 1)'

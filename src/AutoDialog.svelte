@@ -1,5 +1,9 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog'
+  import { untrack } from 'svelte'
+  import { cubicOut } from 'svelte/easing'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { slide } from 'svelte/transition'
   import { api, type Account } from './api'
   import { answer, t } from './i18n.svelte'
   import { leave } from './leave'
@@ -23,9 +27,8 @@
     onclose: () => void
   } = $props()
 
-  let fresh = $state<string[]>([]) // chosen here, but without an account yet
+  let paths = $state(untrack(() => Object.keys(folders))) // new ones stay at the end until it opens again, so no row jumps
   let error = $state('')
-  const paths = $derived([...Object.keys(folders), ...fresh.filter((path) => !(path in folders))])
   const name = (path: string) => path.split(/[\\/]/).pop() || path
 
   async function run(task: () => Promise<void>) {
@@ -43,14 +46,14 @@
     run(async () => {
       play.tap()
       const path = await open({ directory: true, title: t('Choose a folder that holds repos') })
-      if (path && !paths.includes(path)) fresh.push(path)
+      if (path && !paths.includes(path)) paths.push(path)
     })
 
   const pick = (path: string, id: string | null) =>
     run(async () => {
       play.assign(accounts.findIndex((a) => a.id === id))
       if (id || path in folders) await api.setFolder(path, id)
-      if (!id) fresh = fresh.filter((p) => p !== path)
+      if (!id) paths = paths.filter((p) => p !== path)
     })
 </script>
 
@@ -66,7 +69,7 @@
 
   <ul>
     {#each paths as path, n (path)}
-      <li style:--n={Math.min(n, 9)}>
+      <li style:--n={Math.min(n, 9)} transition:slide={{ duration: prefersReducedMotion.current ? 0 : 280, easing: cubicOut }}>
         <div class="text">
           <strong>{name(path)}</strong>
           <span title={path}>{path}</span>
@@ -116,17 +119,11 @@
   }
 
   ul {
-    display: grid;
-    gap: 14px;
     max-height: min(280px, 34vh);
-    margin: 18px -16px 0 0;
+    margin: 11px -16px 0 0;
     padding: 0 16px 0 0;
     overflow-y: auto;
     list-style: none;
-  }
-
-  ul:empty {
-    display: none;
   }
 
   li,
@@ -137,6 +134,7 @@
   }
 
   li {
+    padding: 7px 0; /* no gap, it would jump when a row slides open */
     animation: arrive 280ms var(--ease-out) calc(var(--n) * 35ms) backwards;
   }
 
@@ -161,7 +159,7 @@
   }
 
   ul + .button {
-    margin-top: 16px;
+    margin-top: 9px;
   }
 
   .guard {
@@ -186,7 +184,7 @@
   @keyframes arrive {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateX(-8px); /* from below, the list would show a scroll bar */
     }
   }
 

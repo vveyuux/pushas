@@ -5,10 +5,12 @@ use crate::fix::{self, Fixable, Right};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
+    ffi::OsStr,
     fs,
+    hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
     process::{Child, Command, Output, Stdio},
-    sync::Mutex,
+    sync::{Arc, Condvar, Mutex},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -186,11 +188,25 @@ pub struct Store {
     dir: PathBuf,
     ssh: PathBuf,
     lock: Mutex<()>,
+    /// Repo path to the stamp of its branches and what was read at that moment.
+    kept: Mutex<BTreeMap<String, (u64, Arc<Vec<Made>>)>>,
+}
+
+/// Commits by one person on one local day, on any branch.
+struct Made {
+    day: String,
+    email: String,
+    name: String,
+    /// When the last one was made, in seconds.
+    last: u64,
+    count: u32,
+    /// How many of them no remote or tag has, so they can still be fixed.
+    loose: u32,
 }
 
 impl Store {
     pub fn new(dir: PathBuf, ssh: PathBuf) -> Self {
-        Self { dir, ssh, lock: Mutex::new(()) }
+        Self { dir, ssh, lock: Mutex::new(()), kept: Mutex::default() }
     }
 
     fn read(&self) -> Res<Saved> {
@@ -258,22 +274,60 @@ impl Store {
         })
     }
 
+    /// Another one means that something was committed, pushed, fetched or set in one of the repos.
+    /// The app asks every second, so this doesn't start git.
+    pub fn stamp(&self) -> Res<String> {
+        let mut hash = DefaultHasher::new();
+        for path in self.read()?.repos {
+            let config = fs::metadata(git_dir(&path).join("config")).and_then(|m| m.modified()).ok();
+            (branches(&path), config, path).hash(&mut hash);
+        }
+        Ok(hash.finish().to_string()) // JavaScript has no numbers this big
+    }
+
+    /// Everyone's commits, only read again after a branch changed.
+    /// shortcut: all of them, 0.7 s for 200,000 commits, and the days stay as they were when you travel to another time zone.
+    fn history(&self, path: &str) -> Arc<Vec<Made>> {
+        let stamp = branches(path); // before reading, so what comes in meanwhile is read next time
+        let kept = || self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, made)) = kept().get(path).filter(|(at, _)| *at == stamp) {
+            return made.clone();
+        }
+        let mut found = BTreeMap::<[String; 3], (u64, u32, u32)>::new();
+        let mut read = |range: &[&str], add: fn(&mut (u64, u32, u32))| -> Res<()> {
+            let args = ["log", "--no-show-signature", "--date=short-local", "--format=%ad%x1f%ae%x1f%at%x1f%an", "--branches"];
+            for line in git(Some(path), &[&args, range].concat())?.to_lowercase().lines() {
+                let mut parts = line.splitn(4, '\x1f');
+                let mut next = || parts.next().unwrap_or_default();
+                let (day, email, at, name) = (next(), next(), next().parse().unwrap_or(0), next().trim());
+                let entry = found.entry([day, email, name].map(Into::into)).or_default();
+                entry.0 = entry.0.max(at);
+                add(entry);
+            }
+            Ok(())
+        };
+        let done = read(&[], |n| n.1 += 1).and_then(|_| read(&["--not", "--remotes", "--tags"], |n| n.2 += 1));
+        let made = found.into_iter().map(|([day, email, name], (last, count, loose))| Made { day, email, name, last, count, loose });
+        let made = Arc::new(made.collect::<Vec<_>>());
+        // A repo that can't be read already shows its problem in the list. It may be fine the next time.
+        if done.is_ok() {
+            kept().insert(path.into(), (stamp, made.clone()));
+        }
+        made
+    }
+
     /// Your commits of the last `days` per repo, local day and email.
     /// Teammates' commits are left out, because only emails you use are counted.
     pub fn commits(&self, days: u32) -> Res<Commits> {
         self.list_new_repos()?; // runs next to `snapshot`, so it can't count on that one
         let saved = self.read()?;
         let mine = saved.emails();
-        let since = format!("--since={days}.days");
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let since = now.saturating_sub(u64::from(days) * 86_400);
         let counts = in_parallel(&saved.repos, |path| {
-            let args = ["log", "--branches", &since, "--date=short-local", "--format=%ad %ae"];
-            // A repo that can't be read already shows its problem in the list.
-            let log = git(Some(path), &args).unwrap_or_default().to_lowercase();
             let mut days = BTreeMap::<String, BTreeMap<String, u32>>::new();
-            for (day, email) in log.lines().filter_map(|line| line.split_once(' ')) {
-                if mine.iter().any(|m| m == email) {
-                    *days.entry(day.into()).or_default().entry(email.into()).or_default() += 1;
-                }
+            for made in self.history(path).iter().filter(|m| m.last >= since && mine.contains(&m.email)) {
+                *days.entry(made.day.clone()).or_default().entry(made.email.clone()).or_default() += made.count;
             }
             days
         });
@@ -281,30 +335,19 @@ impl Store {
     }
 
     /// Every commit with one of your emails, or with only your name, so the app can ask if that email is yours.
-    /// shortcut: reads it all every time, 0.7 s for 200,000 commits. Keep the counts per branch tip when that is too slow.
     pub fn past(&self) -> Res<Past> {
         let saved = self.read()?;
         let mine = saved.emails();
         let names = saved.accounts.iter().map(|a| a.name.clone()).chain([global("user.name")]);
         let names: Vec<_> = names.map(|n| n.trim().to_lowercase()).filter(|n| !n.is_empty()).collect();
+        // GitHub's private addresses belong to an account already, there is nothing to ask.
+        let ask = |m: &Made| !m.email.is_empty() && !m.email.contains("@users.noreply.") && names.contains(&m.name);
         let counts = in_parallel(&saved.repos, |path| {
-            let read = |range: &[&str]| {
-                let args = ["log", "--no-show-signature", "--format=%ae%x1f%an", "--branches"];
-                let log = git(Some(path), &[&args, range].concat()).unwrap_or_default().to_lowercase();
-                let yours = |line: &str| {
-                    let (email, name) = line.split_once('\x1f')?;
-                    // GitHub's private addresses belong to an account already, there is nothing to ask.
-                    let ask = !email.is_empty() && !email.contains("@users.noreply.") && names.iter().any(|n| n == name.trim());
-                    (ask || mine.iter().any(|m| m == email)).then(|| email.to_string())
-                };
-                log.lines().filter_map(yours).collect::<Vec<_>>()
-            };
             let mut emails = BTreeMap::<String, (u32, u32)>::new();
-            for email in read(&[]) {
-                emails.entry(email).or_default().0 += 1;
-            }
-            for email in read(&["--not", "--remotes", "--tags"]) {
-                emails.entry(email).or_default().1 += 1;
+            for made in self.history(path).iter().filter(|m| mine.contains(&m.email) || ask(m)) {
+                let sum = emails.entry(made.email.clone()).or_default();
+                sum.0 += made.count;
+                sum.1 += made.loose;
             }
             emails
         });
@@ -776,6 +819,38 @@ fn in_parallel<T: Send>(repos: &[String], work: impl Fn(&str) -> T + Sync) -> Ve
     })
 }
 
+/// Where git keeps the branches and settings of a repo. In a worktree or submodule, `.git` is a file that points there.
+fn git_dir(repo: &str) -> PathBuf {
+    let dot = Path::new(repo).join(".git");
+    let line = |file: PathBuf| fs::read_to_string(file).ok().map(|text| text.trim().to_string());
+    let Some(link) = line(dot.clone()) else { return dot };
+    let dir = Path::new(repo).join(link.strip_prefix("gitdir: ").unwrap_or(&link));
+    match line(dir.join("commondir")) {
+        Some(common) => dir.join(common),
+        None => dir,
+    }
+}
+
+/// Another number after any branch or tag moved. Git replaces those files, which touches the folder they are in.
+fn branches(repo: &str) -> u64 {
+    let dir = git_dir(repo);
+    let mut times: Vec<_> = ["packed-refs", "shallow", "reftable"]
+        .map(|name| dir.join(name))
+        .into_iter()
+        .map(|path| (fs::metadata(&path).and_then(|m| m.modified()).ok(), path))
+        .collect();
+    let mut folders = vec![dir.join("refs")];
+    while let Some(folder) = folders.pop() {
+        let inside = fs::read_dir(&folder).into_iter().flatten().flatten();
+        folders.extend(inside.filter(|e| e.file_type().is_ok_and(|kind| kind.is_dir())).map(|e| e.path()));
+        times.push((fs::metadata(&folder).and_then(|m| m.modified()).ok(), folder));
+    }
+    times.sort();
+    let mut hash = DefaultHasher::new();
+    times.hash(&mut hash);
+    hash.finish()
+}
+
 fn log(repo: &str, which: &[&str]) -> Res<Vec<Commit>> {
     let format = [
         "log",
@@ -904,56 +979,105 @@ enum Kind {
     Rebuildable,
 }
 
+/// How many read folders at the same time. More only wait for each other in the kernel.
+const READERS: usize = 8;
+
 /// Folders inside that can't be read are left out, and so are `others`, the repos with a row of their own.
 fn measure(root: &Path, others: &[String]) -> Size {
-    let mut size = Size::default();
-    let mut linked = HashSet::new();
-    let mut todo = vec![(root.to_path_buf(), Kind::Files)];
-    while let Some((dir, kind)) = todo.pop() {
-        for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-            // Describes a symlink itself, so linked folders aren't counted or looped over.
-            let Ok(meta) = entry.metadata() else { continue };
-            if meta.is_dir() {
-                if others.iter().any(|p| Path::new(p) == entry.path()) {
-                    continue;
-                }
-                let kind = match (kind, entry.file_name().to_string_lossy().as_ref()) {
-                    (Kind::Files, ".git") => Kind::Git,
-                    (
-                        Kind::Files,
-                        "node_modules" | "target" | "dist" | "build" | ".next" | ".nuxt" | ".turbo" | ".venv" | "venv"
-                        | "__pycache__" | ".gradle" | "Pods",
-                    ) => Kind::Rebuildable,
-                    _ => kind,
+    let others: HashSet<&Path> = others.iter().map(Path::new).collect();
+    // A file with several hard links, as pnpm makes, takes its space once.
+    let linked = Mutex::new(HashSet::new());
+    let size = Mutex::new(Size::default());
+    // The folders to read, and how many are being read now and may have more in them.
+    let todo = Mutex::new((vec![(root.to_path_buf(), Kind::Files)], 0));
+    let more = Condvar::new();
+    let read = || {
+        let mut sum = Size::default();
+        let mut found = vec![];
+        loop {
+            let mut now = more.wait_while(todo.lock().unwrap(), |(folders, busy)| folders.is_empty() && *busy > 0).unwrap();
+            let Some((dir, kind)) = now.0.pop() else { break };
+            now.1 += 1;
+            drop(now);
+            entries(&dir, &mut |name, file| {
+                let Some(File { bytes, links, id }) = file else {
+                    let path = dir.join(name);
+                    if !others.contains(path.as_path()) {
+                        found.push((path, kind.inside(name)));
+                    }
+                    return;
                 };
-                todo.push((entry.path(), kind));
-                continue;
-            }
-            let bytes = disk_bytes(&meta, &mut linked);
-            size.total += bytes;
-            match kind {
-                Kind::Files => {}
-                Kind::Git => size.git += bytes,
-                Kind::Rebuildable => size.rebuildable += bytes,
-            }
+                if links > 1 && !linked.lock().unwrap().insert(id) {
+                    return;
+                }
+                sum.total += bytes;
+                match kind {
+                    Kind::Files => {}
+                    Kind::Git => sum.git += bytes,
+                    Kind::Rebuildable => sum.rebuildable += bytes,
+                }
+            });
+            let mut now = todo.lock().unwrap();
+            now.0.append(&mut found);
+            now.1 -= 1;
+            drop(now);
+            more.notify_all();
         }
-    }
-    size
+        let mut size = size.lock().unwrap();
+        size.total += sum.total;
+        size.git += sum.git;
+        size.rebuildable += sum.rebuildable;
+    };
+    thread::scope(|s| {
+        for _ in 0..READERS {
+            s.spawn(read);
+        }
+    });
+    size.into_inner().unwrap()
 }
 
-/// A file with several hard links, as pnpm makes, takes its space once.
-#[cfg(unix)]
-fn disk_bytes(meta: &fs::Metadata, linked: &mut HashSet<(u64, u64)>) -> u64 {
-    use std::os::unix::fs::MetadataExt;
-    if meta.nlink() > 1 && !linked.insert((meta.dev(), meta.ino())) {
-        return 0;
+impl Kind {
+    fn inside(self, name: &OsStr) -> Kind {
+        match (self, name.to_string_lossy().as_ref()) {
+            (Kind::Files, ".git") => Kind::Git,
+            (
+                Kind::Files,
+                "node_modules" | "target" | "dist" | "build" | ".next" | ".nuxt" | ".turbo" | ".venv" | "venv" | "__pycache__"
+                | ".gradle" | "Pods",
+            ) => Kind::Rebuildable,
+            _ => self,
+        }
     }
-    meta.blocks() * 512
+}
+
+pub struct File {
+    pub bytes: u64,
+    pub links: u64,
+    /// The same for every hard link to it.
+    pub id: (u64, u64),
+}
+
+/// Everything in a folder, without a `File` for a folder. A symlink is itself, so linked folders aren't counted or looped over.
+fn entries(dir: &Path, each: &mut dyn FnMut(&OsStr, Option<File>)) {
+    #[cfg(target_os = "macos")]
+    if crate::bulk::entries(dir, each) {
+        return;
+    }
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let Ok(meta) = entry.metadata() else { continue };
+        each(&entry.file_name(), (!meta.is_dir()).then(|| file(&meta)));
+    }
+}
+
+#[cfg(unix)]
+fn file(meta: &fs::Metadata) -> File {
+    use std::os::unix::fs::MetadataExt;
+    File { bytes: meta.blocks() * 512, links: meta.nlink(), id: (meta.dev(), meta.ino()) }
 }
 
 #[cfg(not(unix))]
-fn disk_bytes(meta: &fs::Metadata, _: &mut HashSet<(u64, u64)>) -> u64 {
-    meta.len()
+fn file(meta: &fs::Metadata) -> File {
+    File { bytes: meta.len(), links: 1, id: (0, 0) }
 }
 
 fn public_key(key: &str) -> Option<String> {
@@ -1294,6 +1418,20 @@ mod tests {
             assert!(f.store.measure(&f.repo).unwrap().total < size.total + 10_000);
         }
         assert!(f.store.measure("/").is_err());
+
+        // Many folders, so every reader gets some: the same as asking for each file.
+        for n in 0..300 {
+            let deep = repo.join(format!("many/{}/{n}/ชื่อยาว", n % 7));
+            fs::create_dir_all(&deep).unwrap();
+            for file in 0..5 {
+                fs::write(deep.join(format!("{file}.txt")), vec![1; 5000 * file]).unwrap();
+            }
+        }
+        fn slow(dir: &Path) -> u64 {
+            let bytes = |e: fs::DirEntry| if e.file_type().unwrap().is_dir() { slow(&e.path()) } else { file(&e.metadata().unwrap()).bytes };
+            fs::read_dir(dir).unwrap().map(|e| bytes(e.unwrap())).sum()
+        }
+        assert_eq!(measure(&repo.join("many"), &[]).total, slow(&repo.join("many")));
     }
 
     #[test]
@@ -1336,6 +1474,88 @@ mod tests {
         assert_eq!(f.store.fixable(&f.repo).unwrap().ids.len(), 1);
         f.store.set_emails(BTreeMap::from([("old@example.com".into(), false)])).unwrap();
         assert!(f.store.fixable(&f.repo).unwrap().ids.is_empty());
+    }
+
+    #[test]
+    fn the_stamp_changes_with_every_commit_and_push_and_else_stays() {
+        let f = fixture("stamp");
+        let commit = |repo: &str| git(Some(repo), &["commit", "-q", "--allow-empty", "-m", "x"]).unwrap();
+        let mut last = f.store.stamp().unwrap();
+        let mut changed = |what: &str, expected: bool| {
+            f.store.snapshot().unwrap();
+            f.store.commits(31).unwrap();
+            f.store.past().unwrap();
+            let next = f.store.stamp().unwrap();
+            assert_eq!(next != last, expected, "{what}");
+            last = next;
+        };
+        changed("only looking", false);
+        commit(&f.repo);
+        changed("the first commit", true);
+        commit(&f.repo);
+        changed("another commit", true);
+        changed("looking again", false);
+        git(Some(&f.repo), &["checkout", "-q", "-b", "a/deep/branch"]).unwrap();
+        changed("a new branch", true);
+        commit(&f.repo);
+        changed("a commit in it", true);
+
+        let bare = f.root.join("bare");
+        git(None, &["init", "-q", "--bare", bare.to_str().unwrap()]).unwrap();
+        git(Some(&f.repo), &["remote", "set-url", "origin", bare.to_str().unwrap()]).unwrap();
+        changed("another remote", true);
+        git(Some(&f.repo), &["push", "-q", "origin", "HEAD"]).unwrap();
+        changed("the first push", true);
+        commit(&f.repo);
+        changed("a commit after it", true);
+        git(Some(&f.repo), &["push", "-q", "origin", "HEAD"]).unwrap();
+        changed("another push", true);
+        git(Some(&f.repo), &["pack-refs", "--all"]).unwrap();
+        changed("packed", true);
+        commit(&f.repo);
+        changed("a commit after that", true);
+
+        // Its .git is a file, the branches are in the repo it came from.
+        let tree = f.root.join("tree").to_str().unwrap().to_string();
+        git(Some(&f.repo), &["worktree", "add", "-q", "-b", "side", &tree]).unwrap();
+        f.store.remove_repo(&f.repo).unwrap();
+        f.store.add_repos(vec![tree.clone()]).unwrap();
+        changed("only the worktree is listed", true);
+        commit(&tree);
+        changed("a commit in the worktree", true);
+        changed("looking at the worktree", false);
+    }
+
+    #[test]
+    fn counts_are_kept_until_a_branch_changes() {
+        let f = fixture("kept");
+        f.store.save_account(account("work")).unwrap();
+        let commit = |who: &str| {
+            let author = format!("--author=x <{who}@example.com>");
+            git(Some(&f.repo), &["commit", "-q", "--allow-empty", "-m", "x", &author]).unwrap();
+        };
+        let sums = || {
+            let days = f.store.commits(31).unwrap().remove(&f.repo).unwrap();
+            let past = f.store.past().unwrap().remove(&f.repo).unwrap();
+            (days.values().flat_map(|d| d.values()).sum::<u32>(), past.values().map(|n| n.0).sum::<u32>(), past.values().map(|n| n.1).sum::<u32>())
+        };
+        commit("work");
+        commit("home");
+        assert_eq!(sums(), (1, 1, 1));
+        // Reading again gives what was read before, even when git can't find the commits.
+        let (objects, away) = (Path::new(&f.repo).join(".git/objects"), f.root.join("objects"));
+        fs::rename(&objects, &away).unwrap();
+        fs::create_dir(&objects).unwrap();
+        assert_eq!(sums(), (1, 1, 1));
+        // A new account counts without reading anything.
+        f.store.save_account(account("home")).unwrap();
+        assert_eq!(sums(), (2, 2, 2));
+        fs::remove_dir(&objects).unwrap();
+        fs::rename(&away, &objects).unwrap();
+        commit("work");
+        assert_eq!(sums(), (3, 3, 3));
+        git(Some(&f.repo), &["update-ref", "refs/remotes/origin/main", "HEAD"]).unwrap();
+        assert_eq!(sums(), (3, 3, 0));
     }
 
     #[test]

@@ -6,6 +6,26 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.5.4',
+    day: '2026-12-27',
+    new: [
+      { en: 'New commits show up by themselves. Commit or push in your editor or terminal, and about a second later the chart, the list and an open git graph have it.', th: 'commit ใหม่ขึ้นเองแล้ว commit หรือ push จาก editor หรือ terminal แล้วราวหนึ่งวินาที กราฟ รายการ และ git graph ที่เปิดอยู่ก็อัปเดตตาม' },
+      { en: 'How it works is new: every topic has a small animation, the text is shorter, and the topics are in four groups. Press a command to copy it, or go straight to the page it is about. The examples are made up, so nothing of yours is on screen.', th: 'หน้าวิธีทำงานทำใหม่ ทุกหัวข้อมีภาพเคลื่อนไหวเล็กๆ ข้อความสั้นลง และแบ่งเป็น 4 กลุ่ม กดที่คำสั่งเพื่อ copy หรือกดปุ่มไปหน้าที่พูดถึงได้เลย ตัวอย่างในนั้นเป็นข้อมูลสมมติ ไม่มีข้อมูลของคุณขึ้นจอ' },
+      { en: 'Go back in time under the chart. The arrows go 30 days or a year further, down to your very first commit. Press the dates between them to come back to today.', th: 'ย้อนเวลาใต้กราฟได้แล้ว กดลูกศรเพื่อถอยไปทีละ 30 วันหรือทีละปี จนถึง commit แรกของคุณ กดช่วงวันที่ตรงกลางเพื่อกลับมาวันนี้' },
+    ],
+    better: [
+      { en: 'Storage measures big projects much faster, about six times on a Mac.', th: 'หน้าพื้นที่วัดโปรเจกต์ใหญ่เร็วขึ้นมาก บน Mac ราว 6 เท่า' },
+      { en: 'PushAs only reads the history of repos that changed, and draws nothing again when nothing did. Coming back to it is much faster.', th: 'PushAs อ่านประวัติเฉพาะ repo ที่มีอะไรเปลี่ยน ถ้าไม่มีก็ไม่วาดอะไรใหม่ กลับมาที่แอปแล้วจึงไวขึ้นมาก' },
+      { en: 'Point at a name under the chart, and its commits light up from left to right.', th: 'ชี้ที่ชื่อใต้กราฟแล้ว commit ของชื่อนั้นจะสว่างไล่จากซ้ายไปขวา' },
+      { en: 'PushAs asks first before it gives many repos an account at once, and before a new check forgets your answers about emails.', th: 'ถามก่อนเมื่อตั้ง account ทีละหลาย repo และก่อนตรวจใหม่ที่จะลืมคำตอบเรื่องอีเมล' },
+    ],
+    fixed: [
+      { en: 'In Storage, moving the pointer from one project to the next no longer leaves a ghost of its papers on the folder.', th: 'หน้าพื้นที่ เลื่อนชี้จากโปรเจกต์หนึ่งไปอีกโปรเจกต์แล้ว ไม่มีเงากระดาษค้างซ้อนบน folder แล้ว' },
+      { en: 'In Automatic accounts, a folder slides in without a scroll bar that blinks, and stays in its place when you choose its account.', th: 'หน้า Account อัตโนมัติ folder ใหม่เลื่อนเข้ามาลื่นๆ ไม่มี scrollbar กระพริบ และอยู่ที่เดิมตอนเลือก account' },
+      { en: 'A folder there without an account can be removed now.', th: 'folder ที่ยังไม่ได้เลือก account กดเอาออกได้แล้ว' },
+    ],
+  },
+  {
     version: '0.5.3',
     day: '2026-12-27',
     new: [{ en: 'The menu bar of a Mac shows the version, and can check for updates.', th: 'แถบเมนูบน Mac บอกเลขเวอร์ชัน และกดเช็คอัปเดตได้' }],

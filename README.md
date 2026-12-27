@@ -64,7 +64,7 @@ That's all. It works in any terminal, editor or AI agent, also while PushAs is c
 
 ### See your commits, and fix the wrong ones
 
-The dots in the main window are your commits, one column per day, in the color of the account that made them. **Orange means the wrong account.** Click a day to see its repos and commits, or switch to **Year**. Click a name under the chart to see only its repos and dots, and the big number counts just those. Each repo in the list has the same dots for its own commits.
+The dots in the main window are your commits, one column per day, in the color of the account that made them. **Orange means the wrong account.** A new commit drops in by itself, about a second after you make it. Click a day to see its repos and commits, switch to **Year**, or go back in time with the arrows under the chart. Click a name under the chart to see only its repos and dots, and the big number counts just those. Each repo in the list has the same dots for its own commits.
 
 Press a repo's dots for its git graph, with one color per branch. Search it by message, person, day, branch, commit ID or file name. If you haven't pushed the wrong commits yet, **Fix** puts the right name and email on them. The messages, dates and files stay the same, and the commits get new IDs.
 
@@ -107,9 +107,10 @@ Your repos as rows, as cards, or grouped by owner. Light or dark, six background
 
 ### And also
 
+- **The menu bar** of a Mac shows when a commit can still be fixed, and changes the account of a repo right there.
 - **Storage** shows how much disk space each project takes, and how much of that is git history, dependencies and builds. It only reads sizes and never deletes anything.
 - **Submodules** have their own account. If one isn't in the list yet, PushAs tells you and adds it with one click.
-- **How it works**, in Settings, answers the common questions with your own repos as the example.
+- **How it works**, in Settings, answers the common questions, each with a short animation. Press a command there to copy it. Its examples are made up, so your emails and keys are never on screen there.
 
 ## Questions
 
@@ -168,6 +169,7 @@ PushAs only writes normal git settings, so git does the work itself.
 - **An account** is a small gitconfig file in the PushAs settings folder. It sets `user.name`, `user.email` and `core.sshCommand`, and sends `https://` remotes on that host over SSH.
 - **A repo with an account** gets one `include.path` line in its `.git/config`. *No account* removes that line and leaves the rest of the file as it was. Worktrees use the account of the repo they belong to.
 - **Automatic accounts** are `includeIf` rules in one file in that same folder. Your global `.gitconfig` gets a single `include.path` line for it, which goes away when you turn everything off.
+- **New commits** show up because PushAs looks once a second if a branch file in your repos changed, only while its window is open. It reads the history again only for the repo that did.
 
 ## Develop
 

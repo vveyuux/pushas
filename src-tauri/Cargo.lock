@@ -2609,9 +2609,10 @@ dependencies = [
 
 [[package]]
 name = "pushas"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "block2",
+ "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",

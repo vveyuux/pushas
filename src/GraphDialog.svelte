@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ask } from '@tauri-apps/plugin-dialog'
-  import { onMount, tick } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
   import { keyOf, tone } from './activity'
   import { api, type Account, type Change, type Commit, type Fixable, type Repo, type Text } from './api'
@@ -17,11 +17,12 @@
     repo,
     day,
     wrong = 0,
+    stamp,
     accounts,
     mine,
     onfixed,
     onclose,
-  }: { repo: Repo; day?: string; wrong?: number; accounts: Account[]; mine: Set<string>; onfixed: () => void; onclose: () => void } = $props()
+  }: { repo: Repo; day?: string; wrong?: number; stamp: string; accounts: Account[]; mine: Set<string>; onfixed: () => void; onclose: () => void } = $props()
 
   type Only = 'mine' | 'wrong' | 'plain'
   const ROW = 36
@@ -198,6 +199,29 @@
       more = page.length === STEP
     })().finally(() => (coming = undefined)))
 
+  /** Puts what was committed or pushed meanwhile on top. The chosen commit and what you look at stay in place. */
+  async function renew() {
+    while (coming) await coming.catch(() => {})
+    const page = await api.graph(repo.path, 0)
+    if (closed || fixing || coming || page.every((c, i) => c.id === all![i]?.id && c.refs === all![i].refs)) return
+    const now = new Set(page.map((c) => c.id))
+    if (page.some((c) => !texts[c.id])) api.texts(repo.path, 0).then((found) => (texts = { ...texts, ...found }), () => {})
+    const [id, before] = [commits[picked]?.id, sheet.slot[picked]]
+    all = [...page, ...(page.length === STEP ? all!.slice(STEP).filter((c) => !now.has(c.id)) : [])]
+    asked = all.length
+    const at = commits.findIndex((c) => c.id === id)
+    picked = at < 0 ? Math.max(0, Math.min(picked, commits.length - 1)) : at
+    await tick()
+    if (list && top && at >= 0) list.scrollTop = top += (sheet.slot[picked] - before) * ROW
+    fixable = await api.fixable(repo.path).catch(() => fixable)
+  }
+  let known = '' // the stamp of what the list shows
+  $effect(() => {
+    if (!ready || stamp === known) return
+    known = stamp
+    untrack(() => renew().catch(() => {}))
+  })
+
   async function loadOlder() {
     try {
       await load()
@@ -238,6 +262,7 @@
   onMount(async () => {
     const find = () => (wrong ? keys.indexOf('wrong') : day ? commits.findIndex((c, i) => c.day === day && keys[i] !== 'other') : commits.findIndex((c) => c.id === head))
     only.wrong = wrong > 0
+    known = stamp
     try {
       await load()
       while (more && find() < 0 && (wrong || (day && commits.at(-1)!.day >= day))) await load()

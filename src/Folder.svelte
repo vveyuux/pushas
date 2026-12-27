@@ -106,8 +106,8 @@
     z-index: 3;
     inset: 38px 0 0;
     background: var(--glass, color-mix(in srgb, var(--card) 58%, transparent)) linear-gradient(var(--shine, light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1))), transparent 62%);
-    -webkit-backdrop-filter: blur(9px);
-    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: var(--frost, blur(9px));
+    backdrop-filter: var(--frost, blur(9px));
     transform-origin: 50% 100%;
     transition: transform 280ms var(--ease-out), background-color 180ms ease;
   }
