@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+mod bar;
 mod fix;
 #[cfg(target_os = "macos")]
 mod glide;
@@ -180,8 +182,25 @@ fn set_icon(window: tauri::Window, png: Vec<u8>) -> Reply<()> {
     window.set_icon(tauri::image::Image::from_bytes(&png).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
+/// What the menu bar of a Mac shows, see `bar`. Not `async`: only the main thread can change it.
+#[tauri::command]
+fn set_bar(app: AppHandle, items: serde_json::Value, alert: bool, song: serde_json::Value) -> Reply<()> {
+    #[cfg(target_os = "macos")]
+    {
+        let main = objc2::MainThreadMarker::new().ok_or("The menu bar can only change on the main thread.")?;
+        let wrong = |e: serde_json::Error| e.to_string();
+        bar::set(app, serde_json::from_value(items).map_err(wrong)?, alert, &serde_json::from_value(song).map_err(wrong)?, main);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, items, alert, song);
+    Ok(())
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_window_event(bar::closing);
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -211,6 +230,7 @@ pub fn run() {
             add_repos,
             measure,
             set_icon,
+            set_bar,
             remove_repo,
             assign,
             set_folder,
@@ -220,6 +240,12 @@ pub fn run() {
             find_update,
             install_update
         ])
-        .run(tauri::generate_context!())
-        .expect("PushAs failed to start");
+        .build(tauri::generate_context!())
+        .expect("PushAs failed to start")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = _event {
+                bar::show(_app);
+            }
+        });
 }

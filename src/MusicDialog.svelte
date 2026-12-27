@@ -6,8 +6,7 @@
   import { t } from './i18n.svelte'
   import { leave } from './leave'
   import { records } from './records'
-  import { hear, music, place, play, seek, setOrder, skip, spin } from './sound.svelte'
-  import { setFollow, style } from './theme.svelte'
+  import { hear, music, place, seek, setOrder, skip, spin } from './sound.svelte'
   import Vinyl from './Vinyl.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
@@ -150,10 +149,6 @@
   </div>
 
   <footer>
-    <div class="follow">
-      <button class="toggle" role="switch" aria-checked={style.follow} aria-labelledby="follow-title" onclick={() => (play.flip(!style.follow), setFollow(!style.follow))}></button>
-      <span id="follow-title" title={t('While a record plays, the app takes on its color.')}>{t('Change app color with each song')}</span>
-    </div>
     <button class="button main" onclick={onclose}>{t('Done')}</button>
   </footer>
 </dialog>
@@ -439,9 +434,7 @@
     bottom: 0;
     z-index: 2;
     display: flex;
-    gap: 16px;
-    align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     padding: 14px 24px 20px;
     background: var(--card);
   }
@@ -456,12 +449,6 @@
     background: none;
     opacity: 0;
     cursor: pointer;
-  }
-
-  .follow {
-    display: flex;
-    gap: 12px;
-    align-items: center;
   }
 
   @keyframes turn {

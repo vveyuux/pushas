@@ -150,7 +150,6 @@ export const th = {
   'Next record': 'แผ่นถัดไป',
   'Shuffle': 'สุ่มเพลง',
   'Change app color with each song': 'เปลี่ยนสีแอปตามเพลง',
-  'While a record plays, the app takes on its color.': 'ตอนเพลงเล่น แอปจะเปลี่ยนเป็นสีของแผ่นนั้น',
   'Repeat this record': 'วนแผ่นนี้ซ้ำ',
   'Repeat all records': 'วนทุกแผ่น',
   'Place in the song': 'ตำแหน่งในเพลง',
@@ -261,6 +260,14 @@ export const th = {
   '{commits} from the wrong account': '{commits} ผิด account',
   '{commits} to fix': 'แก้ได้ {commits}',
   'Every repo is in order': 'ทุก repo เรียบร้อยดี',
+
+  // The menu bar of a Mac
+  'Show in the menu bar': 'แสดงบนแถบเมนู',
+  "A dot turns orange while a wrong commit isn't pushed yet, also when this window is closed.": 'จุดเป็นสีส้มเมื่อมี commit ผิดที่ยังไม่ push แม้ปิดหน้าต่างนี้แล้ว',
+  'Something needs a look': 'มีอะไรให้ดู',
+  '{name} has no account': '{name} ยังไม่มี account',
+  'Open PushAs': 'เปิด PushAs',
+  'Quit PushAs': 'ออกจาก PushAs',
 
   // Every commit you ever made
   'Check every commit': 'ตรวจทุก commit',

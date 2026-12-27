@@ -7,6 +7,8 @@ import { music } from './sound.svelte'
 export type Theme = 'light' | 'dark'
 export const looks = ['Ember', 'Ocean', 'Forest', 'Grape', 'Rose', 'Mono']
 
+export const mac = navigator.userAgent.includes('Mac')
+
 const system = matchMedia('(prefers-color-scheme: dark)')
 /** A null theme follows the computer. */
 export const style = $state({
@@ -15,6 +17,8 @@ export const style = $state({
   icon: localStorage.getItem('icon') ?? icons[0].name,
   /** The color of the record that plays goes over the look. */
   follow: localStorage.getItem('follow') === 'on',
+  /** Its place in the menu bar of a Mac. */
+  bar: mac && localStorage.getItem('bar') !== 'off',
   system: system.matches,
 })
 system.addEventListener('change', () => (style.system = system.matches))
@@ -63,6 +67,11 @@ export function setLook(look: string, from: Element) {
 export function setFollow(on: boolean) {
   localStorage.setItem('follow', on ? 'on' : 'off')
   style.follow = on
+}
+
+export function setBar(on: boolean) {
+  localStorage.setItem('bar', on ? 'on' : 'off')
+  style.bar = on
 }
 
 export async function setIcon(name: string) {

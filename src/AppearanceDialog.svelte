@@ -7,12 +7,10 @@
   import Segments from './Segments.svelte'
   import Ring from './Ring.svelte'
   import { play } from './sound.svelte'
-  import { looks, setFollow, setIcon, setLook, setTheme, style } from './theme.svelte'
+  import { looks, mac, setBar, setIcon, setLook, setTheme, style } from './theme.svelte'
 
   /** `corner` when the ring of the opening screen opened this, so pressing it again closes it. */
   let { corner, onclose }: { corner: boolean; onclose: () => void } = $props()
-
-  const mac = navigator.userAgent.includes('Mac')
 
   let icon = $state(style.icon) // shown at once, the system follows
   let picks = $state(0)
@@ -78,13 +76,15 @@
         </div>
       </section>
 
-      <section class="follow">
-        <div>
-          <h3 id="follow-title">{t('Change app color with each song')}</h3>
-          <p>{t('While a record plays, the app takes on its color.')}</p>
-        </div>
-        <button class="toggle" role="switch" aria-checked={style.follow} aria-labelledby="follow-title" onclick={() => (play.flip(!style.follow), setFollow(!style.follow))}></button>
-      </section>
+      {#if mac}
+        <section class="row">
+          <div>
+            <h3 id="bar-title">{t('Show in the menu bar')}</h3>
+            <p>{t("A dot turns orange while a wrong commit isn't pushed yet, also when this window is closed.")}</p>
+          </div>
+          <button class="toggle" role="switch" aria-checked={style.bar} aria-labelledby="bar-title" onclick={() => (play.flip(!style.bar), setBar(!style.bar))}></button>
+        </section>
+      {/if}
 
       <section>
         <h3>{t('Theme')}</h3>
@@ -305,11 +305,11 @@
 
   /* A row of its own, so shorter words in another language never pull the next section up. */
   .pair section:first-child,
-  .follow {
+  .row {
     flex: 1 0 100%;
   }
 
-  .follow {
+  .row {
     align-items: center;
     column-gap: 16px;
   }

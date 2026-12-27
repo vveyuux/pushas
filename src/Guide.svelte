@@ -5,6 +5,7 @@
   import { emailPage } from './hosts'
   import { answer, commitCount, repoCount, t } from './i18n.svelte'
   import Picker from './Picker.svelte'
+  import Recheck from './Recheck.svelte'
   import { records } from './records'
   import Ring from './Ring.svelte'
   import { music } from './sound.svelte'
@@ -24,6 +25,7 @@
     onshow,
     onclaim,
     onreviewed,
+    onrecheck,
     accounts,
     repos,
     account,
@@ -55,6 +57,7 @@
     onshow: (view: 'none' | 'wrong') => void
     onclaim: (email: string, mine: boolean) => void
     onreviewed: (view?: 'wrong') => void
+    onrecheck: () => Promise<void>
     accounts: Account[]
     repos: Repo[]
     account: Account | undefined // the one to connect
@@ -116,11 +119,12 @@
       <h1>{t('Give every repo its own account')}</h1>
       <p>{t('Git then commits and pushes as that account, from any terminal or editor.')}</p>
       <div class="row"><button class="button main" onclick={onstart}>{again ? t('Go to your repos') : t('Add your first account')}</button></div>
-      {#if again && (missing || all.fix || fine)}
+      {#if again && repos.length}
         <div class={['state', { bad: missing || all.fix }]}>
           {#if missing}<button onclick={() => onshow('none')}><i></i>{t('{repos} without an account', { repos: repoCount(missing) })}</button>{/if}
           {#if all.fix}<button onclick={() => onshow('wrong')}><i></i>{t('{commits} to fix', { commits: commitCount(all.fix) })}</button>{/if}
-          {#if !missing && !all.fix}<i></i>{t('Every repo is in order')}{/if}
+          {#if !missing && !all.fix && fine}<span><i></i>{t('Every repo is in order')}</span>{/if}
+          {#if accounts.length}<Recheck {onrecheck} />{/if}
         </div>
       {/if}
     {:else if step === 1}
@@ -337,6 +341,10 @@
     background: none;
     color: inherit;
     font: inherit;
+  }
+
+  .state:not(.split) > span {
+    padding: 6px 8px;
   }
 
   .state button:hover {

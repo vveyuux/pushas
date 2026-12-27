@@ -18,7 +18,8 @@
         "minWidth": 380,
         "minHeight": 480,
         "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "hiddenTitle": true,
+        "backgroundThrottling": "throttle"
       }
     ],
     "security": {

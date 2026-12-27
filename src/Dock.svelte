@@ -25,7 +25,6 @@
     onauto,
     onstorage,
     onappearance,
-    oncheck,
     onhelp,
     onchanges,
   }: {
@@ -44,7 +43,6 @@
     onauto: () => void
     onstorage: () => void
     onappearance: () => void
-    oncheck: () => void
     onhelp: () => void
     onchanges: () => void
   } = $props()
@@ -53,13 +51,12 @@
     ...(alone ? [] : [{ value: 'auto', label: t('Automatic accounts') }]),
     { value: 'appearance', label: t('Appearance') },
     ...(empty ? [] : [{ value: 'storage', label: t('Storage per project') }]),
-    ...(alone || empty ? [] : [{ value: 'check', label: t('Check every commit') }]),
     { value: 'sound', label: t('Sound'), note: sound.volume ? `${sound.volume}` : t('Off') },
     { value: 'help', label: t('How it works') },
     { value: 'changes', label: t("What's new"), note: changes[0].version },
     { value: 'home', label: t('Opening screen') },
   ])
-  const open: Record<string, () => void> = $derived({ auto: onauto, appearance: onappearance, storage: onstorage, check: oncheck, sound: tune, help: onhelp, changes: onchanges, home: onhome })
+  const open: Record<string, () => void> = $derived({ auto: onauto, appearance: onappearance, storage: onstorage, sound: tune, help: onhelp, changes: onchanges, home: onhome })
 
   let wheel: HTMLElement
   let tuning = $state(false) // the volume
@@ -134,7 +131,6 @@
         {#if value === 'auto'}{@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M7.5 11.2l2 2 3.500-3.700')}
         {:else if value === 'appearance'}<Ring size={20} />
         {:else if value === 'storage'}{@render icon('M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0z', 'M10 3v7l5 5')}
-        {:else if value === 'check'}{@render icon('M3.500 9a5.500 5.500 0 1 0 11 0 5.500 5.500 0 0 0-11 0zM13 13l4 4', 'M6.700 9.200l1.700 1.600 3-3.300')}
         {:else if value === 'sound'}{@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.volume ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
         {:else if value === 'help'}{@render icon('M10 15.200v.01', 'M7.300 7.600a2.700 2.700 0 1 1 4.100 2.300c-.9.600-1.400 1-1.400 2.100')}
         {:else if value === 'changes'}{@render icon('', 'M10 3.500c.700 4 2.500 5.800 6.500 6.500-4 .700-5.800 2.500-6.500 6.500-.700-4-2.500-5.800-6.500-6.500 4-.700 5.800-2.500 6.500-6.500z')}

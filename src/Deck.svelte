@@ -3,7 +3,8 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { t } from './i18n.svelte'
   import type { Record } from './records'
-  import { music, place, push, seek, spin } from './sound.svelte'
+  import { music, place, play, push, seek, spin } from './sound.svelte'
+  import { setFollow, style } from './theme.svelte'
   import Vinyl from './Vinyl.svelte'
   import Volume from './Volume.svelte'
 
@@ -111,6 +112,16 @@
       <circle class="pin" cx="22" cy="24" r="8" />
     </g>
   </svg>
+  <button
+    class="key"
+    role="switch"
+    aria-checked={style.follow}
+    aria-label={t('Change app color with each song')}
+    title={t('Change app color with each song')}
+    onclick={() => (play.flip(!style.follow), setFollow(!style.follow))}
+  >
+    <i class="glow"></i><i class="cap"><i class="eye"></i></i>
+  </button>
   <Volume />
 </div>
 
@@ -153,8 +164,8 @@
 
   .lamp {
     position: absolute;
-    bottom: 14px;
-    left: 14px;
+    top: 13px;
+    right: 13px;
     width: 9px;
     height: 9px;
     border-radius: 50%;
@@ -166,6 +177,131 @@
   .on .lamp {
     background: var(--bead), var(--color);
     box-shadow: var(--led), 0 0 10px var(--color);
+  }
+
+  /* Aluminum in a well. The eye lights up, then the light comes out from under the cap. */
+  .key {
+    --pop: cubic-bezier(0.34, 1.7, 0.5, 1);
+    position: absolute;
+    bottom: 7px;
+    left: 7px;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+  }
+
+  .key::before,
+  .key::after,
+  .glow {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+  }
+
+  .key::before {
+    background: color-mix(in oklab, var(--color) 88%, #fff);
+    opacity: 0;
+    transform: scale(0.74);
+    transition: transform 240ms ease-in, opacity 240ms ease-in;
+  }
+
+  .key[aria-checked='true']::before {
+    opacity: 1;
+    transform: none;
+    transition: transform 520ms var(--pop) 110ms, opacity 160ms ease 110ms;
+  }
+
+  /* One ring that leaves the key. */
+  .key::after {
+    border: 2px solid var(--color);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .key[aria-checked='true']::after {
+    animation: leave 700ms var(--ease-out) 160ms;
+  }
+
+  @keyframes leave {
+    from {
+      opacity: 0.8;
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.9);
+    }
+  }
+
+  .glow {
+    box-shadow: 0 0 14px 1px var(--color);
+    opacity: 0;
+    transition: opacity 260ms ease;
+  }
+
+  [aria-checked='true'] .glow {
+    opacity: 0.75;
+    transition-delay: 160ms;
+  }
+
+  .on [aria-checked='true'] .glow {
+    animation: breathe 2.4s ease-in-out 700ms infinite;
+  }
+
+  @keyframes breathe {
+    50% {
+      opacity: 0.3;
+    }
+  }
+
+  .cap {
+    --top: light-dark(#ffffff, #8a8a95);
+    --mid: light-dark(#ececf0, #5a5a64);
+    --low: light-dark(#b9b9c4, #2c2c33);
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: conic-gradient(from 20deg, var(--mid), var(--top) 12%, var(--mid) 25%, var(--low) 38%, var(--mid) 50%, var(--top) 62%, var(--mid) 75%, var(--low) 88%, var(--mid));
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), inset 0 1px 2px var(--hi), 0 3px 4px var(--dusk);
+    transition: transform 380ms var(--pop);
+  }
+
+  .key:active .cap {
+    transform: scale(0.86);
+    transition: transform 80ms ease-out;
+  }
+
+  .eye {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--well);
+    box-shadow: inset 0 1px 1px var(--dusk);
+  }
+
+  .eye::after {
+    content: '';
+    display: block;
+    height: 100%;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--color) 88%, #fff);
+    box-shadow: 0 0 7px var(--color);
+    transform: scale(0);
+    transition: transform 160ms ease-in;
+  }
+
+  [aria-checked='true'] .eye::after {
+    transform: none;
+    transition: transform 420ms var(--pop) 30ms;
   }
 
   .arm {
@@ -219,8 +355,16 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .swing {
+    .swing,
+    .key::before,
+    .cap,
+    .eye::after {
       transition: none;
+    }
+
+    .key::after,
+    .key .glow {
+      animation: none !important;
     }
   }
 </style>

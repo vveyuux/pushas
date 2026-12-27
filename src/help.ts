@@ -104,7 +104,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         "Choosing an account changes the commits you make from now on. To fix older ones, open the repo's git graph and press Fix. It only shows when there are commits with the wrong email that you haven't pushed.",
         "Fixing puts the right name and email on them. The message, the dates and your files stay the same, but the commits get new IDs. Commits that are already pushed stay, because teammates may have them. To go back, `git reflog main` still lists the old ones.",
-        'PushAs looks through every commit you ever made once, and again when you choose Check every commit in Settings. If it finds your name with an email it does not know, it asks if that is you. A commit is wrong when its email is not the one of the account its repo has now, so changing the account of an old repo makes its old commits count as wrong.',
+        'PushAs looks through every commit you ever made once, and again when you press Check every commit, under Wrong account or on the opening screen. If it finds your name with an email it does not know, it asks if that is you. A commit is wrong when its email is not the one of the account its repo has now, so changing the account of an old repo makes its old commits count as wrong.',
       ],
     },
     {
@@ -121,7 +121,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'Look and sound',
       text: [
         'The three icons above the list change how it looks: rows, cards, or grouped by who owns the repos on the git host.',
-        'Appearance in Settings has the app icon, the background, light or dark, and the language. Point at an icon or a background to try it before you choose. With “Change app color with each song” on, here or on the Music page, the app takes on the color of the record while it plays, and goes back to your background when it stops.',
+        'Appearance in Settings has the app icon, the background, light or dark, and the language. Point at an icon or a background to try it before you choose. On the record player, press the key in the corner and the app takes on the color of the record while it plays. It goes back to your background when it stops.',
         'Sound in Settings is a wheel. Push it to the side for the volume, all the way to the left is off. Under it you choose what the keys sound like: Amp, Click or Wood.',
         'The record player, in the dock and on the opening screen, has six lo-fi records by HoliznaCC0. Press the record to play or stop it, or turn it by hand to wind the song. The records play one after the other, round and round. The button on the right repeats just one, the one on the left shuffles. The knob on the player is its volume: turn it, or press it for silence and back. Music gets quieter for a moment when a key sounds.',
       ],
@@ -251,7 +251,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'การเลือก account มีผลกับ commit ใหม่เท่านั้น ถ้าจะแก้ของเก่า ให้เปิด git graph ของ repo นั้นแล้วกดปุ่มแก้ ปุ่มนี้ขึ้นเฉพาะตอนมี commit ที่อีเมลผิดและยังไม่ได้ push',
         'ชื่อกับอีเมลจะเปลี่ยนเป็นของ account ที่ถูก ส่วนข้อความ วันที่ และไฟล์เหมือนเดิม แต่ commit จะได้ ID ใหม่ อันที่ push ไปแล้วจะไม่แก้ เพราะคนอื่นอาจดึงไปแล้ว ถ้าอยากย้อนกลับ `git reflog main` ยังมี commit เก่าอยู่',
-        'PushAs ตรวจทุก commit ที่คุณเคยทำให้หนึ่งครั้ง อยากตรวจใหม่ให้เลือก ตรวจทุก commit ในการตั้งค่า ถ้าเจอชื่อคุณคู่กับอีเมลที่ไม่รู้จัก จะถามก่อนว่าใช่คุณไหม commit จะนับว่าผิดเมื่ออีเมลไม่ตรงกับ account ที่ repo ใช้อยู่ตอนนี้ ถ้าเปลี่ยน account ของ repo เก่า commit เดิมใน repo นั้นจึงนับเป็นผิดด้วย',
+        'PushAs ตรวจทุก commit ที่คุณเคยทำให้หนึ่งครั้ง อยากตรวจใหม่ให้กด ตรวจทุก commit ในหน้าผิด account หรือหน้าเปิด ถ้าเจอชื่อคุณคู่กับอีเมลที่ไม่รู้จัก จะถามก่อนว่าใช่คุณไหม commit จะนับว่าผิดเมื่ออีเมลไม่ตรงกับ account ที่ repo ใช้อยู่ตอนนี้ ถ้าเปลี่ยน account ของ repo เก่า commit เดิมใน repo นั้นจึงนับเป็นผิดด้วย',
       ],
     },
     {
@@ -268,7 +268,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'หน้าตาและเสียง',
       text: [
         'icon 3 อันเหนือรายการใช้เปลี่ยนการจัดวาง: แบบแถว แบบการ์ด หรือจัดกลุ่มตามเจ้าของ repo บน git host',
-        'ในตั้งค่า ตรง “หน้าตา” เปลี่ยน icon ของ app พื้นหลัง โหมดสว่างหรือมืด และภาษาได้ ชี้ที่ icon หรือพื้นหลังเพื่อลองดูก่อนเลือก ถ้าเปิด “เปลี่ยนสีแอปตามเพลง” ในหน้านี้หรือหน้าเพลง ตอนเพลงเล่นแอปจะเป็นสีของแผ่นนั้น พอหยุดก็กลับเป็นพื้นหลังที่ตั้งไว้',
+        'ในตั้งค่า ตรง “หน้าตา” เปลี่ยน icon ของ app พื้นหลัง โหมดสว่างหรือมืด และภาษาได้ ชี้ที่ icon หรือพื้นหลังเพื่อลองดูก่อนเลือก บนเครื่องเล่นแผ่นมีปุ่มไฟตรงมุม กดเปิดแล้วตอนเพลงเล่นแอปจะเป็นสีของแผ่นนั้น พอหยุดก็กลับเป็นพื้นหลังที่ตั้งไว้',
         'ในตั้งค่า ตรง “เสียง” เป็นล้อหมุน ดันไปด้านข้างเพื่อปรับความดัง สุดทางซ้ายคือปิด ข้างใต้เลือกได้ว่าอยากให้ปุ่มมีเสียงแบบไหน: แอมป์ คลิก หรือไม้',
         'เครื่องเล่นแผ่นเสียงใน dock และหน้าเปิดแอป มีเพลงโลไฟของ HoliznaCC0 ให้เลือก 6 แผ่น กดที่แผ่นเพื่อเล่นหรือหยุด จับหมุนเพื่อกรอเพลงได้ เล่นครบทุกแผ่นแล้ววนใหม่ไปเรื่อยๆ กดปุ่มขวาเพื่อวนแผ่นเดียว ปุ่มซ้ายเพื่อสุ่มเพลง ปุ่มหมุนบนเครื่องเล่นใช้ปรับเสียงเพลง กดเพื่อปิดหรือเปิดเสียง เสียงเพลงเบาลงเองแวบหนึ่งตอนมีเสียงปุ่ม',
       ],

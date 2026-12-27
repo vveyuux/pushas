@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { listen } from '@tauri-apps/api/event'
+  import { getCurrentWindow } from '@tauri-apps/api/window'
   import { ask, open } from '@tauri-apps/plugin-dialog'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import { tick } from 'svelte'
@@ -28,13 +30,17 @@
   import Toast from './Toast.svelte'
   import { sortCommits, strangers, tally } from './activity'
   import { changes } from './changes'
-  import { api, type Account, type Commits, type Folder as Found, type Past, type Repo, type Snapshot } from './api'
+  import { api, type Account, type BarItem, type BarSong, type Commits, type Folder as Found, type Past, type Repo, type Snapshot } from './api'
   import { hues, paint, read } from './color'
+  import { press, rgb } from './gloss'
   import { short } from './glyphs'
   import { keyPage, place } from './hosts'
   import { answer, commitCount, language, repoCount, t } from './i18n.svelte'
   import { logos } from './logos'
-  import { play, unlock } from './sound.svelte'
+  import Recheck from './Recheck.svelte'
+  import { records } from './records'
+  import { music, play, setMusicVolume, setOrder, skip as next, spin, unlock } from './sound.svelte'
+  import { mac, style } from './theme.svelte'
 
   let data = $state<Snapshot>()
   let commits = $state.raw<Commits>({})
@@ -200,10 +206,11 @@
   let reviewing = $state(false) // the opening screen shows what is wrong in all your commits
   const verdict = $derived(!reviewing ? '' : asking.length ? 'ask' : all.fix + all.pushed ? 'wrong' : 'clean')
 
-  /** Once after the setup, and from the settings. False when there is nothing to tell yet. */
+  /** Once after the setup, and when they ask for it. False when there is nothing to tell yet. */
   async function review(always = false) {
+    const from = scene
     past = await api.past().catch(() => past)
-    if (!always && !all.commits && !asking.length) return false
+    if (scene !== from || (!always && !all.commits && !asking.length)) return false // they left while it looked
     reviewing = true
     scene = 'welcome'
     return true
@@ -228,6 +235,92 @@
       data!.others = {}
       await review(true)
     })
+
+  /** The menu bar of a Mac: what needs a look, and the repos you worked in last. */
+  const bar = $derived.by(() => {
+    const orange = [240, 120, 50]
+    const choose = (repo: Repo) => accounts.map((a) => ({ id: `assign\n${repo.path}\n${a.id}`, text: a.label, color: rgb(a.color), chosen: a.id === repo.account }))
+    const lone = repos.filter((r) => !r.account && !r.problem)
+    const day = (repo: Repo) => Object.keys(commits[repo.path] ?? {}).sort().at(-1) ?? ''
+    const recent = repos.filter((r) => r.account && day(r)).sort((a, b) => day(b).localeCompare(day(a))).slice(0, 3)
+    const groups: BarItem[][] = [
+      [{ id: 'open', text: 'PushAs', note: t(all.fix || lone.length ? 'Something needs a look' : 'Every repo is in order') }],
+      [
+        ...(update ? [{ id: 'update', text: t('Update {version} is waiting', { version: update }) }] : []),
+        ...(all.fix ? [{ id: 'wrong', text: t('{commits} to fix', { commits: commitCount(all.fix) }), color: orange }] : []),
+        ...(lone.length > 3
+          ? [{ id: 'none', text: t('{repos} without an account', { repos: repoCount(lone.length) }), color: orange }]
+          : lone.map((r) => ({ id: '', text: t('{name} has no account', { name: r.name }), color: orange, items: choose(r) }))),
+      ],
+      recent.map((r) => {
+        const account = accounts.find((a) => a.id === r.account)!
+        return { id: '', text: r.name, note: account.label, color: rgb(account.color), items: choose(r) }
+      }),
+      [{ id: 'open', text: t('Open PushAs') }, { id: 'quit', text: t('Quit PushAs') }],
+    ]
+    return groups.filter((g) => g.length).flatMap((g, i) => (i ? [{ id: '' }, ...g] : g))
+  })
+
+  const record = $derived(records.find((r) => r.id === music.track)!)
+  const disc = $derived(press(record))
+  const song = $derived.by((): BarSong => {
+    const { name, color } = record
+    const { on, order, volume } = music
+    return {
+      name,
+      color: rgb(color),
+      on,
+      volume,
+      loudness: t('Volume'),
+      disc,
+      keys: [
+        { id: 'shuffle', label: t('Shuffle'), icon: 'shuffle', chosen: order === 'shuffle' },
+        { id: 'back', label: t('Previous record'), icon: 'backward.end.fill', chosen: false },
+        { id: 'play', label: on ? t('Stop the music') : t('Play music'), icon: on ? 'pause.circle.fill' : 'play.circle.fill', chosen: false },
+        { id: 'on', label: t('Next record'), icon: 'forward.end.fill', chosen: false },
+        { id: 'repeat', label: order === 'one' ? t('Repeat this record') : t('Repeat all records'), icon: order === 'one' ? 'repeat.1' : 'repeat', chosen: order !== 'shuffle' },
+      ],
+    }
+  })
+  const keys: Record<string, () => void> = {
+    shuffle: () => setOrder(music.order === 'shuffle' ? 'on' : 'shuffle'),
+    back: () => next(-1),
+    play: () => spin(),
+    on: () => next(1),
+    repeat: () => setOrder(music.order === 'on' ? 'one' : 'on'),
+  }
+
+  if (mac) {
+    $effect(() => {
+      const on = style.bar && past && accounts.length && repos.length
+      api.setBar(on ? bar : [], all.fix > 0, song).catch(() => {})
+    })
+    // Nobody looks at a closed window, so it can't wait for that.
+    $effect(() => {
+      if (!style.bar) return
+      const timer = setInterval(() => refresh().catch(() => {}), 300_000)
+      return () => clearInterval(timer)
+    })
+    listen<string>('bar', ({ payload }) => {
+      const [what, path, id] = payload.split('\n')
+      const repo = repos.find((r) => r.path === path)
+      if (what === 'look') refresh().catch(() => {})
+      else if (what === 'music') keys[path]()
+      else if (what === 'volume') +path !== music.volume && setMusicVolume(+path)
+      else if (what === 'update') install()
+      else if (what === 'assign') repo && repo.account !== id && assign([repo], id)
+      else if (what !== 'open') visit(what)
+    })
+  }
+
+  /** From the opening screen too, but not halfway the setup. */
+  function visit(next: string) {
+    if (reviewing) return reviewed(next)
+    if (!ready) return
+    filter = ''
+    show(next)
+    if (scene === 'welcome') enter()
+  }
 
   let answered = 0
   function claim(email: string, mine: boolean) {
@@ -456,11 +549,19 @@
     view = id
   }
 
+  /** The dark around a dialog covers the strip that moves the window, so it does that itself. */
+  function drag({ target, button, clientX: x, clientY: y }: PointerEvent) {
+    if (button || !(target instanceof HTMLDialogElement)) return
+    const box = target.getBoundingClientRect()
+    if (x < box.left || x > box.right || y < box.top || y > box.bottom) getCurrentWindow().startDragging().catch(() => {})
+  }
+
   /** Every key sounds when it goes in. The ones that stay in and the chart have a sound of their own. */
   function onpointerdown(event: PointerEvent) {
     document.documentElement.dataset.mouse = ''
     skip()
     unlock()
+    drag(event)
     if (!event.button && (event.target as Element).closest('button:enabled:not([role=switch], [aria-pressed], .days, .tick)')) play.press()
   }
 
@@ -491,8 +592,9 @@
         stranger={asking[0]}
         onclaim={claim}
         onreviewed={reviewed}
+        onrecheck={recheck}
         fine={!!past && repos.length > 0 && !repos.some((r) => r.problem)}
-        onshow={(next) => ((filter = ''), show(next), enter())}
+        onshow={visit}
         {accounts}
         {repos}
         account={joined}
@@ -536,6 +638,7 @@
         <h1>{view === 'none' ? t('Repos without an account') : view === 'wrong' ? t('Wrong account') : (accounts.find((a) => a.id === view)?.label ?? t('Repos'))}</h1>
         {#if view === 'wrong'}
           <span class="tally">{commitCount(all.fix + all.pushed)}{#if all.fix}, {t('{n} can be fixed', { n: all.fix.toLocaleString('en') })}{/if}</span>
+          <Recheck onrecheck={recheck} />
         {:else if missing && view !== 'none'}
           <button class="pill" onclick={() => show('none')}>{t('{n} without an account', { n: missing })}</button>
         {/if}
@@ -716,7 +819,6 @@
       onauto={() => (play.tap(), (automating = true))}
       onstorage={() => (play.tap(), (measuring = true))}
       onappearance={() => (play.tap(), (styling = true))}
-      oncheck={recheck}
       onhelp={() => (play.tap(), (helping = true))}
       onchanges={news}
     />
@@ -1375,6 +1477,13 @@
     color: var(--quiet);
   }
 
+  /* The search field needs the room more than its name. */
+  @media (max-width: 1000px) {
+    header :global(.recheck span) {
+      display: none;
+    }
+  }
+
   .split {
     display: flex;
     flex-wrap: wrap;
@@ -1555,6 +1664,11 @@
       padding: 0 0 12px;
     }
 
+    header .field {
+      flex: 1 1 110px;
+      max-width: 200px;
+    }
+
     h1 {
       padding-left: 4px;
     }
@@ -1615,6 +1729,7 @@
 
     /* Leaves room beside it for the assign menu, on a second line. */
     header .field {
+      max-width: none;
       flex: 1 1 calc(100% - 176px);
       margin: 0;
     }

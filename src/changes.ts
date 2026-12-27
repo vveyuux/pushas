@@ -11,12 +11,15 @@ export const changes: Version[] = [
     new: [
       { en: 'PushAs looks through every commit you ever made, not just the last month, and tells you how many have the wrong account. It says how many you can still fix, and how many are already pushed.', th: 'PushAs ตรวจทุก commit ที่คุณเคยทำ ไม่ใช่แค่เดือนล่าสุด แล้วบอกว่าผิด account กี่อัน ยังแก้ได้กี่อัน และ push ไปแล้วกี่อัน' },
       { en: 'If it finds your name with an email it does not know, like an old one, it asks if that is you.', th: 'ถ้าเจอชื่อคุณคู่กับอีเมลที่ไม่รู้จัก เช่น อีเมลเก่า จะถามก่อนว่าใช่คุณไหม' },
-      { en: '“Check every commit” in Settings does it again, and lets you change your answers.', th: 'กด “ตรวจทุก commit” ในการตั้งค่าเพื่อตรวจใหม่ หรือเปลี่ยนคำตอบเดิม' },
+      { en: '“Check every commit”, under Wrong account or on the opening screen, does it again, and lets you change your answers.', th: 'กด “ตรวจทุก commit” ในหน้าผิด account หรือหน้าเปิดเพื่อตรวจใหม่ หรือเปลี่ยนคำตอบเดิม' },
+      { en: 'On a Mac, PushAs is in the menu bar. A dot turns orange while a wrong commit can still be fixed, and you can change the account of a repo right there. It has the buttons of the record player too. It stays when you close the window, and so does the music. Turn it off in Appearance.', th: 'บน Mac มี PushAs อยู่บนแถบเมนู จุดเป็นสีส้มเมื่อมี commit ผิดที่ยังแก้ได้ และเปลี่ยน account ของ repo จากตรงนั้นได้เลย มีปุ่มคุมเพลงด้วย ปิดหน้าต่างแล้วก็ยังอยู่ เพลงก็เล่นต่อ ปิดได้ในหน้าตา' },
     ],
     better: [
       { en: 'Wrong account lists every repo with a wrong commit, however old, with how many can be fixed. Press that number to open the git graph.', th: 'หน้าผิด account โชว์ทุก repo ที่มี commit ผิด ไม่ว่าเก่าแค่ไหน พร้อมจำนวนที่แก้ได้ กดที่จำนวนเพื่อเปิด git graph' },
+      { en: '“Change app color with each song” is now a key on the record player. It lights up in the color of the record.', th: '“เปลี่ยนสีแอปตามเพลง” ย้ายไปเป็นปุ่มไฟบนเครื่องเล่นแผ่น กดแล้วไฟติดเป็นสีของแผ่น' },
       { en: 'The opening screen only counts wrong commits you can still fix.', th: 'หน้าเปิดแอปนับเฉพาะ commit ผิดที่ยังแก้ได้' },
     ],
+    fixed: [{ en: "The window couldn't be moved while a dialog was open. Now drag the dark around it.", th: 'ลากหน้าต่างไม่ได้ตอนมีกล่องเปิดอยู่ ตอนนี้จับพื้นที่มืดรอบกล่องแล้วลากได้เลย' }],
   },
   {
     version: '0.5.1',

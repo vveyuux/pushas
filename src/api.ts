@@ -80,6 +80,12 @@ export type Change = { path: string; added: number | null; removed: number | nul
 /** Commits with a wrong email that aren't pushed. `signed` is how many lose their signature when they are fixed. */
 export type Fixable = { ids: string[]; signed: number; submodule: boolean }
 
+/** A row in the menu bar of a Mac. Without a text it is a line. */
+export type BarItem = { id: string; text?: string; note?: string; color?: number[]; chosen?: boolean; items?: BarItem[] }
+
+/** The record on the player and its five buttons, for the menu bar. An icon is the name of an SF Symbol. */
+export type BarSong = { name: string; color: number[]; on: boolean; volume: number; loudness: string; disc: [string, string]; keys: { id: string; label: string; icon: string; chosen: boolean }[] }
+
 export const api = {
   load: () => invoke<Snapshot>('load'),
   commits: (days: number) => invoke<Commits>('commits', { days }),
@@ -98,6 +104,8 @@ export const api = {
   addRepos: (paths: string[]) => invoke<void>('add_repos', { paths }),
   measure: (path: string) => invoke<Size>('measure', { path }),
   setIcon: (png: number[]) => invoke<void>('set_icon', { png }),
+  /** Without items it leaves the menu bar. */
+  setBar: (items: BarItem[], alert: boolean, song: BarSong) => invoke<void>('set_bar', { items, alert, song }),
   removeRepo: (path: string) => invoke<void>('remove_repo', { path }),
   assign: (paths: string[], account: string | null) => invoke<void>('assign', { paths, account }),
   setFolder: (path: string, account: string | null) => invoke<void>('set_folder', { path, account }),

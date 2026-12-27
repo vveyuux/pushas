@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
-  import { bead } from './gloss'
+  import { bead, rgb } from './gloss'
   import { spell } from './glyphs'
   import { t } from './i18n.svelte'
   import { isDark } from './theme.svelte'
@@ -31,14 +31,6 @@
     const word = spell(text)
     word.dots.sort((a, b) => a.column - b.column || a.row - b.row)
     return word
-  }
-
-  /** Any CSS color as numbers, so it can fade. */
-  const probe = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!
-  function rgb(color: string) {
-    probe.fillStyle = color
-    probe.fillRect(0, 0, 1, 1)
-    return [...probe.getImageData(0, 0, 1, 1).data.slice(0, 3)] as Rgb
   }
 
   const name = $derived(sorted(first))
