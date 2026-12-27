@@ -6,6 +6,13 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.5.3',
+    day: '2026-12-27',
+    new: [{ en: 'The menu bar of a Mac shows the version, and can check for updates.', th: 'แถบเมนูบน Mac บอกเลขเวอร์ชัน และกดเช็คอัปเดตได้' }],
+    better: [{ en: 'Long repo names no longer make that menu wider.', th: 'ชื่อ repo ยาวๆ ไม่ทำให้เมนูนั้นกว้างขึ้นแล้ว' }],
+    fixed: [{ en: 'Wrong account said how many commits are already pushed, but not which. Press the number and the git graph opens at the first of them, however old.', th: 'หน้าผิด account บอกแค่ว่า push ไปแล้วกี่อัน แต่ไม่บอกว่าอันไหน ตอนนี้กดที่จำนวนแล้ว git graph จะเปิดที่ commit ผิดอันแรกเลย ไม่ว่าเก่าแค่ไหน' }],
+  },
+  {
     version: '0.5.2',
     day: '2026-12-27',
     new: [

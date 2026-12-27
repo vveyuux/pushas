@@ -104,7 +104,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         "Choosing an account changes the commits you make from now on. To fix older ones, open the repo's git graph and press Fix. It only shows when there are commits with the wrong email that you haven't pushed.",
         "Fixing puts the right name and email on them. The message, the dates and your files stay the same, but the commits get new IDs. Commits that are already pushed stay, because teammates may have them. To go back, `git reflog main` still lists the old ones.",
-        'PushAs looks through every commit you ever made once, and again when you press Check every commit, under Wrong account or on the opening screen. If it finds your name with an email it does not know, it asks if that is you. A commit is wrong when its email is not the one of the account its repo has now, so changing the account of an old repo makes its old commits count as wrong.',
+        'PushAs looks through every commit you ever made once, and again when you press Check every commit, under Wrong account or on the opening screen. If it finds your name with an email it does not know, it asks if that is you. Press a number under Wrong account to see those commits in the git graph. A commit is wrong when its email is not the one of the account its repo has now, so changing the account of an old repo makes its old commits count as wrong.',
       ],
     },
     {
@@ -251,7 +251,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'การเลือก account มีผลกับ commit ใหม่เท่านั้น ถ้าจะแก้ของเก่า ให้เปิด git graph ของ repo นั้นแล้วกดปุ่มแก้ ปุ่มนี้ขึ้นเฉพาะตอนมี commit ที่อีเมลผิดและยังไม่ได้ push',
         'ชื่อกับอีเมลจะเปลี่ยนเป็นของ account ที่ถูก ส่วนข้อความ วันที่ และไฟล์เหมือนเดิม แต่ commit จะได้ ID ใหม่ อันที่ push ไปแล้วจะไม่แก้ เพราะคนอื่นอาจดึงไปแล้ว ถ้าอยากย้อนกลับ `git reflog main` ยังมี commit เก่าอยู่',
-        'PushAs ตรวจทุก commit ที่คุณเคยทำให้หนึ่งครั้ง อยากตรวจใหม่ให้กด ตรวจทุก commit ในหน้าผิด account หรือหน้าเปิด ถ้าเจอชื่อคุณคู่กับอีเมลที่ไม่รู้จัก จะถามก่อนว่าใช่คุณไหม commit จะนับว่าผิดเมื่ออีเมลไม่ตรงกับ account ที่ repo ใช้อยู่ตอนนี้ ถ้าเปลี่ยน account ของ repo เก่า commit เดิมใน repo นั้นจึงนับเป็นผิดด้วย',
+        'PushAs ตรวจทุก commit ที่คุณเคยทำให้หนึ่งครั้ง อยากตรวจใหม่ให้กด ตรวจทุก commit ในหน้าผิด account หรือหน้าเปิด ถ้าเจอชื่อคุณคู่กับอีเมลที่ไม่รู้จัก จะถามก่อนว่าใช่คุณไหม กดที่จำนวนในหน้าผิด account เพื่อดู commit พวกนั้นใน git graph ได้ ส่วน commit จะนับว่าผิดเมื่ออีเมลไม่ตรงกับ account ที่ repo ใช้อยู่ตอนนี้ ถ้าเปลี่ยน account ของ repo เก่า commit เดิมใน repo นั้นจึงนับเป็นผิดด้วย',
       ],
     },
     {

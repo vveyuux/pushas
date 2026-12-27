@@ -32,7 +32,7 @@
   import { changes } from './changes'
   import { api, type Account, type BarItem, type BarSong, type Commits, type Folder as Found, type Past, type Repo, type Snapshot } from './api'
   import { hues, paint, read } from './color'
-  import { press, rgb } from './gloss'
+  import { fit, press, rgb } from './gloss'
   import { short } from './glyphs'
   import { keyPage, place } from './hosts'
   import { answer, commitCount, language, repoCount, t } from './i18n.svelte'
@@ -53,6 +53,7 @@
   let listening = $state(false) // the records
   let helping = $state(false)
   let reading = $state(false) // what's new
+  let checks = $state(0) // how often the menu bar asked for an update meanwhile
   let automating = $state(false)
   let update = $state('') // the version that is ready
   let updating = $state(false)
@@ -61,7 +62,7 @@
   let messages = $state<{ id: number; text: string; bad: boolean; about?: Account }[]>([]) // the last one is the newest
   let checking = $state<string[]>([]) // the accounts being checked
   let scanning = $state(false)
-  let graphing = $state<{ repo: Repo; day?: string }>()
+  let graphing = $state<{ repo: Repo; day?: string; wrong?: number }>()
   let year = $state(localStorage.getItem('span') === 'year')
   let filterBox = $state<HTMLInputElement>()
   type Layout = 'rows' | 'cards' | 'owners'
@@ -244,19 +245,22 @@
     const day = (repo: Repo) => Object.keys(commits[repo.path] ?? {}).sort().at(-1) ?? ''
     const recent = repos.filter((r) => r.account && day(r)).sort((a, b) => day(b).localeCompare(day(a))).slice(0, 3)
     const groups: BarItem[][] = [
-      [{ id: 'open', text: 'PushAs', note: t(all.fix || lone.length ? 'Something needs a look' : 'Every repo is in order') }],
+      [{ id: 'open', text: `PushAs ${changes[0].version}`, note: t(all.fix || lone.length ? 'Something needs a look' : 'Every repo is in order') }],
       [
         ...(update ? [{ id: 'update', text: t('Update {version} is waiting', { version: update }) }] : []),
         ...(all.fix ? [{ id: 'wrong', text: t('{commits} to fix', { commits: commitCount(all.fix) }), color: orange }] : []),
         ...(lone.length > 3
           ? [{ id: 'none', text: t('{repos} without an account', { repos: repoCount(lone.length) }), color: orange }]
-          : lone.map((r) => ({ id: '', text: t('{name} has no account', { name: r.name }), color: orange, items: choose(r) }))),
+          : lone.map((r) => {
+              const text = t('{name} has no account', { name: r.name })
+              return { id: '', ...(fit(text) === text ? { text } : { text: fit(r.name), note: t('No account') }), color: orange, items: choose(r) }
+            })),
       ],
       recent.map((r) => {
         const account = accounts.find((a) => a.id === r.account)!
-        return { id: '', text: r.name, note: account.label, color: rgb(account.color), items: choose(r) }
+        return { id: '', text: fit(r.name), note: fit(account.label, 11), color: rgb(account.color), items: choose(r) }
       }),
-      [{ id: 'open', text: t('Open PushAs') }, { id: 'quit', text: t('Quit PushAs') }],
+      [...(update ? [] : [{ id: 'check', text: `${t('Check for updates')}…` }]), { id: 'quit', text: t('Quit PushAs') }],
     ]
     return groups.filter((g) => g.length).flatMap((g, i) => (i ? [{ id: '' }, ...g] : g))
   })
@@ -308,6 +312,7 @@
       else if (what === 'music') keys[path]()
       else if (what === 'volume') +path !== music.volume && setMusicVolume(+path)
       else if (what === 'update') install()
+      else if (what === 'check') (reading = true), checks++
       else if (what === 'assign') repo && repo.account !== id && assign([repo], id)
       else if (what !== 'open') visit(what)
     })
@@ -320,6 +325,13 @@
     filter = ''
     show(next)
     if (scene === 'welcome') enter()
+  }
+
+  /** Under Wrong account it goes straight to those commits. */
+  function openGraph(repo: Repo) {
+    play.tap()
+    const { fix, pushed } = (view === 'wrong' && all.wrong[repo.path]) || { fix: 0, pushed: 0 }
+    graphing = { repo, wrong: fix + pushed }
   }
 
   let answered = 0
@@ -699,8 +711,8 @@
                   {#if view === 'wrong' && all.wrong[repo.path]}
                     {const { fix, pushed } = $derived(all.wrong[repo.path])}
                     <span class="split">
-                      {#if fix}<button class="more" onclick={() => (play.tap(), (graphing = { repo }))}>{t('{n} can be fixed', { n: fix.toLocaleString('en') })}</button>{/if}
-                      {#if pushed}<span>{t('{n} already pushed', { n: pushed.toLocaleString('en') })}</span>{/if}
+                      {#if fix}<button class="more" onclick={() => openGraph(repo)}>{t('{n} can be fixed', { n: fix.toLocaleString('en') })}</button>{/if}
+                      {#if pushed}<button class="more pushed" onclick={() => openGraph(repo)}>{t('{n} already pushed', { n: pushed.toLocaleString('en') })}</button>{/if}
                     </span>
                   {/if}
                   {#if repo.problem}
@@ -727,7 +739,7 @@
                 <button class="tool remove" aria-label={t('Remove {name} from the list', { name: repo.name })} title={t('Remove from list')} onclick={() => removeRepo(repo)}>
                   <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
                 </button>
-                <button class="graph" aria-label={t('Git graph of {name}', { name: repo.name })} title={t('Git graph')} onclick={() => (play.tap(), (graphing = { repo }))}>
+                <button class="graph" aria-label={t('Git graph of {name}', { name: repo.name })} title={t('Git graph')} onclick={() => openGraph(repo)}>
                   <span class="film"><Tape days={commits[repo.path]} {account} {accounts} /></span>
                   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-7 1.4-7 3.6" /><circle cx="4.5" cy="3.5" r="1.7" /><circle cx="4.5" cy="12.5" r="1.7" /><circle cx="11.5" cy="5.5" r="1.7" /></svg>
                 </button>
@@ -843,7 +855,7 @@
 </div>
 
 {#if reading}
-  <ChangesDialog {update} oncheck={findUpdate} oninstall={() => ((reading = false), install())} onclose={() => (reading = false)} />
+  <ChangesDialog {update} {checks} oncheck={findUpdate} oninstall={() => ((reading = false), install())} onclose={() => ((reading = false), (checks = 0))} />
 {/if}
 
 {#if automating && data}
@@ -1499,6 +1511,11 @@
   .split .more {
     color: var(--alert-text);
     font-size: inherit;
+  }
+
+  .split .pushed {
+    color: inherit;
+    font-weight: inherit;
   }
 
   .problem {

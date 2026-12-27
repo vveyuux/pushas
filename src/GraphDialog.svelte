@@ -12,15 +12,16 @@
   import Segments from './Segments.svelte'
   import { play } from './sound.svelte'
 
-  /** Every branch of a repo, one color each. Opened from a day, it starts at that day's commits. */
+  /** Every branch of a repo, one color each. Opened from a day, it starts at that day's commits. With `wrong`, the number of commits from the wrong account, it starts at those. */
   let {
     repo,
     day,
+    wrong = 0,
     accounts,
     mine,
     onfixed,
     onclose,
-  }: { repo: Repo; day?: string; accounts: Account[]; mine: Set<string>; onfixed: () => void; onclose: () => void } = $props()
+  }: { repo: Repo; day?: string; wrong?: number; accounts: Account[]; mine: Set<string>; onfixed: () => void; onclose: () => void } = $props()
 
   type Only = 'mine' | 'wrong' | 'plain'
   const ROW = 36
@@ -231,13 +232,15 @@
     }
     hunting = false
   }
-  $effect(() => () => (hunting = false)) // closed
+  let closed = false
+  $effect(() => () => ((closed = true), (hunting = false)))
 
   onMount(async () => {
-    const find = () => (day ? commits.findIndex((c, i) => c.day === day && keys[i] !== 'other') : commits.findIndex((c) => c.id === head))
+    const find = () => (wrong ? keys.indexOf('wrong') : day ? commits.findIndex((c, i) => c.day === day && keys[i] !== 'other') : commits.findIndex((c) => c.id === head))
+    only.wrong = wrong > 0
     try {
       await load()
-      while (day && more && find() < 0 && commits.at(-1)!.day >= day) await load()
+      while (more && find() < 0 && (wrong || (day && commits.at(-1)!.day >= day))) await load()
     } catch (e) {
       error = answer(String(e))
       return
@@ -252,6 +255,8 @@
     api.fixable(repo.path).then((found) => (fixable = found), () => {})
     await reading
     if (words.length) seekFrom(start)
+    // The rest of them, so the count is right.
+    while (!closed && more && keys.filter((k) => k === 'wrong').length < wrong && (await loadOlder())) await reading
   })
 
   function pick(row: number) {

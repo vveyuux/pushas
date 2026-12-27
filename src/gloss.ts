@@ -77,3 +77,16 @@ export function press({ color, label }: Pick<Record, 'color' | 'label'>): [strin
     }),
   ]
 }
+
+let ruler: CanvasRenderingContext2D
+/** Cut in the middle until it is as wide as the menu of the menu bar has room for: names that look alike often differ at the end. */
+export function fit(text: string, size = 13) {
+  ruler ??= document.createElement('canvas').getContext('2d')!
+  ruler.font = `${size}px -apple-system`
+  const wide = (s: string) => ruler.measureText(s).width
+  const signs = [...text]
+  let keep = signs.length
+  let short = text
+  while (wide(short) > 164 && keep > 2) short = `${signs.slice(0, Math.ceil(--keep / 2)).join('')}…${signs.slice(-Math.floor(keep / 2)).join('')}`
+  return short
+}

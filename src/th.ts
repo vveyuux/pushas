@@ -266,7 +266,6 @@ export const th = {
   "A dot turns orange while a wrong commit isn't pushed yet, also when this window is closed.": 'จุดเป็นสีส้มเมื่อมี commit ผิดที่ยังไม่ push แม้ปิดหน้าต่างนี้แล้ว',
   'Something needs a look': 'มีอะไรให้ดู',
   '{name} has no account': '{name} ยังไม่มี account',
-  'Open PushAs': 'เปิด PushAs',
   'Quit PushAs': 'ออกจาก PushAs',
 
   // Every commit you ever made

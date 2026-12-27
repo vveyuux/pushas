@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { changes } from './changes'
   import { language, t } from './i18n.svelte'
   import { leave } from './leave'
   import Letter from './Letter.svelte'
   import { play } from './sound.svelte'
 
-  /** `update` is the version that can be installed, empty when there is none. */
-  let { update, oncheck, oninstall, onclose }: { update: string; oncheck: () => Promise<string>; oninstall: () => void; onclose: () => void } =
+  /** `update` is the version that can be installed, empty when there is none. It checks by itself when `checks` goes up. */
+  let { update, checks, oncheck, oninstall, onclose }: { update: string; checks: number; oncheck: () => Promise<string>; oninstall: () => void; onclose: () => void } =
     $props()
 
   let checking = $state(false)
@@ -24,6 +25,9 @@
     }
     checking = false
   }
+  $effect(() => {
+    if (checks) untrack(check)
+  })
 
   let list: HTMLElement
   let at = $state(0) // the version being read, shown in dots
