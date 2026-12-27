@@ -39,6 +39,8 @@ export type Snapshot = {
   folders: Record<string, string>
   /** Git refuses commits in repos without an account. */
   guard: boolean
+  /** Emails no account has, and if you said they are yours. */
+  others: Record<string, boolean>
   keys: string[]
   default_name: string
   default_email: string
@@ -53,6 +55,9 @@ export type Folder = { path: string; name: string; repos: { path: string; name: 
 
 /** Repo path to local date to how many commits you made that day, by email. */
 export type Commits = Record<string, Record<string, Record<string, number>>>
+
+/** Repo path to email to how many commits you ever made, and how many of those can still be fixed. */
+export type Past = Record<string, Record<string, [number, number]>>
 
 /** `day` and `time` are local, `refs` are the full names of its branches and tags. */
 export type Commit = {
@@ -78,6 +83,8 @@ export type Fixable = { ids: string[]; signed: number; submodule: boolean }
 export const api = {
   load: () => invoke<Snapshot>('load'),
   commits: (days: number) => invoke<Commits>('commits', { days }),
+  past: () => invoke<Past>('past'),
+  setEmails: (emails: Record<string, boolean>) => invoke<void>('set_emails', { emails }),
   commitsOn: (day: string) => invoke<Record<string, Commit[]>>('commits_on', { day }),
   /** Up to 3000 commits after the first `skip`, and what else they say. */
   graph: (path: string, skip: number) => invoke<Commit[]>('graph', { path, skip }),

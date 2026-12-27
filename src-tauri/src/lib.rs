@@ -4,7 +4,7 @@ mod glide;
 mod store;
 
 use fix::Fixable;
-use store::{Account, Commit, Commits, Detail, Folder, Size, Snapshot, Store, Text};
+use store::{Account, Commit, Commits, Detail, Folder, Past, Size, Snapshot, Store, Text};
 use std::collections::BTreeMap;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -20,6 +20,16 @@ fn load(store: State<Store>) -> Reply<Snapshot> {
 #[tauri::command(async)]
 fn commits(store: State<Store>, days: u32) -> Reply<Commits> {
     store.commits(days)
+}
+
+#[tauri::command(async)]
+fn past(store: State<Store>) -> Reply<Past> {
+    store.past()
+}
+
+#[tauri::command(async)]
+fn set_emails(store: State<Store>, emails: BTreeMap<String, bool>) -> Reply<()> {
+    store.set_emails(emails)
 }
 
 #[tauri::command(async)]
@@ -188,6 +198,8 @@ pub fn run() {
             load,
             commits,
             commits_on,
+            past,
+            set_emails,
             graph,
             texts,
             detail,

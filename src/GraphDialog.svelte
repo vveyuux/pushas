@@ -17,10 +17,10 @@
     repo,
     day,
     accounts,
-    email,
+    mine,
     onfixed,
     onclose,
-  }: { repo: Repo; day?: string; accounts: Account[]; email: string; onfixed: () => void; onclose: () => void } = $props()
+  }: { repo: Repo; day?: string; accounts: Account[]; mine: Set<string>; onfixed: () => void; onclose: () => void } = $props()
 
   type Only = 'mine' | 'wrong' | 'plain'
   const ROW = 36
@@ -55,7 +55,6 @@
   let detail = $state.raw<{ id: string; body: string; files: Change[] }>()
 
   const account = $derived(accounts.find((a) => a.id === repo.account))
-  const mine = $derived(new Set([email, ...accounts.map((a) => a.email)].map((e) => e.toLowerCase())))
   const head = $derived(all?.find((c) => c.refs.startsWith('HEAD'))?.id)
   const own = $derived(all && head ? history(all, head) : [])
   const commits = $derived(scope === 'head' ? own : (all ?? []))

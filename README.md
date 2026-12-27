@@ -68,6 +68,8 @@ The dots in the main window are your commits, one column per day, in the color o
 
 Press a repo's dots for its git graph, with one color per branch. Search it by message, person, day, branch, commit ID or file name. If you haven't pushed the wrong commits yet, **Fix** puts the right name and email on them. The messages, dates and files stay the same, and the commits get new IDs.
 
+The first time, PushAs looks through every commit you ever made and tells you how many have the wrong account. It also asks about emails it doesn't know that come with your name.
+
 <div align="center">
 
 <picture>

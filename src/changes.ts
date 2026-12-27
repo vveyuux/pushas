@@ -6,6 +6,19 @@ export type Version = { version: string; day: string; new?: Line[]; better?: Lin
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.5.2',
+    day: '2026-12-27',
+    new: [
+      { en: 'PushAs looks through every commit you ever made, not just the last month, and tells you how many have the wrong account. It says how many you can still fix, and how many are already pushed.', th: 'PushAs ตรวจทุก commit ที่คุณเคยทำ ไม่ใช่แค่เดือนล่าสุด แล้วบอกว่าผิด account กี่อัน ยังแก้ได้กี่อัน และ push ไปแล้วกี่อัน' },
+      { en: 'If it finds your name with an email it does not know, like an old one, it asks if that is you.', th: 'ถ้าเจอชื่อคุณคู่กับอีเมลที่ไม่รู้จัก เช่น อีเมลเก่า จะถามก่อนว่าใช่คุณไหม' },
+      { en: '“Check every commit” in Settings does it again, and lets you change your answers.', th: 'กด “ตรวจทุก commit” ในการตั้งค่าเพื่อตรวจใหม่ หรือเปลี่ยนคำตอบเดิม' },
+    ],
+    better: [
+      { en: 'Wrong account lists every repo with a wrong commit, however old, with how many can be fixed. Press that number to open the git graph.', th: 'หน้าผิด account โชว์ทุก repo ที่มี commit ผิด ไม่ว่าเก่าแค่ไหน พร้อมจำนวนที่แก้ได้ กดที่จำนวนเพื่อเปิด git graph' },
+      { en: 'The opening screen only counts wrong commits you can still fix.', th: 'หน้าเปิดแอปนับเฉพาะ commit ผิดที่ยังแก้ได้' },
+    ],
+  },
+  {
     version: '0.5.1',
     day: '2026-12-26',
     new: [

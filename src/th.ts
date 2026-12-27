@@ -259,7 +259,21 @@ export const th = {
   'Go to your repos': 'ไปที่ repo ของคุณ',
   '{repos} without an account': '{repos} ยังไม่มี account',
   '{commits} from the wrong account': '{commits} ผิด account',
+  '{commits} to fix': 'แก้ได้ {commits}',
   'Every repo is in order': 'ทุก repo เรียบร้อยดี',
+
+  // Every commit you ever made
+  'Check every commit': 'ตรวจทุก commit',
+  '{commits} by {email}': '{commits} จาก {email}',
+  'They have your name, but none of your accounts use this email.': 'ชื่อเดียวกับคุณ แต่อีเมลนี้ไม่อยู่ใน account ไหนเลย',
+  'Not mine': 'ไม่ใช่ของฉัน',
+  'Yes, mine': 'ของฉันเอง',
+  'In {repos}, since your very first commit.': 'อยู่ใน {repos} นับตั้งแต่ commit แรกของคุณ',
+  '{n} can be fixed': 'แก้ได้ {n}',
+  '{n} already pushed': 'push ไปแล้ว {n}',
+  'Show them': 'ดู commit ที่ผิด',
+  'Every commit has the right account': 'ทุก commit ถูก account',
+  'Checked {commits} in {repos}.': 'ตรวจแล้ว {commits} ใน {repos}',
 
   // The setup on the first open
   'Step {n} of {total}': 'ขั้นที่ {n} จาก {total}',

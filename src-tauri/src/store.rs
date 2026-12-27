@@ -19,6 +19,8 @@ const GRAPH: [&str; 7] = ["-n3000", "--date-order", "--branches", "--remotes", "
 pub type Res<T> = Result<T, String>;
 /// Repo path to local day to email to how many.
 pub type Commits = BTreeMap<String, BTreeMap<String, BTreeMap<String, u32>>>;
+/// Repo path to email to how many commits, and how many of those `fix` can still change.
+pub type Past = BTreeMap<String, BTreeMap<String, (u32, u32)>>;
 
 #[derive(Serialize)]
 pub struct Commit {
@@ -102,13 +104,17 @@ struct Saved {
     /// Git refuses commits in repos without an account.
     #[serde(default)]
     guard: bool,
+    /// Emails no account has, and if the user said they are theirs.
+    #[serde(default)]
+    others: BTreeMap<String, bool>,
 }
 
 impl Saved {
     /// Every email you commit with, in lowercase.
     fn emails(&self) -> Vec<String> {
         let accounts = self.accounts.iter().map(|a| a.email.to_lowercase());
-        accounts.chain([global("user.email").to_lowercase()]).collect()
+        let others = self.others.iter().filter(|(_, mine)| **mine).map(|(email, _)| email.clone());
+        accounts.chain([global("user.email").to_lowercase()]).chain(others).collect()
     }
 
     /// The account of the closest folder around a repo that has one.
@@ -168,6 +174,7 @@ pub struct Snapshot {
     accounts: Vec<AccountView>,
     folders: BTreeMap<String, String>,
     guard: bool,
+    others: BTreeMap<String, bool>,
     repos: Vec<Repo>,
     keys: Vec<String>,
     default_name: String,
@@ -231,6 +238,7 @@ impl Store {
             dir: self.dir.clone(),
             folders: saved.folders.clone(),
             guard: saved.guard,
+            others: saved.others.clone(),
             accounts: saved
                 .accounts
                 .iter()
@@ -270,6 +278,45 @@ impl Store {
             days
         });
         Ok(saved.repos.into_iter().zip(counts).collect())
+    }
+
+    /// Every commit with one of your emails, or with only your name, so the app can ask if that email is yours.
+    /// shortcut: reads it all every time, 0.7 s for 200,000 commits. Keep the counts per branch tip when that is too slow.
+    pub fn past(&self) -> Res<Past> {
+        let saved = self.read()?;
+        let mine = saved.emails();
+        let names = saved.accounts.iter().map(|a| a.name.clone()).chain([global("user.name")]);
+        let names: Vec<_> = names.map(|n| n.trim().to_lowercase()).filter(|n| !n.is_empty()).collect();
+        let counts = in_parallel(&saved.repos, |path| {
+            let read = |range: &[&str]| {
+                let args = ["log", "--no-show-signature", "--format=%ae%x1f%an", "--branches"];
+                let log = git(Some(path), &[&args, range].concat()).unwrap_or_default().to_lowercase();
+                let yours = |line: &str| {
+                    let (email, name) = line.split_once('\x1f')?;
+                    // GitHub's private addresses belong to an account already, there is nothing to ask.
+                    let ask = !email.is_empty() && !email.contains("@users.noreply.") && names.iter().any(|n| n == name.trim());
+                    (ask || mine.iter().any(|m| m == email)).then(|| email.to_string())
+                };
+                log.lines().filter_map(yours).collect::<Vec<_>>()
+            };
+            let mut emails = BTreeMap::<String, (u32, u32)>::new();
+            for email in read(&[]) {
+                emails.entry(email).or_default().0 += 1;
+            }
+            for email in read(&["--not", "--remotes", "--tags"]) {
+                emails.entry(email).or_default().1 += 1;
+            }
+            emails
+        });
+        Ok(saved.repos.into_iter().zip(counts).collect())
+    }
+
+    /// Which emails without an account the user said are theirs, or not.
+    pub fn set_emails(&self, emails: BTreeMap<String, bool>) -> Res<()> {
+        self.update(|saved| {
+            saved.others = emails;
+            Ok(())
+        })
     }
 
     /// The commits that `commits` counted on one day, newest first.
@@ -1261,6 +1308,34 @@ mod tests {
         }
         let day = f.store.commits(31).unwrap().remove(&f.repo).unwrap().into_values().next().unwrap();
         assert_eq!(day, BTreeMap::from([("work@example.com".into(), 2), ("home@example.com".into(), 1)]));
+    }
+
+    #[test]
+    fn all_commits_ever_with_your_email_or_name() {
+        let f = fixture("past");
+        let work = f.store.save_account(account("work")).unwrap();
+        f.store.assign(&[f.repo.clone()], Some(&work)).unwrap();
+        assert!(f.store.past().unwrap()[&f.repo].is_empty());
+        let commit = |author: &str| {
+            let (date, author) = ("--date=2001-01-01T12:00", format!("--author={author}"));
+            git(Some(&f.repo), &["commit", "-q", "--allow-empty", "-m", "x", date, &author]).unwrap();
+        };
+        commit("x <Work@example.com>");
+        commit("Work name <old@example.com>");
+        commit("me <me@example.com>"); // the global email
+        git(Some(&f.repo), &["update-ref", "refs/remotes/origin/main", "HEAD"]).unwrap();
+        commit("Work name <old@example.com>");
+        commit("Work name <1+w@users.noreply.github.com>");
+        commit("x <teammate@example.com>");
+        let counts = |list: &[(&str, (u32, u32))]| list.iter().map(|(who, n)| (format!("{who}@example.com"), *n)).collect();
+        assert_eq!(f.store.past().unwrap()[&f.repo], counts(&[("me", (1, 0)), ("old", (2, 1)), ("work", (1, 0))]));
+
+        // Once it's yours, it is wrong here and can be fixed.
+        assert!(f.store.fixable(&f.repo).unwrap().ids.is_empty());
+        f.store.set_emails(BTreeMap::from([("old@example.com".into(), true)])).unwrap();
+        assert_eq!(f.store.fixable(&f.repo).unwrap().ids.len(), 1);
+        f.store.set_emails(BTreeMap::from([("old@example.com".into(), false)])).unwrap();
+        assert!(f.store.fixable(&f.repo).unwrap().ids.is_empty());
     }
 
     #[test]

@@ -58,7 +58,7 @@ export const help: Record<Language, Topic[]> = {
       id: 'orange',
       name: 'Dots and colors',
       text: [
-        'Each column is a day and the dots are your commits, in the color of the account. If your busiest day is too tall to fit, one dot stands for a few commits. Orange always means something is worth a look: a commit made with another of your emails, a repo without an account, or an email you have not confirmed. The opening screen counts the first two under its button, press one to go straight to those repos.',
+        'Each column is a day and the dots are your commits, in the color of the account. If your busiest day is too tall to fit, one dot stands for a few commits. Orange always means something is worth a look: a commit made with another of your emails, a repo without an account, or an email you have not confirmed. The opening screen counts repos without an account and commits you can still fix, press one to go straight to those repos.',
         'In the list, each repo has the same dots for its own last 30 days, up to four a day. Under the chart are the accounts with the most commits. +3 means there are three more, point at it to see them. Click a name to list only its repos and keep its dots lit. Click it again to go back. The big number counts the commits of what you are looking at: a day, an account, or all of them.',
         "Year shows one square per day, in the color of the account you used most. An orange mark means some commits that day were wrong. Click a day in either view to see its repos and commits. Teammates' commits are not counted.",
       ],
@@ -104,6 +104,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         "Choosing an account changes the commits you make from now on. To fix older ones, open the repo's git graph and press Fix. It only shows when there are commits with the wrong email that you haven't pushed.",
         "Fixing puts the right name and email on them. The message, the dates and your files stay the same, but the commits get new IDs. Commits that are already pushed stay, because teammates may have them. To go back, `git reflog main` still lists the old ones.",
+        'PushAs looks through every commit you ever made once, and again when you choose Check every commit in Settings. If it finds your name with an email it does not know, it asks if that is you. A commit is wrong when its email is not the one of the account its repo has now, so changing the account of an old repo makes its old commits count as wrong.',
       ],
     },
     {
@@ -204,7 +205,7 @@ export const help: Record<Language, Topic[]> = {
       id: 'orange',
       name: 'จุดและสี',
       text: [
-        'หนึ่งแถวตั้งคือหนึ่งวัน จุดคือ commit ของคุณตามสีของ account ถ้าวันที่ commit เยอะสุดสูงเกินกราฟ หนึ่งจุดจะแทนหลาย commit ส่วนสีส้มแปลว่าควรเข้าไปดูเสมอ เช่น commit ด้วยอีเมลอื่นของคุณ repo ที่ยังไม่มี account หรืออีเมลที่ยังไม่ได้ยืนยัน ใต้ปุ่มในหน้าเปิดแอปจะบอกจำนวนสองอย่างแรก กดแล้วไปที่ repo พวกนั้นได้เลย',
+        'หนึ่งแถวตั้งคือหนึ่งวัน จุดคือ commit ของคุณตามสีของ account ถ้าวันที่ commit เยอะสุดสูงเกินกราฟ หนึ่งจุดจะแทนหลาย commit ส่วนสีส้มแปลว่าควรเข้าไปดูเสมอ เช่น commit ด้วยอีเมลอื่นของคุณ repo ที่ยังไม่มี account หรืออีเมลที่ยังไม่ได้ยืนยัน ใต้ปุ่มในหน้าเปิดแอปจะบอกจำนวน repo ที่ยังไม่มี account กับ commit ที่ยังแก้ได้ กดแล้วไปที่ repo พวกนั้นได้เลย',
         'ในรายการ แต่ละ repo มีจุดของตัวเองแบบเดียวกัน ย้อนหลัง 30 วัน วันละไม่เกิน 4 จุด ใต้กราฟเป็นชื่อ account ที่ commit เยอะสุด ถ้าเห็น +3 แปลว่ายังมีอีก 3 ชื่อ ชี้เพื่อดูได้ กดที่ชื่อเพื่อดูเฉพาะ repo กับจุดของ account นั้น กดซ้ำเพื่อกลับ ตัวเลขใหญ่คือจำนวน commit ของสิ่งที่กำลังดู จะเป็นวันเดียว account เดียว หรือทั้งหมดก็ได้',
         'แบบทั้งปีมีวันละช่อง ใช้สีของ account ที่ commit เยอะสุด จุดส้มที่มุมแปลว่าวันนั้นมีบาง commit ผิด account กดที่วันไหนก็ได้ทั้งสองแบบ เพื่อดูว่าทำ repo ไหน commit อะไรบ้าง ส่วน commit ของคนอื่นไม่ถูกนับ',
       ],
@@ -250,6 +251,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'การเลือก account มีผลกับ commit ใหม่เท่านั้น ถ้าจะแก้ของเก่า ให้เปิด git graph ของ repo นั้นแล้วกดปุ่มแก้ ปุ่มนี้ขึ้นเฉพาะตอนมี commit ที่อีเมลผิดและยังไม่ได้ push',
         'ชื่อกับอีเมลจะเปลี่ยนเป็นของ account ที่ถูก ส่วนข้อความ วันที่ และไฟล์เหมือนเดิม แต่ commit จะได้ ID ใหม่ อันที่ push ไปแล้วจะไม่แก้ เพราะคนอื่นอาจดึงไปแล้ว ถ้าอยากย้อนกลับ `git reflog main` ยังมี commit เก่าอยู่',
+        'PushAs ตรวจทุก commit ที่คุณเคยทำให้หนึ่งครั้ง อยากตรวจใหม่ให้เลือก ตรวจทุก commit ในการตั้งค่า ถ้าเจอชื่อคุณคู่กับอีเมลที่ไม่รู้จัก จะถามก่อนว่าใช่คุณไหม commit จะนับว่าผิดเมื่ออีเมลไม่ตรงกับ account ที่ repo ใช้อยู่ตอนนี้ ถ้าเปลี่ยน account ของ repo เก่า commit เดิมใน repo นั้นจึงนับเป็นผิดด้วย',
       ],
     },
     {

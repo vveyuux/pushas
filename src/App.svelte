@@ -26,19 +26,19 @@
   import Tag from './Tag.svelte'
   import Tape from './Tape.svelte'
   import Toast from './Toast.svelte'
-  import { sortCommits, strays } from './activity'
+  import { sortCommits, strangers, tally } from './activity'
   import { changes } from './changes'
-  import { api, type Account, type Commits, type Folder as Found, type Repo, type Snapshot } from './api'
+  import { api, type Account, type Commits, type Folder as Found, type Past, type Repo, type Snapshot } from './api'
   import { hues, paint, read } from './color'
   import { short } from './glyphs'
   import { keyPage, place } from './hosts'
-  import { answer, language, repoCount, t } from './i18n.svelte'
+  import { answer, commitCount, language, repoCount, t } from './i18n.svelte'
   import { logos } from './logos'
   import { play, unlock } from './sound.svelte'
 
   let data = $state<Snapshot>()
   let commits = $state.raw<Commits>({})
-  let counted = $state(false) // the commits are in
+  let past = $state.raw<Past>() // it comes in after the commits
   let view = $state('all') // 'all', 'none', 'wrong' or an account id
   let filter = $state('')
   let editing = $state<Account>()
@@ -74,19 +74,16 @@
   const accounts = $derived(data?.accounts ?? [])
   const repos = $derived(data?.repos ?? [])
   const activity = $derived(sortCommits(commits, repos, accounts))
-  const since = $derived.by(() => {
-    void commits // a window that stays open moves on to the next day
-    const day = new Date()
-    day.setDate(day.getDate() - 29)
-    return year ? '' : day.toLocaleDateString('sv') // Swedish dates are 2026-12-26, like the keys
-  })
-  const wrong = $derived(strays(commits, repos, accounts, since))
-  const astray = $derived(Object.entries(activity).reduce((sum, [day, counts]) => sum + (day >= since ? (counts.wrong ?? 0) : 0), 0))
+  const others = $derived(data?.others ?? {})
+  /** Every email you commit with, like `Saved::emails` in Rust. */
+  const own = $derived(new Set([...accounts.map((a) => a.email), data?.default_email ?? '', ...Object.keys(others).filter((email) => others[email])].map((e) => e.toLowerCase())))
+  const all = $derived(tally(past ?? {}, repos, accounts, own))
+  const asking = $derived(strangers(past ?? {}, own, others))
   const shown = $derived.by(() => {
     const words = filter.toLowerCase()
     return repos.filter(
       (r) =>
-        (view === 'all' || (view === 'wrong' ? wrong.includes(r) : (r.account ?? 'none') === view)) &&
+        (view === 'all' || (view === 'wrong' ? r.path in all.wrong : (r.account ?? 'none') === view)) &&
         `${r.name} ${r.path} ${r.remote ?? ''}`.toLowerCase().includes(words),
     )
   })
@@ -132,17 +129,22 @@
     data = next
     if (view === 'none' && !missing) view = 'all' // its button is gone
     const days = await counting
-    if (turn === latest) {
-      commits = days
-      counted = true
-    }
-    if (view === 'wrong' && !wrong.length) view = 'all'
+    if (turn !== latest) return
+    commits = days
+    look(turn)
+  }
+
+  /** Nothing waits for this, all commits of a big repo take a second. */
+  async function look(turn: number) {
+    const next = await api.past().catch(() => past)
+    if (turn !== latest) return
+    past = next
+    if (view === 'wrong' && !Object.keys(all.wrong).length) view = 'all'
   }
 
   function setYear(next: boolean) {
     year = next
     localStorage.setItem('span', next ? 'year' : 'month')
-    if (view === 'wrong' && !wrong.length) view = 'all'
     if (next) refresh().catch((e) => say(String(e), true)) // the month is already in the year
   }
 
@@ -189,9 +191,53 @@
       step = !accounts.length ? 1 : accounts.some((a) => !a.username) ? 2 : !repos.length ? 3 : 4
       scene = 'welcome'
     } else {
-      await enter()
-      if (updated && !document.querySelector('dialog[open]')) reading = true
+      unread = !!updated
+      if (!data || localStorage.getItem('checked') || !(await review())) await enter()
     }
+  }
+
+  let unread = false // an update brought news
+  let reviewing = $state(false) // the opening screen shows what is wrong in all your commits
+  const verdict = $derived(!reviewing ? '' : asking.length ? 'ask' : all.fix + all.pushed ? 'wrong' : 'clean')
+
+  /** Once after the setup, and from the settings. False when there is nothing to tell yet. */
+  async function review(always = false) {
+    past = await api.past().catch(() => past)
+    if (!always && !all.commits && !asking.length) return false
+    reviewing = true
+    scene = 'welcome'
+    return true
+  }
+
+  async function reviewed(next = 'all') {
+    play.tap()
+    localStorage.setItem('checked', 'on')
+    filter = ''
+    view = next
+    if (next !== 'all') unread = false // they are on their way to something else
+    await enter()
+    reviewing = false
+  }
+
+  /** Asks about every email again, so a wrong answer isn't forever. */
+  const recheck = () =>
+    run(async () => {
+      play.tap()
+      localStorage.removeItem('checked')
+      await api.setEmails({})
+      data!.others = {}
+      await review(true)
+    })
+
+  let answered = 0
+  function claim(email: string, mine: boolean) {
+    if (performance.now() - answered < 500) return // a double click would answer the next one too
+    answered = performance.now()
+    play.tap()
+    run(async () => {
+      data!.others[email] = mine // show it now
+      await api.setEmails({ ...data!.others })
+    })
   }
 
   let step = $state(0) // of the setup: 1 account, 2 connect, 3 folder, 4 choose accounts. 0 when it isn't running
@@ -204,6 +250,9 @@
     { text: 'CLIENT', color: '#8f5bea' },
   ]
   const words = $derived.by(() => {
+    if (verdict === 'ask') return [{ text: 'YOU', color: '#d9478f' }]
+    if (verdict === 'wrong') return [{ text: `${all.fix + all.pushed}`, color: '#e2621f' }]
+    if (verdict === 'clean') return [{ text: 'GOOD', color: '#1fa37a' }]
     if (step === 3) return [{ text: 'REPOS', color: '#3d6df2' }]
     const named = !step ? [] : step === 2 && joined ? [joined] : accounts
     return named.length ? named.map((a) => ({ text: short(a.label), color: a.color })) : examples
@@ -225,7 +274,7 @@
   async function finish() {
     localStorage.removeItem('setup')
     view = 'all'
-    await enter()
+    if (localStorage.getItem('checked') || !(await review())) await enter()
     step = 0
   }
 
@@ -236,14 +285,16 @@
     ready = true
     await wait(440)
     scene = 'gone'
+    if (unread && !document.querySelector('dialog[open]')) reading = true
+    unread = false
   }
 
   launch()
   const findUpdate = async () => (update = (await api.findUpdate()) ?? '')
-  const look = () => findUpdate().catch(() => {}) // without a connection it just asks again next time
-  look()
+  const lookUp = () => findUpdate().catch(() => {}) // without a connection it just asks again next time
+  lookUp()
   $effect(() => {
-    const timer = setInterval(look, 3600_000)
+    const timer = setInterval(lookUp, 3600_000)
     return () => clearInterval(timer)
   })
 
@@ -416,7 +467,7 @@
   function onkeydown(event: KeyboardEvent) {
     delete document.documentElement.dataset.mouse
     skip()
-    if (away && event.key === 'Escape') enter()
+    if (away && event.key === 'Escape') reviewing ? reviewed() : enter()
     if ((event.metaKey || event.ctrlKey) && event.key === 'f' && !away && !document.querySelector('dialog[open]')) {
       event.preventDefault()
       filterBox?.focus()
@@ -428,15 +479,19 @@
 <svelte:window {onkeydown} {onpointerdown} onfocus={() => refresh().catch(() => {})} />
 
 {#if scene !== 'gone'}
-  <Opening {scene} first={step === 3 ? 'YOUR' : 'PUSH AS'} {words} room={step === 4 ? 440 : step > 1 || (step && accounts.length) ? 270 : 230} joined={step === 2 && !!joined?.username}>
+  <Opening {scene} first={{ '': step === 3 ? 'YOUR' : 'PUSH AS', ask: 'IS THIS', wrong: 'FOUND', clean: 'ALL' }[verdict]} {words} room={step === 4 ? 440 : step > 1 || (step && accounts.length) ? 270 : 230} joined={step === 2 && !!joined?.username}>
     {#snippet children(top)}
       <Guide
         {top}
         {step}
         again={ready}
         {missing}
-        {astray}
-        fine={counted && repos.length > 0 && !repos.some((r) => r.problem)}
+        {verdict}
+        {all}
+        stranger={asking[0]}
+        onclaim={claim}
+        onreviewed={reviewed}
+        fine={!!past && repos.length > 0 && !repos.some((r) => r.problem)}
         onshow={(next) => ((filter = ''), show(next), enter())}
         {accounts}
         {repos}
@@ -479,7 +534,9 @@
     <main>
       <header>
         <h1>{view === 'none' ? t('Repos without an account') : view === 'wrong' ? t('Wrong account') : (accounts.find((a) => a.id === view)?.label ?? t('Repos'))}</h1>
-        {#if missing && view !== 'none'}
+        {#if view === 'wrong'}
+          <span class="tally">{commitCount(all.fix + all.pushed)}{#if all.fix}, {t('{n} can be fixed', { n: all.fix.toLocaleString('en') })}{/if}</span>
+        {:else if missing && view !== 'none'}
           <button class="pill" onclick={() => show('none')}>{t('{n} without an account', { n: missing })}</button>
         {/if}
         {#if repos.length}
@@ -536,6 +593,13 @@
                 <div class="repo" title={`${repo.path}\n${repo.remote ?? t('No remote yet')}${repo.email && `\n${t('Commits as {email}', { email: repo.email })}`}`}>
                   <strong>{#each repo.name.split(/(?<=[-_.])/) as part, i (i)}{part}<wbr />{/each}</strong>
                   <span class="remote">{at.owner || t('No remote yet')}{#if at.name && at.name !== repo.name}<small>/{at.name}</small>{/if}</span>
+                  {#if view === 'wrong' && all.wrong[repo.path]}
+                    {const { fix, pushed } = $derived(all.wrong[repo.path])}
+                    <span class="split">
+                      {#if fix}<button class="more" onclick={() => (play.tap(), (graphing = { repo }))}>{t('{n} can be fixed', { n: fix.toLocaleString('en') })}</button>{/if}
+                      {#if pushed}<span>{t('{n} already pushed', { n: pushed.toLocaleString('en') })}</span>{/if}
+                    </span>
+                  {/if}
                   {#if repo.problem}
                     <span class="problem">{answer(repo.problem)}</span>
                   {:else if !repo.account}
@@ -591,6 +655,8 @@
                     <strong>{scanning ? t('Looking…') : t('Add folder')}</strong>
                   </Folder>
                 </button>
+              {:else if view === 'wrong' && !past}
+                <h2>{t('Reading the history…')}</h2>
               {:else}
                 <h2>{t('No repos use this account yet')}</h2>
                 <button class="button" onclick={() => show('all')}>{t('Show all repos')}</button>
@@ -650,6 +716,7 @@
       onauto={() => (play.tap(), (automating = true))}
       onstorage={() => (play.tap(), (measuring = true))}
       onappearance={() => (play.tap(), (styling = true))}
+      oncheck={recheck}
       onhelp={() => (play.tap(), (helping = true))}
       onchanges={news}
     />
@@ -701,7 +768,7 @@
 {/if}
 
 {#if graphing && data}
-  <GraphDialog {...graphing} {accounts} email={data.default_email} onfixed={() => refresh().catch(() => {})} onclose={() => (graphing = undefined)} />
+  <GraphDialog {...graphing} {accounts} mine={own} onfixed={() => refresh().catch(() => {})} onclose={() => (graphing = undefined)} />
 {/if}
 
 {#if measuring}
@@ -1303,6 +1370,28 @@
     white-space: nowrap;
   }
 
+  .tally,
+  .split {
+    color: var(--quiet);
+  }
+
+  .split {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .split > * {
+    white-space: nowrap;
+  }
+
+  .split .more {
+    color: var(--alert-text);
+    font-size: inherit;
+  }
+
   .problem {
     margin-top: 2px;
     color: var(--alert-text);
@@ -1537,6 +1626,14 @@
     :is(.as-rows, .as-owners) .item {
       column-gap: 6px;
       padding: 8px 8px 8px 12px;
+    }
+
+    .as-rows .item:has(.split) .letter {
+      display: none; /* its room goes to the numbers */
+    }
+
+    :is(.as-rows, .as-owners) .item:has(.split) {
+      --tag-width: 100px;
     }
 
     :is(.as-rows, .as-owners) .graph {

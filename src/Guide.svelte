@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition'
+  import type { Tally } from './activity'
   import type { Account, Repo } from './api'
   import { emailPage } from './hosts'
   import { answer, commitCount, repoCount, t } from './i18n.svelte'
@@ -16,9 +17,13 @@
     step,
     again,
     missing,
-    astray,
+    verdict,
+    all,
+    stranger,
     fine,
     onshow,
+    onclaim,
+    onreviewed,
     accounts,
     repos,
     account,
@@ -43,9 +48,13 @@
     step: number // 0 without a setup
     again: boolean
     missing: number // repos without an account
-    astray: number // commits from the wrong account
+    verdict: '' | 'ask' | 'wrong' | 'clean' // about all your commits
+    all: Tally
+    stranger: { email: string; count: number } | undefined // an email that could be yours
     fine: boolean // nothing else is wrong either
     onshow: (view: 'none' | 'wrong') => void
+    onclaim: (email: string, mine: boolean) => void
+    onreviewed: (view?: 'wrong') => void
     accounts: Account[]
     repos: Repo[]
     account: Account | undefined // the one to connect
@@ -79,17 +88,39 @@
 
 {#snippet spot(color: string | undefined)}<i class="spot" style:background={color}></i>{/snippet}
 
-{#key `${welcome} ${step} ${step === 2 && link + account?.id}`}
-  <section class={{ quick: !welcome, full: step === 4 }} style:top="{top}px" aria-live="polite" out:fade|global={{ duration: 140 }}>
-    {#if welcome}
+{#key `${verdict} ${stranger?.email} ${welcome} ${step} ${step === 2 && link + account?.id}`}
+  <section class={{ quick: !welcome && !verdict, full: step === 4 && !verdict }} style:top="{top}px" aria-live="polite" out:fade|global={{ duration: 140 }}>
+    {#if verdict === 'ask' && stranger}
+      <h1>{t('{commits} by {email}', { commits: commitCount(stranger.count), email: stranger.email })}</h1>
+      <p>{t('They have your name, but none of your accounts use this email.')}</p>
+      <div class="row">
+        <button class="button" onclick={() => stranger && onclaim(stranger.email, false)}>{t('Not mine')}</button>
+        <button class="button main" onclick={() => stranger && onclaim(stranger.email, true)}>{t('Yes, mine')}</button>
+      </div>
+    {:else if verdict === 'wrong'}
+      <h1>{t('{commits} from the wrong account', { commits: commitCount(all.fix + all.pushed) })}</h1>
+      <p>{t('In {repos}, since your very first commit.', { repos: repoCount(Object.keys(all.wrong).length) })}</p>
+      <div class="state split">
+        {#if all.fix}<span class="bad"><i></i>{t('{n} can be fixed', { n: all.fix.toLocaleString('en') })}</span>{/if}
+        {#if all.pushed}<span class="past"><i></i>{t('{n} already pushed', { n: all.pushed.toLocaleString('en') })}</span>{/if}
+      </div>
+      <div class="row">
+        <button class="button" onclick={() => onreviewed()}>{t('Go to your repos')}</button>
+        <button class="button main" onclick={() => onreviewed('wrong')}>{t('Show them')}</button>
+      </div>
+    {:else if verdict === 'clean'}
+      <h1>{t('Every commit has the right account')}</h1>
+      <p>{t('Checked {commits} in {repos}.', { commits: commitCount(all.commits), repos: repoCount(all.repos) })}</p>
+      <div class="row"><button class="button main" onclick={() => onreviewed()}>{t('Go to your repos')}</button></div>
+    {:else if welcome}
       <h1>{t('Give every repo its own account')}</h1>
       <p>{t('Git then commits and pushes as that account, from any terminal or editor.')}</p>
       <div class="row"><button class="button main" onclick={onstart}>{again ? t('Go to your repos') : t('Add your first account')}</button></div>
-      {#if again && (missing || astray || fine)}
-        <div class={['state', { bad: missing || astray }]}>
+      {#if again && (missing || all.fix || fine)}
+        <div class={['state', { bad: missing || all.fix }]}>
           {#if missing}<button onclick={() => onshow('none')}><i></i>{t('{repos} without an account', { repos: repoCount(missing) })}</button>{/if}
-          {#if astray}<button onclick={() => onshow('wrong')}><i></i>{t('{commits} from the wrong account', { commits: commitCount(astray) })}</button>{/if}
-          {#if !missing && !astray}<i></i>{t('Every repo is in order')}{/if}
+          {#if all.fix}<button onclick={() => onshow('wrong')}><i></i>{t('{commits} to fix', { commits: commitCount(all.fix) })}</button>{/if}
+          {#if !missing && !all.fix}<i></i>{t('Every repo is in order')}{/if}
         </div>
       {/if}
     {:else if step === 1}
@@ -186,7 +217,7 @@
 <button class="look tune" title={t('Music')} aria-label={t('Music')} onclick={onmusic} out:fade|global={{ duration: 140 }}><Vinyl size={30} record={records.find((r) => r.id === music.track)!} on /></button>
 <button class="look" title={t('Appearance')} aria-label={t('Appearance')} onclick={onappearance} out:fade|global={{ duration: 140 }}><Ring size={30} running open={styling} /></button>
 
-{#if step}
+{#if step && !verdict}
   <nav aria-label={t('Step {n} of {total}', { n: step, total: STEPS })} out:fade|global={{ duration: 140 }}>
     <button class={['button', { gone: step === 1 }]} disabled={step === 1} onclick={onback}>{t('Back')}</button>
     <span class="steps" aria-hidden="true">{#each { length: STEPS }, i}<i class={{ now: i + 1 === step, past: i + 1 < step }}></i>{/each}</span>
@@ -288,6 +319,15 @@
 
   .bad i {
     --light: var(--alert);
+  }
+
+  .split {
+    gap: 4px 18px;
+  }
+
+  .past i {
+    --light: var(--ring);
+    box-shadow: none;
   }
 
   .state button {
