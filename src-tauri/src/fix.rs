@@ -1,13 +1,16 @@
 //! Puts the right name and email on commits you made as another of your accounts.
 //! It writes new commits and moves the branches to them. Files, the index and everything already pushed stay as they are.
 
-use crate::store::{cant_run, command, git, text, Account, Res};
+use crate::{
+    store::{cant_run, command, git, text, Account, Res},
+    sync::tag,
+};
 use serde::Serialize;
 use std::{
     collections::{HashMap, HashSet},
     fs,
     io::Write,
-    path::Path,
+    path::{Path, PathBuf},
     process::Stdio,
     thread,
 };
@@ -58,10 +61,12 @@ fn header(raw: &[u8]) -> &[u8] {
     raw.windows(2).position(|w| w == b"\n\n").map_or(raw, |end| &raw[..end])
 }
 
-/// Unpushed commits from the first wrong one on, parents before their children.
-fn plan(repo: &str, right: &Right) -> Res<Vec<Old>> {
-    let range = ["rev-list", "--topo-order", "--reverse", "--branches", "--not", "--remotes", "--tags"];
-    let ids = git(Some(repo), &range)?;
+/// What can still change: the commits that aren't on a remote or tag.
+const LOOSE: [&str; 4] = ["--branches", "--not", "--remotes", "--tags"];
+
+/// The commits of `range` from the first wrong one on, parents before their children.
+fn plan(repo: &str, right: &Right, range: &[&str]) -> Res<Vec<Old>> {
+    let ids = git(Some(repo), &[&["rev-list", "--topo-order", "--reverse"], range].concat())?;
     let all = feed(repo, &["--no-replace-objects", "cat-file", "--batch"], ids.as_bytes())?;
     let mut rest = &all[..];
     let mut redo = HashSet::new();
@@ -85,8 +90,13 @@ fn plan(repo: &str, right: &Right) -> Res<Vec<Old>> {
     Ok(plan)
 }
 
+/// The commits of `range` with a wrong email.
+pub fn wrong(repo: &str, right: &Right, range: &[&str]) -> Res<Vec<String>> {
+    Ok(plan(repo, right, range)?.into_iter().filter(|c| c.wrong).map(|c| c.id).collect())
+}
+
 pub fn fixable(repo: &str, right: &Right) -> Res<Fixable> {
-    let plan = plan(repo, right)?;
+    let plan = plan(repo, right, &LOOSE)?;
     if plan.is_empty() {
         return Ok(Fixable::default());
     }
@@ -98,20 +108,41 @@ pub fn fixable(repo: &str, right: &Right) -> Res<Fixable> {
     })
 }
 
+/// What git waits for the end of in this folder, and what stops it.
+pub fn state(dir: &Path) -> Option<(&'static str, &'static str)> {
+    let states = [
+        ("rebase-apply/applying", "patch", "git am --abort"),
+        ("rebase-merge", "rebase", "git rebase --abort"),
+        ("rebase-apply", "rebase", "git rebase --abort"),
+        ("MERGE_HEAD", "merge", "git merge --abort"),
+        ("CHERRY_PICK_HEAD", "cherry-pick", "git cherry-pick --abort"),
+        ("REVERT_HEAD", "revert", "git revert --abort"),
+        ("sequencer", "cherry-pick", "git cherry-pick --abort"),
+        ("BISECT_LOG", "bisect", "git bisect reset"),
+    ];
+    states.iter().find(|(file, ..)| dir.join(file).exists()).map(|(_, what, stop)| (*what, *stop))
+}
+
+/// Fails when git waits in one of these folders for the end of something.
+pub fn halfway(dirs: impl IntoIterator<Item = PathBuf>) -> Res<()> {
+    match dirs.into_iter().find_map(|dir| state(&dir)) {
+        None => Ok(()),
+        Some((what @ ("patch" | "bisect"), stop)) => Err(format!("A {what} is halfway in this repo. Finish it in a terminal, or stop it with {stop}.")),
+        Some((what, _)) => Err(tag("halfway", format!("A {what} is halfway in this repo. Finish or abort it first."))),
+    }
+}
+
 /// Returns how many commits had a wrong email.
 // shortcut: starts git once per commit, about 10 ms each. Use `git fast-import` when someone fixes thousands
 pub fn rewrite(repo: &str, right: &Right) -> Res<usize> {
     let common = Path::new(repo).join(git(Some(repo), &["rev-parse", "--git-common-dir"])?.trim_end_matches(['\r', '\n']));
     let worktrees = fs::read_dir(common.join("worktrees")).into_iter().flatten().flatten().map(|entry| entry.path());
-    let states = ["rebase-merge", "rebase-apply", "sequencer", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"];
-    if worktrees.chain([common.clone()]).any(|dir| states.iter().any(|state| dir.join(state).exists())) {
-        return Err("Finish the merge, rebase or bisect in this repo first.".into());
-    }
-    let plan = plan(repo, right)?;
+    halfway(worktrees.chain([common.clone()]))?;
+    let plan = plan(repo, right, &LOOSE)?;
     // The oldest commit of a shallow clone is known by its ID, a new one would point at parents that aren't here.
     let shallow = fs::read_to_string(common.join("shallow")).unwrap_or_default();
     if shallow.lines().any(|id| plan.iter().any(|c| c.id == id)) {
-        return Err("This clone is missing its older commits. Run git fetch --unshallow first.".into());
+        return Err(tag("shallow", "This clone is missing its older commits, and the first wrong one needs them."));
     }
 
     let mut new = HashMap::<&str, String>::new();
@@ -150,7 +181,7 @@ pub fn rewrite(repo: &str, right: &Right) -> Res<usize> {
 }
 
 /// Runs git with something to read.
-fn feed(repo: &str, args: &[&str], input: &[u8]) -> Res<Vec<u8>> {
+pub fn feed(repo: &str, args: &[&str], input: &[u8]) -> Res<Vec<u8>> {
     let mut child = command("git")
         .args(["-C", repo])
         .args(args)

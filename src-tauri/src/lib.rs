@@ -1,17 +1,32 @@
 #[cfg(target_os = "macos")]
 mod bar;
+mod begin;
+mod clash;
+mod editors;
 #[cfg(target_os = "macos")]
 mod bulk;
 mod fix;
 #[cfg(target_os = "macos")]
 mod glide;
+mod hosts;
+mod lost;
 mod store;
+mod sync;
+mod trash;
+mod work;
+#[cfg(target_os = "macos")]
+mod zoom;
 
+use begin::Fresh;
+use clash::Clash;
 use fix::Fixable;
-use store::{Account, Commit, Commits, Detail, Folder, Past, Size, Snapshot, Store, Text};
+use lost::{Losing, Moved};
+use store::{Account, Commit, Commits, Detail, Past, Place, Size, Snapshot, Store, Text};
 use std::collections::BTreeMap;
-use tauri::{AppHandle, Manager, State};
+use sync::Joined;
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use work::{Act, Diff, Done, Of, Refs, Work};
 
 type Reply<T> = Result<T, String>;
 
@@ -77,8 +92,155 @@ fn check_account(store: State<Store>, id: String) -> Reply<String> {
 }
 
 #[tauri::command(async)]
-fn scan(store: State<Store>, path: String) -> Reply<Vec<Folder>> {
-    store.scan(&path)
+fn browse(store: State<Store>, paths: Vec<String>) -> Reply<Place> {
+    store.browse(&paths)
+}
+
+#[tauri::command(async)]
+fn look(store: State<Store>, path: String) -> Reply<Fresh> {
+    store.look(&path)
+}
+
+#[tauri::command(async)]
+fn begin(store: State<Store>, path: String, account: String, commit: bool) -> Reply<()> {
+    store.begin(&path, &account, commit)
+}
+
+#[tauri::command(async)]
+fn first(store: State<Store>, path: String) -> Reply<Option<Fresh>> {
+    store.first(&path)
+}
+
+#[tauri::command(async)]
+fn publish(store: State<Store>, path: String, link: String, commit: bool) -> Reply<()> {
+    store.publish(&path, &link, commit)
+}
+
+#[tauri::command(async)]
+fn join(store: State<Store>, path: String, account: String, link: String) -> Reply<Joined> {
+    store.join(&path, &account, &link)
+}
+
+/// Tells how far it is with `clone` events.
+#[tauri::command(async)]
+fn clone_repo(app: AppHandle, store: State<Store>, link: String, account: String, to: String) -> Reply<bool> {
+    store.clone_repo(&link, &account, &to, |progress| drop(app.emit("clone", progress)))
+}
+
+#[tauri::command(async)]
+fn stop_clone(store: State<Store>) {
+    store.stop_clone();
+}
+
+#[tauri::command(async)]
+fn push(store: State<Store>, path: String) -> Reply<()> {
+    store.push(&path)
+}
+
+#[tauri::command(async)]
+fn pull(store: State<Store>, path: String, stay: bool) -> Reply<Option<usize>> {
+    store.pull(&path, stay)
+}
+
+#[tauri::command(async)]
+fn fetch(store: State<Store>, paths: Vec<String>) -> BTreeMap<String, String> {
+    store.fetch(&paths)
+}
+
+#[tauri::command(async)]
+fn send(store: State<Store>, path: String, remote: String, name: String) -> Reply<()> {
+    store.send(&path, &remote, &name)
+}
+
+#[tauri::command(async)]
+fn unsend(store: State<Store>, path: String, remote: String, name: String) -> Reply<()> {
+    store.unsend(&path, &remote, &name)
+}
+
+#[tauri::command(async)]
+fn work(store: State<Store>, path: String) -> Reply<Work> {
+    store.work(&path)
+}
+
+#[tauri::command(async)]
+fn refs(store: State<Store>, path: String) -> Reply<Refs> {
+    store.refs(&path)
+}
+
+#[tauri::command(async)]
+fn diff(store: State<Store>, path: String, of: Of) -> Reply<Diff> {
+    store.diff(&path, &of)
+}
+
+/// The bytes as they are, without turning them into text on the way.
+#[tauri::command(async)]
+fn picture(store: State<Store>, path: String, of: Of, after: bool) -> Reply<tauri::ipc::Response> {
+    store.picture(&path, &of, after).map(tauri::ipc::Response::new)
+}
+
+#[tauri::command(async)]
+fn clash(store: State<Store>, path: String, file: String) -> Reply<Clash> {
+    store.clash(&path, &file)
+}
+
+#[tauri::command(async)]
+fn alone(store: State<Store>, path: String, name: String) -> Reply<usize> {
+    store.alone(&path, &name)
+}
+
+#[tauri::command(async)]
+fn edit(store: State<Store>, path: String, file: String) -> Reply<()> {
+    store.edit(&path, &file)
+}
+
+/// On the main thread, as it moves the window.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn zoom(window: tauri::WebviewWindow) -> Reply<()> {
+    let main = objc2::MainThreadMarker::new().ok_or("Not on the main thread.")?;
+    let window = window.ns_window().map_err(|e| e.to_string())?;
+    zoom::double_click(unsafe { &*window.cast::<objc2_app_kit::NSWindow>() }, main);
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn editors(store: State<Store>) -> Reply<editors::Editors> {
+    store.editors()
+}
+
+#[tauri::command(async)]
+fn set_editor(store: State<Store>, app: String) -> Reply<()> {
+    store.set_editor(app)
+}
+
+#[tauri::command(async)]
+fn act(store: State<Store>, path: String, act: Act) -> Reply<Done> {
+    store.act(&path, act)
+}
+
+#[tauri::command(async)]
+fn unshallow(store: State<Store>, path: String) -> Reply<()> {
+    store.unshallow(&path)
+}
+
+#[tauri::command(async)]
+fn able(store: State<Store>, link: String, write: bool) -> Reply<Vec<String>> {
+    store.able(&link, write)
+}
+
+#[tauri::command(async)]
+fn use_ssh(store: State<Store>, path: String) -> Reply<()> {
+    store.use_ssh(&path)
+}
+
+#[tauri::command(async)]
+fn clear_own(store: State<Store>, path: String) -> Reply<()> {
+    store.clear_own(&path)
+}
+
+#[tauri::command(async)]
+fn trust(store: State<Store>, path: String) -> Reply<()> {
+    store.trust(&path)
 }
 
 #[tauri::command(async)]
@@ -99,6 +261,26 @@ fn measure(store: State<Store>, path: String) -> Reply<Size> {
 #[tauri::command(async)]
 fn remove_repo(store: State<Store>, path: String) -> Reply<()> {
     store.remove_repo(&path)
+}
+
+#[tauri::command(async)]
+fn follow(store: State<Store>) -> Reply<Vec<Moved>> {
+    store.follow()
+}
+
+#[tauri::command(async)]
+fn relink(store: State<Store>, from: String, to: String) -> Reply<()> {
+    store.relink(&from, &to)
+}
+
+#[tauri::command(async)]
+fn losing(store: State<Store>, path: String) -> Reply<Losing> {
+    store.losing(&path)
+}
+
+#[tauri::command(async)]
+fn discard(store: State<Store>, path: String, all: bool) -> Reply<()> {
+    store.discard(&path, all)
 }
 
 #[tauri::command(async)]
@@ -234,12 +416,45 @@ pub fn run() {
             delete_account,
             check_account,
             confirm_email,
-            scan,
+            browse,
+            look,
+            begin,
+            first,
+            publish,
+            join,
+            clone_repo,
+            stop_clone,
+            push,
+            pull,
+            fetch,
+            send,
+            unsend,
+            work,
+            refs,
+            diff,
+            picture,
+            clash,
+            alone,
+            edit,
+            editors,
+            set_editor,
+            #[cfg(target_os = "macos")]
+            zoom,
+            act,
+            unshallow,
+            able,
+            use_ssh,
+            clear_own,
+            trust,
             add_repos,
             measure,
             set_icon,
             set_bar,
             remove_repo,
+            follow,
+            relink,
+            losing,
+            discard,
             assign,
             set_folder,
             set_guard,

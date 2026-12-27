@@ -11,6 +11,9 @@
     value,
     label,
     class: style = '',
+    disabled = false,
+    wide = 190,
+    rows = 7.5,
     onpick,
     mark,
     children,
@@ -19,6 +22,11 @@
     value: string
     label: string
     class?: string
+    disabled?: boolean
+    /** How wide the list is at least. */
+    wide?: number
+    /** How many it shows at once. The half one shows there is more. */
+    rows?: number
     onpick: (value: string) => void
     mark: Snippet<[Option]>
     children: Snippet
@@ -37,6 +45,7 @@
 
   async function show() {
     clearTimeout(away)
+    button.focus({ preventScroll: true }) // WebKit doesn't on a click, and without it Escape closes the window behind
     play.tap()
     active = Math.max(0, chosen)
     shown = true
@@ -58,15 +67,17 @@
 
   function place(list: HTMLElement) {
     const at = button.getBoundingClientRect()
-    const width = Math.min(innerWidth - 16, Math.max(at.width, options.some((o) => o.note) ? 270 : 190))
-    const tall = Math.min(options.length, 7.5) * ROW + 12 // the half row shows there is more
+    const tall = Math.min(options.length, rows) * ROW + 12
     const below = innerHeight - at.bottom - 14
     const up = below < tall && at.top > below
-    list.style.width = `${width}px`
-    list.style.left = `${Math.min(innerWidth - width - 8, Math.max(8, at.left))}px`
+    list.style.minWidth = `${Math.min(innerWidth - 16, Math.max(at.width, options.some((o) => o.note) ? 270 : wide))}px`
     list.style.top = up ? 'auto' : `${at.bottom + 8}px`
     list.style.bottom = up ? `${innerHeight - at.top + 8}px` : 'auto'
     list.style.maxHeight = `${Math.min(tall, up ? at.top - 14 : below)}px`
+    list.style.width = ''
+    const bar = list.offsetWidth - list.clientWidth // it takes its room from the labels
+    if (bar) list.style.width = `${list.offsetWidth + bar}px`
+    list.style.left = `${Math.min(innerWidth - list.offsetWidth - 8, Math.max(8, at.left))}px`
     list.style.setProperty('--from', up ? '8px' : '-8px')
     list.style.transformOrigin = `24px ${up ? '100%' : '0'}`
   }
@@ -118,6 +129,7 @@
 <button
   bind:this={button}
   type="button"
+  {disabled}
   class={['trigger', style]}
   role="combobox"
   aria-label={label}
@@ -168,6 +180,8 @@
   .list {
     position: fixed;
     inset: auto;
+    width: max-content; /* as wide as its longest label. Only a very long name of your own is cut off */
+    max-width: min(420px, calc(100vw - 16px));
     margin: 0;
     padding: 6px;
     overflow: hidden auto;

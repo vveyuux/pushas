@@ -2609,9 +2609,10 @@ dependencies = [
 
 [[package]]
 name = "pushas"
-version = "0.5.4"
+version = "0.7.0"
 dependencies = [
  "block2",
+ "gio",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -2626,6 +2627,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-plugin-updater",
+ "windows",
 ]
 
 [[package]]

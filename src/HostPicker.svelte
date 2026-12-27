@@ -1,29 +1,36 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { hosts } from './hosts'
+  import { hostName, hosts, login, server } from './hosts'
   import { t } from './i18n.svelte'
   import Letter from './Letter.svelte'
   import { logos } from './logos'
   import Picker, { type Option } from './Picker.svelte'
   import { play } from './sound.svelte'
 
-  let { value = $bindable(), seen }: { value: string; seen: string[] } = $props()
+  let { value = $bindable(), user = $bindable(), port = $bindable(), seen }: { value: string; user?: string; port?: number | null; seen: string[] } = $props()
 
   // Hosts from the repo list come along, so a company server needs no typing.
   const extra = untrack(() => [...new Set([value, ...seen])].filter((h) => h && !hosts.some((k) => k.host === h)))
   const options: Option[] = [
-    ...hosts.map((h) => ({ value: h.host, label: h.name, note: h.host })),
-    ...extra.map((host) => ({ value: host, label: host })),
+    ...hosts.map((h) => ({ value: h.host, label: h.name, note: login(h.host) === 'key ID' ? 'amazonaws.com' : h.host })),
+    ...extra.map((host) => ({ value: host, label: hostName(host), ...(hostName(host) !== host && { note: host }) })),
     { value: '', label: t('Other host') },
   ]
   const now = $derived(options.find((o) => o.value === value)!)
 
   let typing = $state(false)
+  let text = $state('')
 
   function pick(host: string) {
-    value = host
-    typing = !host
+    ;[value, user, port, text] = [host, '', null, host]
+    typing = !host || login(host) === 'key ID' // the region is in the name of that host
     play.tap()
+  }
+  function type(next: string) {
+    text = next
+    const typed = server(next)
+    ;[value, port] = [typed.host, typed.port]
+    if (typed.user) user = typed.user
   }
 </script>
 
@@ -42,9 +49,10 @@
     <input
       {@attach (node) => node.focus()}
       class="field"
-      bind:value
+      bind:value={() => text, type}
+      onblur={() => (text = value + (port ? `:${port}` : ''))}
       aria-label={t('Git host')}
-      placeholder="git.example.com"
+      placeholder="git.example.com:22"
       required
       autocapitalize="off"
       spellcheck="false"
@@ -53,7 +61,7 @@
   </div>
 {:else}
   <Picker {options} {value} label={t('Git host')} class="field choice" onpick={pick} {mark}>
-    {#key value}<span class="swap">{@render mark(now)}{now.label}</span>{/key}
+    {#key value}<span class="swap">{@render mark(now)}{now.label}{port ? `:${port}` : ''}</span>{/key}
   </Picker>
 {/if}
 

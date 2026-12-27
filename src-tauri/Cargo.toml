@@ -1,6 +1,6 @@
 [package]
 name = "pushas"
-version = "0.5.4"
+version = "0.7.0"
 edition = "2021"
 
 [lib]
@@ -22,11 +22,17 @@ tauri-plugin-updater = "2"
 block2 = "0.6"
 libc = "0.2"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "NSAccessibility", "NSApplication", "NSBezierPath", "NSButton", "NSCell", "NSColor", "NSControl", "NSEvent", "NSFont", "NSFontDescriptor", "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSActionCell", "NSSlider", "NSSliderCell", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSText", "NSTextField", "NSUserInterfaceItemIdentification", "NSView", "NSWindow", "NSWorkspace"] }
-objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGEvent", "CGEventTypes"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "NSAccessibility", "NSAnimation", "NSAnimationContext", "NSApplication", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSCell", "NSColor", "NSControl", "NSEvent", "NSFont", "NSFontDescriptor", "NSGraphicsContext", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSActionCell", "NSSlider", "NSSliderCell", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSText", "NSTextField", "NSUserInterfaceItemIdentification", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGEvent", "CGEventTypes", "CGImage"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
-objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "CAAnimation", "CALayer", "CAMediaTiming", "CATransaction"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSData", "NSDate", "NSDistributedNotificationCenter", "NSNotification", "NSString", "NSTimer", "NSValue"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "CAAnimation", "CALayer", "CAMediaTiming", "CAMediaTimingFunction", "CATransaction"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSData", "NSDate", "NSDictionary", "NSDistributedNotificationCenter", "NSError", "NSFileManager", "NSNotification", "NSString", "NSTimer", "NSURL", "NSUserDefaults", "NSValue"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gio = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_UI_Shell"] }
 
 [profile.release]
 lto = true

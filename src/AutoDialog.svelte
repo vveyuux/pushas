@@ -15,6 +15,7 @@
     folders,
     guard,
     accounts,
+    gone,
     email,
     onchange,
     onclose,
@@ -22,6 +23,7 @@
     folders: Record<string, string>
     guard: boolean
     accounts: Account[]
+    gone: string[] // folders that aren't there any more
     email: string
     onchange: () => Promise<void>
     onclose: () => void
@@ -72,7 +74,7 @@
       <li style:--n={Math.min(n, 9)} transition:slide={{ duration: prefersReducedMotion.current ? 0 : 280, easing: cubicOut }}>
         <div class="text">
           <strong>{name(path)}</strong>
-          <span title={path}>{path}</span>
+          <span class={{ lost: gone.includes(path) }} title={path}>{gone.includes(path) ? t('This folder was moved, renamed or deleted.') : path}</span>
         </div>
         <Tag repo={name(path)} {accounts} account={accounts.find((a) => a.id === folders[path])} none={t('Remove this folder')} onpick={(id) => pick(path, id)} />
       </li>
@@ -156,6 +158,10 @@
 
   li .text span {
     font-size: 13px;
+  }
+
+  li .text .lost {
+    color: var(--alert-text);
   }
 
   ul + .button {

@@ -13,9 +13,16 @@ export const glyphs: Record<string, number[]> = {
   3: [31, 2, 4, 2, 1, 17, 14], 4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14],
   6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14],
   9: [14, 17, 17, 15, 1, 2, 12], '.': [0, 0, 0, 0, 0, 0, 4], '/': [0, 1, 2, 4, 8, 16, 0],
+  '-': [0, 0, 0, 14, 0, 0, 0], _: [0, 0, 0, 0, 0, 0, 31], '+': [0, 4, 4, 31, 4, 4, 0], '&': [12, 18, 20, 8, 21, 18, 13],
+  "'": [4, 4, 8, 0, 0, 0, 0], ',': [0, 0, 0, 0, 4, 4, 8], ':': [0, 0, 4, 0, 4, 0, 0], '!': [4, 4, 4, 4, 4, 0, 4],
+  '?': [14, 17, 1, 2, 4, 0, 4], '(': [2, 4, 8, 8, 8, 4, 2], ')': [8, 4, 2, 2, 2, 4, 8], '@': [14, 17, 1, 13, 21, 21, 14],
+  '#': [10, 10, 31, 10, 31, 10, 10], '*': [0, 4, 21, 14, 21, 4, 0], '=': [0, 0, 31, 0, 31, 0, 0], '%': [24, 25, 2, 4, 8, 19, 3],
 }
 
 export const lit = (glyph: number[], row: number, column: number) => ((glyph[row] >> (4 - column)) & 1) === 1
+
+/** Whether the dots can write all of it. Thai and other scripts use the normal font. */
+export const writes = (text: string) => [...text.toUpperCase()].every((sign) => sign === ' ' || sign in glyphs)
 
 /** The lit dots of a word on one grid, with a narrow gap for spaces. */
 export function spell(word: string) {

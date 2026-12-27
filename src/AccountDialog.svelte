@@ -1,12 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
-  import { fly } from 'svelte/transition'
+  import { fly, slide } from 'svelte/transition'
   import { api, type Account } from './api'
   import { hues, paint, read, turned } from './color'
   import HostPicker from './HostPicker.svelte'
   import Knob from './Knob.svelte'
-  import { leave } from './leave'
+  import { hostName, hosts, login } from './hosts'
+  import { leave, smooth } from './leave'
   import Picker, { type Option } from './Picker.svelte'
   import { answer, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
@@ -40,6 +41,7 @@
   ]
 
   let rejected = $state(false)
+  const asks = $derived(login(draft.host))
 
   /** The dot letters only cover A to Z and 0 to 9, so the label has to start with one of those. */
   function keepEnglish(input: HTMLInputElement) {
@@ -172,7 +174,7 @@
     <div class="pair">
       <div class="group">
         <span aria-hidden="true">{t('Git host')}</span>
-        <HostPicker bind:value={draft.host} {seen} />
+        <HostPicker bind:value={draft.host} bind:user={draft.user} bind:port={draft.port} {seen} />
       </div>
       <div class="group">
         <span aria-hidden="true">{t('SSH key')}</span>
@@ -181,13 +183,21 @@
         </Picker>
       </div>
     </div>
-    <p class="hint">
-      {#if draft.key}
+    <div class="hint">
+      {#if asks || draft.user || (draft.host && !hosts.some((h) => h.host === draft.host))}
+        <label class="user" transition:slide={smooth}>
+          {asks === 'key ID' ? t('SSH key ID') : asks ? t('Your name on {host}', { host: hostName(draft.host) }) : t('SSH user')}
+          <input class="field" bind:value={draft.user} required={asks === 'name'} placeholder={asks === 'key ID' ? 'APKA…' : asks ? 'ann' : 'git'} autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+      {/if}
+      {#if asks === 'key ID' && !draft.user}
+        {t('AWS gives the key an ID when you add it there. Leave this empty for now, and fill it in then.')}
+      {:else if draft.key}
         {t('PushAs uses this key where it is. If your {host} account already has it, just check the connection next.', { host: draft.host })}
       {:else}
         {t('The new key goes in your .ssh folder and has no passphrase. You add it to {host} next.', { host: draft.host })}
       {/if}
-    </p>
+    </div>
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -352,6 +362,11 @@
   .hint {
     margin-top: -8px;
     color: var(--quiet);
+  }
+
+  .user {
+    margin-bottom: 10px;
+    color: var(--ink);
   }
 
   .error {

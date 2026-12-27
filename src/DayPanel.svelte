@@ -54,8 +54,10 @@
   let found = $state.raw<{ day: string; commits: Record<string, Commit[]> }>()
   $effect(() => {
     const wanted = day
-    const show = (commits: Record<string, Commit[]>) => wanted === day && (found = { day: wanted, commits })
+    let here = true // `day` can't be read any more once the panel closes
+    const show = (commits: Record<string, Commit[]>) => here && (found = { day: wanted, commits })
     api.commitsOn(wanted).then(show, () => show({}))
+    return () => (here = false)
   })
 
   const shown = $derived(
@@ -160,7 +162,7 @@
           <button class="repo" onclick={() => ongraph(repo)}>
             <Letter label={repo.name} color="var(--color)" size={30} />
             <span class="name"><strong>{repo.name}</strong><span>{account?.label ?? t('No account')} · {commitCount(count)}</span></span>
-            <span class="open">{t('Git graph')}<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.25 2.5L7.75 6l-3.5 3.5" /></svg></span>
+            <span class="open">{t('History')}<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.25 2.5L7.75 6l-3.5 3.5" /></svg></span>
           </button>
           <ul>
             {#each lines as commit, i (i)}

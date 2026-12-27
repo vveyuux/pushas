@@ -8,6 +8,7 @@
   import { records } from './records'
   import Ring from './Ring.svelte'
   import { music, setVolume, sound } from './sound.svelte'
+  import { strokes } from './strokes'
   import Vinyl from './Vinyl.svelte'
   import Wheel from './Wheel.svelte'
 
@@ -20,9 +21,11 @@
     onhome,
     onview,
     onfolder,
+    onclone,
     onaccount,
     onmusic,
     onauto,
+    oneditor,
     onstorage,
     onappearance,
     onhelp,
@@ -38,9 +41,11 @@
     onhome: () => void
     onview: (view: string) => void
     onfolder: () => void
+    onclone: () => void
     onaccount: () => void
     onmusic: () => void
     onauto: () => void
+    oneditor: () => void
     onstorage: () => void
     onappearance: () => void
     onhelp: () => void
@@ -51,12 +56,13 @@
     ...(alone ? [] : [{ value: 'auto', label: t('Automatic accounts') }]),
     { value: 'appearance', label: t('Appearance') },
     ...(empty ? [] : [{ value: 'storage', label: t('Storage per project') }]),
+    ...(empty ? [] : [{ value: 'editor', label: t('Editor') }]),
     { value: 'sound', label: t('Sound'), note: sound.volume ? `${sound.volume}` : t('Off') },
     { value: 'help', label: t('How it works') },
     { value: 'changes', label: t("What's new"), note: changes[0].version },
     { value: 'home', label: t('Opening screen') },
   ])
-  const open: Record<string, () => void> = $derived({ auto: onauto, appearance: onappearance, storage: onstorage, sound: tune, help: onhelp, changes: onchanges, home: onhome })
+  const open: Record<string, () => void> = $derived({ auto: onauto, editor: oneditor, appearance: onappearance, storage: onstorage, sound: tune, help: onhelp, changes: onchanges, home: onhome })
 
   let wheel: HTMLElement
   let tuning = $state(false) // the volume
@@ -113,10 +119,27 @@
       <span class="tip">{t('Without an account')}</span>
     </button>
   {/if}
-  <button class={['tile wide plus', { scanning }]} aria-label={t('Add folder')} onclick={onfolder} disabled={scanning}>
-    {@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M10 9.25v4M8 11.25h4')}<span class="text">{scanning ? t('Looking…') : t('Add folder')}</span>
-    <span class="tip short">{t('Add folder')}</span>
-  </button>
+  <Picker
+    options={[
+      { value: 'folder', label: t('Folder on this computer') },
+      { value: 'host', label: t('Clone a repo') },
+    ]}
+    value=""
+    label={t('Add repos')}
+    disabled={scanning}
+    onpick={(from) => (from === 'host' ? onclone() : onfolder())}
+  >
+    {#snippet mark({ value })}
+      <span class="item">
+        {#if value === 'folder'}{@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', '')}
+        {:else}{@render icon('M4 12.500v3h12v-3', 'M10 3.500v8.500M6.500 9l3.500 3.500 3.500-3.500')}{/if}
+      </span>
+    {/snippet}
+    <span class={['tile wide plus', { scanning }]}>
+      {@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M10 9.25v4M8 11.25h4')}<span class="text">{scanning ? t('Looking…') : t('Add repos')}</span>
+      <span class="tip short">{t('Add repos')}</span>
+    </span>
+  </Picker>
   <button class="tile wide plus person" aria-label={t('Add account')} onclick={onaccount}>
     {@render icon('M8 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 16.5c0-3 2.3-4.5 5.5-4.5s5.500 1.500 5.500 4.500', 'M15.500 6v5M13 8.500h5')}<span class="text">{t('Add account')}</span>
     <span class="tip short">{t('Add account')}</span>
@@ -125,12 +148,13 @@
     <Vinyl size={30} record={records.find((r) => r.id === music.track)!} on arm />
     <span class="tip">{t('Music')}</span>
   </button>
-  <Picker options={settings} value="" label={t('Settings')} onpick={(name) => open[name]()}>
+  <Picker options={settings} value="" label={t('Settings')} rows={8.5} onpick={(name) => open[name]()}>
     {#snippet mark({ value })}
       <span class={['item', value]}>
         {#if value === 'auto'}{@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M7.5 11.2l2 2 3.500-3.700')}
         {:else if value === 'appearance'}<Ring size={20} />
         {:else if value === 'storage'}{@render icon('M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0z', 'M10 3v7l5 5')}
+        {:else if value === 'editor'}{@render icon('', strokes.edit[1])}
         {:else if value === 'sound'}{@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.volume ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
         {:else if value === 'help'}{@render icon('M10 15.200v.01', 'M7.300 7.600a2.700 2.700 0 1 1 4.100 2.300c-.9.600-1.400 1-1.400 2.100')}
         {:else if value === 'changes'}{@render icon('', 'M10 3.500c.700 4 2.500 5.800 6.500 6.500-4 .700-5.800 2.500-6.500 6.500-.700-4-2.500-5.800-6.500-6.500 4-.700 5.800-2.500 6.500-6.500z')}
@@ -229,11 +253,11 @@
   }
 
   /* Its menu opens where the name would be. */
-  :global([aria-expanded='true']) .tile.sliders .tip {
+  :global([aria-expanded='true']) .tile .tip {
     opacity: 0;
   }
 
-  :global([aria-expanded='true']) .sliders {
+  :global([aria-expanded='true']) .tile {
     background: var(--well);
     box-shadow: var(--pressed);
   }
@@ -362,7 +386,7 @@
 
   .tile:hover .tip,
   .tile:focus-visible .tip,
-  :global(:focus-visible) .sliders .tip {
+  :global(:focus-visible) > .tile .tip {
     opacity: 1;
     transform: none;
   }
@@ -402,10 +426,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-    .tile:hover:not(:disabled, [aria-current='true']) {
-      transform: translateY(-1px);
-    }
-
     .tile:active:not(:disabled, [aria-current='true']) {
       transform: translateY(1px);
     }
@@ -427,7 +447,7 @@
       transform: rotate(360deg);
     }
 
-    :global([role='option']:hover) :is(.auto, .sound, .help, .changes, .home) .moves {
+    :global([role='option']:hover) :is(.auto, .sound, .help, .changes, .home, .editor) .moves {
       transform: scale(1.18);
     }
   }

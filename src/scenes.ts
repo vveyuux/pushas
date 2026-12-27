@@ -1,7 +1,8 @@
 import { changes } from './changes'
 import { bead, tile } from './gloss'
 import { spell } from './glyphs'
-import { commitCount, t } from './i18n.svelte'
+import { commitCount, fileCount, t } from './i18n.svelte'
+import { logos } from './logos'
 import { records } from './records'
 
 /** Made up. Your own accounts would be in every screenshot and shared screen of How it works. */
@@ -82,9 +83,9 @@ function tag(pen: Pen, who: typeof first, x: number, y: number, time: number, at
   write(pen, who.label, x + 19, y + 5 - chosen * 5, { size: 13, weight: 500, color: QUIET, alpha: alpha * chosen, max: max - 19 })
 }
 
-/** A key goes down, and then says what it did. */
-function key(pen: Pen, text: string, done: string, x: number, y: number, time: number, at: number) {
-  const press = part(time, at, 0.12) - part(time, at + 0.2, 0.2)
+/** A key goes down, and then says what it did. One next to it only leaves with it. */
+function key(pen: Pen, text: string, done: string, x: number, y: number, time: number, at: number, pressed = true) {
+  const press = pressed ? part(time, at, 0.12) - part(time, at + 0.2, 0.2) : 0
   const gone = out(time, at + 0.5, 0.25)
   pen.font = '600 13px Anuphan, system-ui, sans-serif'
   const wide = pen.measureText(text).width + 28
@@ -136,6 +137,376 @@ const start: Scene = {
         }
       }
     }
+  },
+}
+
+/** Lights that come on one after the other, from right to left too. */
+function trail(pen: Pen, from: number, to: number, y: number, time: number, at: number) {
+  for (let n = 0; n * 11 <= Math.abs(to - from); n++) {
+    const x = from + n * 11 * Math.sign(to - from)
+    unlit(pen, x, y)
+    const lit = part(time, at + n * 0.05, 0.3)
+    if (lit) dot(pen, x, y, 3.4 + Math.sin(lit * Math.PI) * 2.6, first.color)
+  }
+}
+
+/** The place of a commit. */
+function ring(pen: Pen, x: number, y: number) {
+  pen.lineWidth = 2
+  pen.strokeStyle = OFF
+  pen.beginPath()
+  pen.arc(x, y, 20, 0, WHOLE)
+  pen.stroke()
+}
+
+/** Files go into a folder and its first commit goes to the host. The one with passwords stays out. */
+const begin: Scene = {
+  lasts: 4.6,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 460)
+    const [left, y, size] = [(w - wide) / 2, h / 2 + 8, Math.min(150, wide * 0.4)]
+    const [commit, host] = [left + size + (wide - size) * 0.41, left + wide - 24]
+    back(pen, left, y - 26, size, 84, first.color)
+    for (const [n, file] of ['src', 'index.html', '.env'].entries()) {
+      const stays = n === 2
+      const down = glide(time, 0.4 + n * 0.35, 0.6) * (stays ? 1 - glide(time, 1.75, 0.5) : 1)
+      const [at, alpha] = [y - 82 + n * 3 + down * 64, out(time, n * 0.12)]
+      pen.globalAlpha = alpha
+      box(pen, left + 12 + n * 3, at, size - 24 - n * 6, 32, 8, stays ? '#8a4524' : ['#2f5cb4', '#3b74e0'][n])
+      write(pen, file, left + 24 + n * 3, at + 15, { size: 13, alpha, max: size - 50 })
+    }
+    pen.globalAlpha = 1
+    box(pen, left, y - 14, size, 74, 12, '#1e2026')
+    pen.globalAlpha = 0.4
+    box(pen, left, y - 14, size, 74, 12, first.color)
+    pen.globalAlpha = 1
+    write(pen, repos[0], left + 14, y + 40, { max: size - 28 })
+    trail(pen, left + size + 16, commit - 28, y + 16, time, 2.4)
+    trail(pen, commit + 30, host - 32, y + 16, time, 3.5)
+    ring(pen, commit, y + 16)
+    if (time > 2.7) dot(pen, commit, y + 16 - fall(time, 2.7, 60), 13, first.color, part(time, 2.7, 0.12))
+    const there = flip(time, 3.9, NONE, first.color)
+    dot(pen, host, y + 16, 20 * there.size, there.color)
+    write(pen, 'Git', commit, y + 54, { size: 13, weight: 500, color: QUIET, align: 'center' })
+    write(pen, 'GitHub', host, y + 54, { size: 13, weight: 500, color: QUIET, align: 'center', max: 80 })
+  },
+}
+
+/** A folder in the colors of an account, closed. Gone, only its shape is left. */
+function folder(pen: Pen, name: string, x: number, y: number, size: number, alpha = 1, color = first.color) {
+  pen.save()
+  pen.globalAlpha = alpha
+  back(pen, x, y - 38, size, 76, color)
+  box(pen, x, y - 26, size, 66, 12, '#1e2026')
+  pen.globalAlpha = alpha * 0.4
+  box(pen, x, y - 26, size, 66, 12, color)
+  pen.restore()
+  write(pen, name, x + 14, y + 20, { alpha, max: size - 28 })
+}
+
+/** A repo counts up on its way from the host, and then its folder is here. */
+const clone: Scene = {
+  lasts: 4.6,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 460)
+    const [left, y, size] = [(w - wide) / 2, h / 2 + 4, Math.min(150, wide * 0.4)]
+    const [git, host] = [left + size + (wide - size) * 0.41, left + wide - 24]
+    const here = out(time, 3.6)
+    folder(pen, repos[1], left, y, size, 0.3, NONE)
+    if (here) {
+      pen.globalAlpha = here
+      box(pen, left + 12, y - 26 - here * 22, size - 24, 40, 8, '#3b74e0')
+      write(pen, 'README.md', left + 24, y - 11 - here * 22, { size: 13, alpha: here, max: size - 50 })
+      pen.globalAlpha = 1
+      folder(pen, repos[1], left, y, size, here)
+    }
+    const there = flip(time, 0.3, NONE, first.color)
+    dot(pen, host, y + 6, 20 * there.size, there.color)
+    trail(pen, host - 32, git + 30, y + 6, time, 0.8)
+    trail(pen, git - 28, left + size + 16, y + 6, time, 3.1)
+    ring(pen, git, y + 6)
+    const share = Math.round(glide(time, 1.1, 1.5) * 100)
+    write(pen, `${share}`, git, y + 7, { size: 14, align: 'center', alpha: out(time, 0.9) * (1 - part(time, 2.65, 0.15)) })
+    if (time > 2.7) dot(pen, git, y + 6 - fall(time, 2.7, 60), 13, first.color, part(time, 2.7, 0.12))
+    write(pen, 'Git', git, y + 44, { size: 13, weight: 500, color: QUIET, align: 'center' })
+    write(pen, 'GitHub', host, y + 44, { size: 13, weight: 500, color: QUIET, align: 'center', max: 80 })
+  },
+}
+
+/** Their files slip in behind yours. */
+const join: Scene = {
+  lasts: 4.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 460)
+    const [left, y, size] = [(w - wide) / 2, h / 2 + 14, Math.min(170, wide * 0.44)]
+    const host = left + wide - 24
+    const done = out(time, 3.2)
+    trail(pen, host - 32, left + size + 16, y + 6, time, 0.5)
+    dot(pen, host, y + 6, 20, first.color)
+    write(pen, 'GitHub', host, y + 44, { size: 13, weight: 500, color: QUIET, align: 'center', max: 80 })
+    back(pen, left, y - 38, size, 76, first.color)
+    const paper = (name: string, x: number, top: number, room: number, fill: string, alpha = 1) => {
+      pen.globalAlpha = alpha
+      box(pen, x, top, room, 34, 8, fill)
+      write(pen, name, x + 12, top + 14, { size: 13, alpha, max: room - 24 })
+      pen.globalAlpha = 1
+    }
+    for (const [n, name] of ['README.md', 'icons'].entries()) {
+      const over = glide(time, 0.9 + n * 0.8, 1)
+      const [x, top] = [left + 18 - n * 3, y - 90 + n * 20]
+      const from = host - 40
+      paper(name, from + (x - from) * over, y - 12 + (top - y + 12) * over - Math.sin(over * Math.PI) * 24, 74 + (size - 36 + n * 6 - 74) * over, ['#1d6b52', '#1f8a68'][n], part(time, 0.9 + n * 0.8, 0.2))
+    }
+    paper('index.html', left + 12, y - 50, size - 24, '#3b74e0')
+    box(pen, left, y - 26, size, 66, 12, '#1e2026')
+    pen.globalAlpha = 0.4
+    box(pen, left, y - 26, size, 66, 12, first.color)
+    pen.globalAlpha = 1
+    write(pen, repos[0], left + 14, y + 20, { max: size - 48 })
+    const pop = flip(time, 3.2, ORANGE, first.color)
+    dot(pen, left + size - 20, y + 20 - pop.hop * 3, 6 * pop.size, pop.color)
+    write(pen, t('Yours stays'), left + size + 16, y - 36, { size: 13, weight: 500, color: QUIET, alpha: done, max: wide - size - 16 })
+  },
+}
+
+/** Three go up, and one of a teammate comes down. Then both have all four. */
+const push: Scene = {
+  lasts: 4.8,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 60, 420)
+    const [left, right, y] = [(w - wide) / 2, (w + wide) / 2, h / 2 + 14]
+    for (const [n, name] of [t('This computer'), 'GitHub'].entries()) {
+      const x = n ? right - 110 : left
+      box(pen, x, y - 24, 110, 48, 24, PANEL)
+      write(pen, name, x + 55, y + 42, { size: 13, weight: 500, color: QUIET, align: 'center', max: 120 })
+      for (let slot = 0; slot < 4; slot++) unlit(pen, x + 19 + slot * 24, y)
+    }
+    const move = (slot: number, at: number, from: number, to: number, color: string) => {
+      const over = glide(time, at, 0.8)
+      dot(pen, from + 19 + slot * 24, y, 8.5, color)
+      if (over) dot(pen, from + (to - from) * over + 19 + slot * 24, y - Math.sin(over * Math.PI) * 20, 8.5, color)
+    }
+    for (const slot of [2, 1, 0]) move(slot, 1.2 + (2 - slot) * 0.14, left, right - 110, first.color)
+    if (time > 2.5) move(3, 3.2, right - 110, left, second.color)
+    const pushed = part(time, 2.4, 0.2)
+    if (pushed < 1) key(pen, t('Push {commits}', { commits: commitCount(3) }), '', w / 2, y - 62, time, 0.8)
+    else key(pen, t('Pull {commits}', { commits: commitCount(1) }), t('Up to date'), w / 2, y - 62, time, 2.8)
+  },
+}
+
+/** One key goes from host to host, and each of them lights up. */
+const places: Scene = {
+  lasts: 5,
+  draw(pen, time, w, h) {
+    const all = [...['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org', 'dev.azure.com', 'huggingface.co', 'gitea.com'].map((host) => logos[host]), null]
+    const columns = w > 440 ? 8 : 4
+    const [pitch, rows] = [Math.min(62, (w - 24) / columns), all.length / columns]
+    const spot = (n: number) => [w / 2 + ((n % columns) - (columns - 1) / 2) * pitch, h / 2 - 16 + (Math.floor(n / columns) - (rows - 1) / 2) * 58] as const
+    const at = (n: number) => 0.5 + n * 0.5
+    for (const [n, logo] of all.entries()) {
+      const [x, y] = spot(n)
+      const turn = flip(time, at(n) + 0.1, NONE, logo ? (n ? logo.color : INK) : first.color)
+      ring(pen, x, y)
+      pen.save()
+      pen.translate(x, y - turn.hop * 5)
+      pen.scale(turn.size * 0.92, turn.size * 0.92)
+      pen.fillStyle = turn.color
+      pen.translate(-12, -12)
+      // Your own server: two units with a light.
+      pen.fill(new Path2D(logo?.path ?? 'M4 4h16v7H4zM4 13h16v7H4zM15.500 6.500v2h2v-2zM15.500 15.500v2h2v-2z'), 'evenodd')
+      pen.restore()
+    }
+    const now = Math.min(all.length - 1, Math.floor((time - 0.5) / 0.5))
+    const names = ['GitHub', 'GitLab', 'Bitbucket', 'Codeberg', 'Azure DevOps', 'Hugging Face', 'Gitea', 'git.example.com']
+    if (now >= 0) write(pen, names[now], w / 2, h / 2 + 18 + rows * 29, { align: 'center', alpha: out(time, at(now), 0.25) })
+  },
+}
+
+/** A sheet of paper with a name on it. */
+function paper(pen: Pen, name: string, x: number, y: number, wide: number, fill: string, alpha = 1, middle = 16) {
+  if (!alpha) return
+  pen.globalAlpha = alpha
+  box(pen, x, y, wide, 32, 8, fill)
+  write(pen, name, x + 12, y + middle, { size: 13, alpha, max: wide - 24 })
+  pen.globalAlpha = 1
+}
+
+/** Two of three files get staged, and go into one commit. */
+const changed: Scene = {
+  lasts: 4.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 460)
+    const [left, card, y] = [(w - wide) / 2, Math.min(190, wide * 0.46), h / 2 - 14]
+    const line = left + card + 34
+    const [end, gone] = [left + wide - 16, glide(time, 2.3, 0.6)]
+    pen.strokeStyle = OFF
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(line, y)
+    pen.lineTo(end, y)
+    pen.stroke()
+    const steps = Math.max(2, Math.floor((end - line) / 44))
+    for (let n = 0; n < steps; n++) dot(pen, line + (n * (end - line)) / steps, y, 9, n % 3 === 1 ? second.color : first.color)
+    ring(pen, end, y)
+    for (const [n, name] of ['total.ts', 'refund.ts', 'README.md'].entries()) {
+      const stays = n === 2
+      const row = y - 44 + n * 44 - (stays ? gone * 44 : 0)
+      const over = stays ? 0 : gone
+      const turn = flip(time, stays ? 99 : 0.6 + n * 0.45, NONE, '#4fd69c')
+      const [x, top] = [left + (end - left - 20) * over, row + (y - row) * over - Math.sin(over * Math.PI) * 30]
+      const alpha = 1 - part(time, 2.65 + n * 0.05, 0.2) * (stays ? 0 : 1)
+      paper(pen, name, x, top - 16, card * (1 - over * 0.7), '#38383d', alpha)
+      dot(pen, x + card * (1 - over * 0.7) - 18, top - turn.hop * 4, 5.5 * turn.size, turn.color, alpha)
+    }
+    if (time > 2.9) dot(pen, end, y - fall(time, 2.9, 50), 13, first.color, part(time, 2.9, 0.12))
+    key(pen, t('Commit {files}', { files: fileCount(2) }), first.email, (line + end) / 2, y + 62, time, 1.7)
+  },
+}
+
+/** You leave main for another branch, make a commit there, and bring it back. */
+const branched: Scene = {
+  lasts: 4.6,
+  draw(pen, time, w, h) {
+    const pitch = Math.min(84, (w - 70) / 5)
+    const [left, low, high] = [w / 2 - pitch * 2.5, h / 2 + 30, h / 2 - 28]
+    const x = (column: number) => left + column * pitch
+    const curve = (from: number, to: number, a: number, b: number) => {
+      pen.moveTo(x(from), a)
+      pen.bezierCurveTo(x(from) + pitch * 0.55, a, x(to) - pitch * 0.55, b, x(to), b)
+    }
+    const line = (color: string, until: number, draw: () => void) => {
+      pen.save()
+      pen.beginPath()
+      pen.rect(0, 0, x(until), h)
+      pen.clip()
+      pen.lineWidth = 3
+      pen.strokeStyle = color
+      pen.beginPath()
+      draw()
+      pen.stroke()
+      pen.restore()
+    }
+    const joined = glide(time, 3, 0.7)
+    line(second.color, 3 + glide(time, 1.7, 0.4) + joined, () => (curve(1, 2, low, high), pen.lineTo(x(4), high), curve(4, 5, high, low)))
+    line(first.color, 2 + 3 * joined, () => (pen.moveTo(x(0), low), pen.lineTo(x(5), low)))
+    for (const column of [0, 1, 2]) dot(pen, x(column), low, 9, first.color)
+    for (const column of [2, 3]) dot(pen, x(column), high, 9, second.color)
+    if (time > 1.9) dot(pen, x(4), high - fall(time, 1.9, 60), 9, second.color, part(time, 1.9, 0.12))
+    const there = out(time, 3.55, 0.35)
+    if (there) dot(pen, x(5), low, 9 * (0.6 + 0.4 * there + 0.25 * Math.sin(there * Math.PI)), first.color)
+    // The ring is where you are.
+    const [over, on, home] = [glide(time, 0.7, 0.6), glide(time, 1.9, 0.4), glide(time, 3.1, 0.6)]
+    pen.strokeStyle = INK
+    pen.lineWidth = 2.500
+    pen.beginPath()
+    pen.arc(x(2 + over + on + home), low + (high - low) * (over - home), 15, 0, WHOLE)
+    pen.stroke()
+    write(pen, 'main', x(0), low + 27, { size: 13, weight: 500, color: QUIET, align: 'center' })
+    write(pen, 'feature', x(2), high - 25, { size: 13, weight: 500, color: QUIET, align: 'center' })
+  },
+}
+
+/** What you changed goes in the tray, and comes back when you want it. */
+const stashed: Scene = {
+  lasts: 4.8,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 440)
+    const [left, y, size] = [(w - wide) / 2, h / 2 + 10, Math.min(160, wide * 0.42)]
+    const tray = left + wide - size
+    back(pen, left, y - 38, size, 76, first.color)
+    const sheets = [['App.svelte', '#2f5cb4'], ['total.ts', '#3b74e0']] as const
+    const go = (n: number) => glide(time, 0.6 + n * 0.22, 0.75) - glide(time, 2.9 + (1 - n) * 0.22, 0.75)
+    // Behind the front of the folder and of the tray, over everything in between.
+    for (const [n, [name, fill]] of sheets.entries()) {
+      const over = go(n)
+      paper(pen, name, left + 12 + (tray - left) * over, y - 72 + n * 23 - Math.sin(over * Math.PI) * 26 + over * 14, size - 24, fill, 1, 13)
+    }
+    box(pen, left, y - 26, size, 66, 12, '#1e2026')
+    pen.globalAlpha = 0.4
+    box(pen, left, y - 26, size, 66, 12, first.color)
+    pen.globalAlpha = 1
+    write(pen, repos[0], left + 14, y + 20, { max: size - 28 })
+    box(pen, tray, y - 12, size, 52, 12, '#38383d')
+    box(pen, tray + size / 2 - 24, y - 12, 48, 10, 5, '#17171a')
+    write(pen, t('Stashes'), tray + 14, y + 20, { max: size - 50 })
+    const held = go(0) + go(1) > 1
+    const pop = flip(time, 1.3, NONE, first.color)
+    dot(pen, tray + size - 20, y + 20 - (held ? pop.hop * 3 : 0), held ? 6 * pop.size : 6, held ? pop.color : NONE)
+  },
+}
+
+/** The same lines from two sides. You choose one, and the other goes. */
+const clashed: Scene = {
+  lasts: 4.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 40, 400)
+    const [left, top] = [(w - wide) / 2, h / 2 - 78]
+    const [picked, gone, done] = [out(time, 1.5, 0.3), glide(time, 1.8, 0.5), out(time, 2.3)]
+    const sides = [[t('Ours'), 'main', 'timeout = 30', '#6ea1ff'], [t('Theirs'), 'feature', 'timeout = 10', '#c39bff']] as const
+    for (const [n, [side, branch, code, color]] of sides.entries()) {
+      const [y, alpha] = [top + n * 58 + (n ? -gone * 20 : gone * 29), n ? 1 - gone : 1]
+      if (!alpha) continue
+      pen.globalAlpha = alpha * (0.16 + (n ? 0 : 0.14 * picked * (1 - done)))
+      box(pen, left, y, wide, 52, 11, color)
+      pen.globalAlpha = alpha
+      box(pen, left, y + 8, 3, 36, 1.5, color)
+      const named = alpha * (1 - (n ? 0 : done))
+      write(pen, side, left + 16, y + 16, { size: 13, color, alpha: named })
+      pen.font = '600 13px Anuphan, system-ui, sans-serif'
+      write(pen, branch, left + 24 + pen.measureText(side).width, y + 16, { size: 13, weight: 500, color: QUIET, alpha: named })
+      write(pen, code, left + 16, y + 36 - (n ? 0 : done * 10), { size: 13, weight: 500, alpha, mono: true })
+    }
+    const pop = flip(time, 2.4, ORANGE, '#4fd69c')
+    dot(pen, left + wide - 20, top + 26 + gone * 29 - pop.hop * 3, 6 * pop.size, pop.color)
+    if (time < 2.3) {
+      key(pen, t('Ours'), '', w / 2 - 44, top + 144, time, 1.1)
+      key(pen, t('Theirs'), '', w / 2 + 44, top + 144, time, 1.1, false)
+    } else key(pen, t('Continue'), t('Merged.'), w / 2, top + 144, time, 2.8)
+  },
+}
+
+/** The lights go out from the list back to the folder. What goes lands in the trash. */
+const remove: Scene = {
+  lasts: 4.2,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 460)
+    const [left, y, size] = [(w - wide) / 2, h / 2 + 4, Math.min(150, wide * 0.4)]
+    const [git, row] = [left + size + (wide - size) * 0.41, left + wide - 24]
+    folder(pen, repos[0], left, y, size)
+    const lit = [1 - part(time, 2.2, 0.3), 1 - part(time, 0.8, 0.3)]
+    for (const [n, [from, to]] of [[left + size + 16, git - 28], [git + 30, row - 32]].entries())
+      for (let x = from; x <= to; x += 11) (unlit(pen, x, y + 6), lit[n] && dot(pen, x, y + 6, 3.4, first.color, lit[n]))
+    const spots = [[git, t('Git history'), 2.2], [row, t('In the list'), 0.8]] as const
+    for (const [n, [x, name, at]] of spots.entries()) {
+      ring(pen, x, y + 6)
+      const falls = part(time, at + 0.25, 0.5)
+      dot(pen, x, y + 6 + falls ** 2 * 70, n ? 11 : 14, first.color, 1 - falls)
+      write(pen, name, x, y + 44, { size: 13, weight: 500, color: QUIET, align: 'center', alpha: 1 - 0.5 * part(time, at, 0.4), max: 92 })
+    }
+  },
+}
+
+/** A folder goes somewhere else, and the lights run after it. */
+const lost: Scene = {
+  lasts: 4.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 440)
+    const [left, size] = [(w - wide) / 2, Math.min(150, wide * 0.4)]
+    const [from, to] = [{ x: left, y: h / 2 + 16 }, { x: left + wide - size, y: h / 2 - 8 }]
+    const over = glide(time, 0.7, 0.9)
+    const found = out(time, 3.1)
+    folder(pen, repos[0], from.x, from.y, size, 0.22 * part(time, 0.8, 0.4), NONE)
+    const steps = Math.floor((to.x - from.x - size - 24) / 11)
+    for (let n = 0; n <= steps; n++) {
+      const [x, y] = [from.x + size + 12 + n * 11, from.y + 6 + ((to.y - from.y) * n) / steps]
+      unlit(pen, x, y)
+      const lit = part(time, 2.1 + n * 0.09, 0.3)
+      if (lit) dot(pen, x, y, 3.4 + Math.sin(lit * Math.PI) * 2.6, first.color)
+    }
+    const [x, y] = [from.x + (to.x - from.x) * over, from.y + (to.y - from.y) * over - Math.sin(over * Math.PI) * 26]
+    folder(pen, repos[0], x, y, size, 1, over && !found ? NONE : first.color)
+    const pop = flip(time, 3.1, ORANGE, first.color)
+    if (time > 1.4) dot(pen, x + size - 20, y + 20 - pop.hop * 3, 6 * pop.size, pop.color, part(time, 1.4, 0.2))
   },
 }
 
@@ -577,4 +948,4 @@ const data: Scene = {
   },
 }
 
-export const scenes: Record<string, Scene> = { start, auto, agents, submodules, orange, fix, graph, email, trouble, gh, look, storage, update, data }
+export const scenes: Record<string, Scene> = { start, begin, clone, join, hosts: places, changes: changed, branch: branched, stash: stashed, clash: clashed, push, auto, agents, submodules, remove, orange, fix, graph, email, lost, trouble, gh, look, storage, update, data }

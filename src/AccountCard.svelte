@@ -2,9 +2,9 @@
   import { cubicOut } from 'svelte/easing'
   import { prefersReducedMotion } from 'svelte/motion'
   import { slide } from 'svelte/transition'
-  import type { Account } from './api'
+  import { linked, type Account } from './api'
   import Folder, { shades } from './Folder.svelte'
-  import { emailPage } from './hosts'
+  import { emailPage, hostName } from './hosts'
   import { repoCount, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
 
@@ -14,6 +14,8 @@
     n,
     selected,
     checking,
+    lost,
+    onfind,
     onselect,
     oncheck,
     oncopy,
@@ -27,6 +29,8 @@
     n: number
     selected: boolean
     checking: boolean
+    lost: boolean // its key isn't where it was
+    onfind: () => void
     onselect: () => void
     oncheck: () => void
     oncopy: () => void
@@ -37,7 +41,7 @@
   } = $props()
 
   let card: HTMLElement
-  const doubt = $derived(!!account.username && (!!account.twin || !!account.unsure))
+  const doubt = $derived(lost || (!!account.username && (!!account.twin || !!account.unsure)))
 
   let round: HTMLElement
 
@@ -76,32 +80,35 @@
         <Letter label={account.label} color={account.color} size={42} />
         <span class="who">
           <strong>{account.label}</strong>
-          <span>{account.username ? t('Pushes as {user}', { user: account.username }) : t('Not connected yet')}</span>
+          <span>{lost ? t('Its key is gone') : account.username ? t('Pushes as {user}', { user: account.username }) : account.open ? t('{host} takes its key', { host: hostName(account.host) }) : t('Not connected yet')}</span>
         </span>
       </button>
 
       <button
         bind:this={round}
-        class={['check', { checking, doubt, connected: account.username }]}
+        class={['check', { checking, doubt, connected: linked(account) }]}
         aria-label={t('Check connection for {label}', { label: account.label })}
         title={t('Check connection')}
         disabled={checking}
-        onclick={oncheck}
+        onclick={lost ? onfind : oncheck}
       >
         <svg class="orbit" viewBox="0 0 52 52" aria-hidden="true">
           <circle cx="26" cy="26" r="23.5" pathLength="48" />
         </svg>
         <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          {#if doubt}<path d="M8 3v6M8 12.600v.01" />{:else if account.username}<path d="M3.5 8.5l3 3 6-7" />{:else}<path d="M8 13V3.5M4 7l4-4 4 4" />{/if}
+          {#if doubt}<path d="M8 3v6M8 12.600v.01" />{:else if linked(account)}<path d="M3.5 8.5l3 3 6-7" />{:else}<path d="M8 13V3.5M4 7l4-4 4 4" />{/if}
         </svg>
       </button>
     </div>
 
-    <span class={['commits', { doubt }]} title={account.email}>{t('Commits as {email}', { email: account.email })}</span>
+    <span class={['commits', { doubt: doubt && !lost }]} title={account.email}>{t('Commits as {email}', { email: account.email })}</span>
 
     {#if selected}
       <div class="more" transition:slide={{ duration: prefersReducedMotion.current ? 0 : 340, easing: cubicOut }} onintroend={reveal}>
-        {#if account.twin}
+        {#if lost}
+          <p class="doubt">{t("Repos with this account can't push until PushAs knows where the key is.")}</p>
+          <button class="button main" onclick={onfind}>{t('Find it')}</button>
+        {:else if account.twin}
           <p class="doubt">{t('{twin} also pushes as {user}. For a second {host} user, choose a key that belongs to them.', { twin: account.twin, user: account.username!, host: account.host })}</p>
         {:else if doubt}
           <p class="doubt">
@@ -114,11 +121,12 @@
           <button class="button main" onclick={() => onopen(emailPage(account.host))}>{t('See emails on {host}', { host: account.host })}</button>
           <button class="button" onclick={onconfirm}>{t('Yes, it is')}</button>
         {/if}
-        {#if !account.username && account.public_key}
+        {#if !lost && !linked(account) && account.public_key}
           <p>{t("To connect, add the public key to {host}, then press the round button. If it's already there, just press it.", { host: account.host })}</p>
           <button class="button main" onclick={oncopy}>{t('Copy public key')}</button>
           <button class="button" onclick={() => onopen()}>{t('Open {host}', { host: account.host })}</button>
         {/if}
+        {#if account.door && !lost}<p>{t('A network closed port 22, so this account goes through port 443.')}</p>{/if}
         <button class="button" onclick={onedit}>{t('Edit')}</button>
         <button class="button danger" onclick={ondelete}>{t('Delete')}</button>
       </div>

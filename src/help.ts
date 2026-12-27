@@ -17,13 +17,50 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'begin',
+      name: 'Start a new project',
+      text: [
+        'Press Add repos, then Folder on this computer, and choose a project that has no git yet. Choose its account and press Initialize. The first commit is up to you: turn it on, or let PushAs make it with the first push.',
+        "Files named like passwords and keys, such as `.env`, stay out, and so does what can be installed or built again, such as `node_modules`. The window lists them before anything happens. PushAs doesn't look for passwords inside other files.",
+        'To publish it, make an empty repo on your git host, then press Push. On GitHub the form is filled in already, as a private repo. A repo that has no remote yet has a button for this in the list.',
+      ],
+    },
+    {
+      id: 'clone',
+      name: 'Add or clone a repo',
+      text: [
+        'Press Add repos. For what is on this computer, choose a folder. Open the folders in it to pick single repos, or take all of them with the round button. You can also drag folders onto the window.',
+        "For a repo that isn't here yet, choose Clone a repo. Paste its link, or the whole `git clone` line, then check the account and the place it goes. Commits and pushes there use that account from then on.",
+        'If there is a folder with that name already, PushAs offers to connect that one instead.',
+      ],
+    },
+    {
+      id: 'join',
+      name: 'Connect a folder to a remote',
+      text: [
+        'You have the files here, and the repo on your host has files too. Add the folder, or press the publish button on its row, choose Already on GitHub and paste the link.',
+        'What you miss comes in. Where both have the same file, yours stays, and theirs is still in the history.',
+        'Nothing goes up until you press Push. If you and someone else changed the same lines, your files stay as they were. Press Resolve it here to choose what stays.',
+      ],
+    },
+    {
+      id: 'hosts',
+      name: 'Git hosts',
+      text: [
+        'GitHub, GitLab, Bitbucket, Codeberg, Gitea, Azure DevOps, AWS CodeCommit, Hugging Face and more are in the list when you add an account. For a server of your own, choose Other host and type its name, with its port if it has one, as in `git.example.com:7999`.',
+        'Some hosts want to know more. Launchpad and SourceForge need your name there, and AWS the ID it gives your key. The form asks for it. Azure DevOps and AWS only take RSA keys, so that is what PushAs creates for them.',
+        "Azure DevOps lets every key in, and only checks it when you open a repo. So PushAs can't promise that yours works until you clone or fetch one.",
+        'All of it goes over SSH. Pull requests and new repos open on the website of your host, so PushAs never needs a password or token.',
+      ],
+    },
+    {
       id: 'auto',
       name: 'Automatic accounts',
       text: [
         'Give a whole folder an account. Every repo in it uses that account. One you clone there later is ready right away and shows up by itself.',
         'A repo with its own account keeps it. Choose Same as its folder on its tag to go back.',
         'There you can also make git refuse commits in repos without an account. Git then says `empty ident name`.',
-        'For new repos anywhere else, press Add folder and choose the same folder again. PushAs looks four folders deep.',
+        'For new repos anywhere else, press Add repos and choose the same folder again. PushAs looks four folders deep.',
       ],
     },
     {
@@ -43,8 +80,76 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'remove',
+      name: 'Remove a repo',
+      text: [
+        'Press the cross on its row and choose how much goes: only the row here, its git too, or the whole folder.',
+        'For the last two PushAs asks again, and first counts the commits that are pushed nowhere and the files you have not committed. Everything goes to the trash of your computer, so you can still take it back.',
+        'Git from the trash is called `shop.git`. Put it back in the folder and call it `.git`.',
+      ],
+    },
+    {
+      id: 'changes',
+      group: 'In a repo',
+      name: 'Changes and commits',
+      text: [
+        'Click the name of a repo. Changes lists every file that is different from the last commit, and follows along while you work in your editor. Click a file to see what changed in it.',
+        'The button with < > opens the repo or the file in your editor. If you have more than one, PushAs asks once which one you use. Settings, Editor changes it, to any app you like.',
+        'The plus stages a whole file, or only one part of it. When nothing is staged, the button takes everything. The account and email this commit gets are right above the message.',
+        'Discard sends the file as it is now to the trash of your computer, so you can still get it back. Change the last commit works until you push it.',
+        'With the keyboard, the arrows go through the files, the space bar stages one, and Ctrl or Cmd with Enter commits.',
+      ],
+    },
+    {
+      id: 'push',
+      name: 'Fetch, pull and push',
+      text: [
+        'Fetch asks the host what is new, and changes no files. The round arrows above the list do it for every repo at once. The number on Pull or Push says how many commits are waiting. Each repo goes with its own account.',
+        'Commits with the wrong account come first: fix them, then push, because after that they stay that way. PushAs never forces a push, so nothing on the host is written over.',
+        "Pull writes over nothing of yours. That goes for files git doesn't know too, such as `.env`: PushAs stops, and tells you which one to rename first. If both sides changed the same lines, press Resolve it here.",
+        'If the host says no, the message has a button for the way out, such as another account of yours that can push there.',
+      ],
+    },
+    {
+      id: 'branch',
+      name: 'Branches and tags',
+      text: [
+        'The branches, remotes and tags of a repo are on the left of its window. In a small window, press the name of the branch at the top. Double-click a branch to switch to it.',
+        'The three dots next to a name, or a right click, show what you can do with it: merge, rebase, rename, delete, push a tag, or open a pull request on your host.',
+        "What you changed comes along when you switch. If it can't, PushAs offers to stash it first.",
+        'Rebase only moves commits that are on no host yet. Before you delete a branch, PushAs says how many commits only it has, and Undo in the message brings it back.',
+      ],
+    },
+    {
+      id: 'stash',
+      name: 'Stashes',
+      text: [
+        'A stash puts everything you changed aside, new files too, and your files are as in the last commit again. Press the tray at the top of the window, and give it a name if you like.',
+        'Click a stash on the left to see what is in it. Pop puts it back and takes it off the list. Apply puts it back and keeps it.',
+        'If you drop the wrong one, press Undo in the message.',
+      ],
+    },
+    {
+      id: 'clash',
+      name: 'Conflicts',
+      text: [
+        "When both sides changed the same lines, git can't choose for you. It happens in a merge, rebase, cherry-pick, revert, pull or stash. PushAs shows both, one above the other, with the name of the branch each is from.",
+        'Choose Ours, Theirs, Both or Neither for every place. Or change the file in your editor, then press Mark as resolved.',
+        'When all files are done, press Continue. Abort takes you back to how it was before it began.',
+      ],
+    },
+    {
+      id: 'graph',
+      name: 'History',
+      text: [
+        "Click a repo's dots in the list, or History in its window. Here a color is a branch, but orange still means the wrong account. A ring is a commit by someone else.",
+        'Click a commit for its description and files, and a file to see what changed in it. The three dots have the rest: a new branch or tag there, cherry-pick, revert, and reset. Reset keeps your files, and only takes back what is on no host yet.',
+        'Search finds messages, people, branches, commit IDs, days like `2026-12-25`, and files like `App.svelte` or `src/`. It looks through the commits it has read, 3,000 at a time. Search older commits goes further back.',
+      ],
+    },
+    {
       id: 'orange',
-      group: 'Your commits',
+      group: 'The right account',
       name: 'Dots and colors',
       text: [
         "Each dot is a commit and each column a day, in the color of the account that made it. Orange is worth a look: a wrong account, no account, or an email you haven't confirmed.",
@@ -56,23 +161,13 @@ export const help: Record<Language, Topic[]> = {
       id: 'fix',
       name: 'Fix a wrong commit',
       text: [
-        "Press Fix in the repo's git graph. It puts the right name and email on commits you haven't pushed. The ones you pushed stay, because teammates may have them.",
+        "Press Fix in the History of the repo. It puts the right name and email on commits you haven't pushed. The ones you pushed stay, because teammates may have them. So do those with a tag, until you take the tag off.",
         'Messages, dates and files stay the same, but the commits get new IDs. `git reflog main` still lists the old ones.',
         "A commit is wrong when its email isn't the one of the account its repo has now. Check every commit looks through all of them again, and asks again about emails it doesn't know.",
       ],
     },
     {
-      id: 'graph',
-      name: 'Git graph',
-      text: [
-        "Click a repo's dots in the list. Here a color is a branch, but orange still means the wrong account.",
-        'Click a commit for its description and files, and a file to find every commit that changed it.',
-        'Search finds messages, people, branches, commit IDs, days like `2026-12-25`, and files like `App.svelte` or `src/`. It looks through the commits it has read, 3,000 at a time. Search older commits goes further back.',
-      ],
-    },
-    {
       id: 'email',
-      group: 'If something is off',
       name: 'Keys and emails',
       text: [
         'The key decides who pushes. The email decides whose commit it is. A connection only proves the key.',
@@ -81,12 +176,23 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'lost',
+      group: 'If something is off',
+      name: 'When something moves',
+      text: [
+        'Rename or move a repo, a folder with an automatic account, or an SSH key, and PushAs finds it again by itself and tells you where. It looks around the old place and in your other folders.',
+        "What it can't find is counted at the top. Click that to show PushAs the new place, or to let it go. A repo on a drive you took out only waits for the drive.",
+        "If another key is in the place of the old one, PushAs asks you to check the connection again. If its own settings files are gone, it writes them again.",
+      ],
+    },
+    {
       id: 'trouble',
       name: "When it won't work",
       text: [
         '`empty ident name` means the repo has no account, and you told git to stop such commits. Choose an account for it.',
-        "If the host doesn't know the key, copy the public key from the account card, add it on the host, and check again.",
-        'If the key has a passphrase, run `ssh-add` first. If the host never answers, check your network or VPN.',
+        'An orange line under a repo tells what is in its way, such as settings of its own or a remote that uses https://. The button behind it solves that, and asks first when it takes something out.',
+        "If the host doesn't know the key, copy the public key from the account card and add it there. When you come back, PushAs checks again by itself. A key with a passphrase has to be unlocked once with `ssh-add`.",
+        'Some networks block SSH. On GitHub, GitLab and Bitbucket, PushAs then goes through port 443 by itself. If a host still never answers, check your connection or VPN.',
       ],
     },
     {
@@ -127,7 +233,7 @@ export const help: Record<Language, Topic[]> = {
       id: 'data',
       name: 'Your data',
       text: [
-        'Everything stays on this computer. PushAs has no server and saves no passwords or tokens. Checking for updates only asks GitHub which version is the latest.',
+        'Everything stays on this computer. PushAs has no server and saves no passwords or tokens. It talks to your git host only for what you press, such as Fetch or Push. By itself, it only asks GitHub which version is the latest.',
         "Before you uninstall it, set every repo to No account and remove your automatic folders. If the settings folder disappears first, git goes back to this computer's default without a warning.",
       ],
     },
@@ -145,13 +251,50 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'begin',
+      name: 'เริ่มโปรเจกต์ใหม่',
+      text: [
+        'กด “เพิ่ม repo” เลือก “Folder ในเครื่องนี้” แล้วเลือกโปรเจกต์ที่ยังไม่มี git เลือก account แล้วกด “Init git” ส่วน commit แรกจะเปิดให้ทำเลย หรือให้ทำตอน push ครั้งแรกก็ได้',
+        'ไฟล์ที่ชื่อเหมือนรหัสผ่านหรือ key เช่น `.env` จะไม่ถูกเอาเข้า git ของที่ติดตั้งหรือ build ใหม่ได้ เช่น `node_modules` ก็เหมือนกัน หน้าต่างจะบอกก่อนว่ามีอะไรบ้าง แต่ PushAs ไม่ได้หารหัสผ่านที่เขียนอยู่ในไฟล์อื่น',
+        'ถ้าจะ publish ให้สร้าง repo เปล่าใน git host แล้วกด Push ถ้าเป็น GitHub ฟอร์มจะกรอกไว้ให้แล้ว และตั้งเป็น private ส่วน repo ที่ยังไม่มี remote จะมีปุ่มนี้ให้ในรายการ',
+      ],
+    },
+    {
+      id: 'clone',
+      name: 'เพิ่มหรือ clone repo',
+      text: [
+        'กด “เพิ่ม repo” ถ้ามีอยู่ในเครื่องแล้วให้เลือก folder กดเปิด folder ข้างในเพื่อเลือก repo ทีละตัว หรือกดปุ่มกลมเพื่อเอาทั้งหมด จะลาก folder มาวางบนหน้าต่างเลยก็ได้',
+        'ถ้ายังไม่มีในเครื่อง ให้เลือก “Clone repo” วางลิงก์ หรือวาง `git clone` มาทั้งบรรทัดก็ได้ แล้วดูว่า account กับที่เก็บถูกไหม จากนั้น commit และ push ในนั้นจะใช้ account นี้',
+        'ถ้ามี folder ชื่อนั้นอยู่แล้ว PushAs จะให้ต่อกับ folder นั้นแทน',
+      ],
+    },
+    {
+      id: 'join',
+      name: 'ต่อ folder กับ remote',
+      text: [
+        'ใช้ตอนที่มีไฟล์อยู่ในเครื่อง และ repo บน host ก็มีไฟล์อยู่แล้ว เพิ่ม folder นั้น หรือกดปุ่ม publish ที่แถวของมัน เลือก “มีบน GitHub แล้ว” แล้ววางลิงก์',
+        'ไฟล์ที่คุณยังไม่มีจะเข้ามา ไฟล์ไหนมีทั้งสองฝั่งจะใช้ของคุณ ส่วนของอีกฝั่งยังอยู่ในประวัติ',
+        'ยังไม่มีอะไรขึ้นไปจนกว่าจะกด Push ถ้าคุณกับคนอื่นแก้บรรทัดเดียวกัน ไฟล์ของคุณจะอยู่เหมือนเดิม กด “แก้ที่นี่” แล้วเลือกได้ว่าจะเก็บอันไหน',
+      ],
+    },
+    {
+      id: 'hosts',
+      name: 'Git host ที่ใช้ได้',
+      text: [
+        'ตอนเพิ่ม account มีให้เลือกทั้ง GitHub, GitLab, Bitbucket, Codeberg, Gitea, Azure DevOps, AWS CodeCommit, Hugging Face และอื่นๆ ถ้าเป็น server ของตัวเอง ให้เลือก “Host อื่น” แล้วพิมพ์ชื่อ มี port ก็ใส่ต่อท้ายได้ เช่น `git.example.com:7999`',
+        'บาง host ต้องรู้มากกว่านั้น Launchpad กับ SourceForge ใช้ชื่อของคุณบนเว็บนั้น ส่วน AWS ใช้ ID ที่ออกให้ตอนเพิ่ม key ในฟอร์มจะมีช่องให้ใส่ และ Azure DevOps กับ AWS รับเฉพาะ key แบบ RSA PushAs เลยสร้างแบบนั้นให้',
+        'Azure DevOps ปล่อย key ทุกตัวผ่าน แล้วค่อยดูจริงตอนเปิด repo เลยต้อง clone หรือ fetch สักตัวก่อน ถึงจะรู้ว่า key ของคุณใช้ได้',
+        'ทุกอย่างวิ่งผ่าน SSH ส่วน pull request กับการสร้าง repo จะเปิดในเว็บของ host PushAs จึงไม่ต้องใช้รหัสผ่านหรือ token เลย',
+      ],
+    },
+    {
       id: 'auto',
       name: 'Account อัตโนมัติ',
       text: [
         'ตั้ง account ให้ทั้ง folder ได้ ทุก repo ในนั้นจะใช้ account นั้น ตัวที่ clone มาทีหลังก็ใช้ได้ทันที และขึ้นในรายการเอง',
         'Repo ที่ตั้ง account เองไว้แล้วยังใช้ตัวเดิม ถ้าอยากให้กลับไปตาม folder ให้เลือก “ตาม folder” ที่ป้ายของมัน',
         'ในหน้าเดียวกัน เปิดห้าม commit ใน repo ที่ยังไม่มี account ได้ด้วย พอไปเจอ git จะบอกว่า `empty ident name`',
-        'Repo ใหม่ที่อยู่ที่อื่น ให้กดเพิ่ม folder แล้วเลือก folder เดิมอีกครั้ง PushAs หาลึกลงไป 4 ชั้น',
+        'Repo ใหม่ที่อยู่ที่อื่น ให้กด “เพิ่ม repo” แล้วเลือก folder เดิมอีกครั้ง PushAs หาลึกลงไป 4 ชั้น',
       ],
     },
     {
@@ -171,8 +314,76 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'remove',
+      name: 'เอา repo ออก',
+      text: [
+        'กดกากบาทที่แถวของมัน แล้วเลือกว่าจะเอาออกแค่ไหน: แค่แถวในรายการ เอา git ออกด้วย หรือลบทั้ง folder',
+        'สองอย่างหลังจะถามอีกครั้ง และนับให้ก่อนว่ามี commit ที่ยังไม่ได้ push กับไฟล์ที่ยังไม่ได้ commit เท่าไร ทุกอย่างย้ายไปถังขยะของเครื่อง เปลี่ยนใจแล้วหยิบกลับมาได้',
+        'git ที่อยู่ในถังขยะจะชื่อ `shop.git` วางกลับใน folder แล้วตั้งชื่อว่า `.git` ก็ใช้ต่อได้',
+      ],
+    },
+    {
+      id: 'changes',
+      group: 'ใน repo',
+      name: 'แก้ไฟล์แล้ว commit',
+      text: [
+        'กดที่ชื่อ repo แท็บ Changes จะบอกทุกไฟล์ที่ต่างไปจาก commit ล่าสุด และตามไปเรื่อยๆ ระหว่างที่คุณแก้ใน editor กดที่ไฟล์เพื่อดูว่าแก้อะไรไป',
+        'ปุ่ม < > เปิด repo หรือไฟล์ใน editor ของคุณ ถ้ามีหลายตัว PushAs จะถามครั้งเดียวว่าใช้ตัวไหน เปลี่ยนทีหลังได้ใน ตั้งค่า > Editor จะเลือกแอปไหนก็ได้',
+        'กดบวกเพื่อ stage ทั้งไฟล์ หรือ stage แค่บางส่วนก็ได้ ถ้ายังไม่ได้ stage อะไร ปุ่ม commit จะเอาไปทั้งหมด ส่วน account กับอีเมลที่ commit นี้จะใช้ อยู่เหนือช่องข้อความ',
+        'กด “ทิ้งที่แก้” แล้วไฟล์แบบที่เป็นอยู่ตอนนี้จะไปอยู่ในถังขยะของเครื่อง หยิบกลับมาได้ ส่วน “แก้ commit ล่าสุด” ใช้ได้จนกว่าจะ push',
+        'ใช้คีย์บอร์ดก็ได้ ลูกศรเลื่อนไปทีละไฟล์ space bar คือ stage และ Ctrl หรือ Cmd กับ Enter คือ commit',
+      ],
+    },
+    {
+      id: 'push',
+      name: 'Fetch, pull และ push',
+      text: [
+        'Fetch คือถาม host ว่ามีอะไรใหม่ โดยยังไม่แตะไฟล์ของคุณ ปุ่มลูกศรวนเหนือรายการจะถามให้ทุก repo พร้อมกัน เลขบนปุ่ม Pull หรือ Push บอกว่ามีกี่ commit รออยู่ และแต่ละ repo ใช้ account ของตัวเอง',
+        'ถ้ามี commit ผิด account จะให้แก้ก่อนแล้วค่อย push เพราะ push ไปแล้วจะแก้ไม่ได้ PushAs ไม่เคย push แบบ force ของบน host จึงไม่โดนทับ',
+        'ตอน pull ไฟล์ของคุณก็ไม่โดนทับ รวมถึงไฟล์ที่ git ไม่ได้เก็บ เช่น `.env` ถ้าชื่อชนกัน PushAs จะหยุดก่อน แล้วบอกว่าต้องเปลี่ยนชื่อไฟล์ไหน ถ้าแก้บรรทัดเดียวกันทั้งสองฝั่ง ให้กด “แก้ที่นี่”',
+        'ถ้า host ไม่ยอมรับ ในข้อความจะมีปุ่มให้ไปต่อ เช่น เปลี่ยนไปใช้ account อื่นของคุณที่ push ได้',
+      ],
+    },
+    {
+      id: 'branch',
+      name: 'Branch และ tag',
+      text: [
+        'Branch, remote และ tag ของ repo อยู่ทางซ้ายของหน้าต่าง ถ้าหน้าต่างแคบ ให้กดที่ชื่อ branch ด้านบน ดับเบิลคลิกที่ branch เพื่อ switch ไป',
+        'กดจุดสามจุดข้างชื่อ หรือคลิกขวา จะเห็นว่าทำอะไรได้บ้าง เช่น merge, rebase, เปลี่ยนชื่อ, ลบ, push tag หรือเปิด pull request บน host',
+        'ตอน switch ที่แก้ไว้จะตามไปด้วย ถ้าตามไปไม่ได้ PushAs จะให้ stash ไว้ก่อน',
+        'Rebase ย้ายเฉพาะ commit ที่ยังไม่อยู่บน host ไหน ส่วนตอนลบ branch จะบอกก่อนว่ามีกี่ commit ที่อยู่แค่ในนั้น ลบผิดก็กด “เอากลับมา” ในข้อความได้',
+      ],
+    },
+    {
+      id: 'stash',
+      name: 'Stash',
+      text: [
+        'Stash คือเก็บทุกอย่างที่แก้ไว้ก่อน รวมไฟล์ใหม่ด้วย แล้วไฟล์จะกลับไปเหมือน commit ล่าสุด กดรูปถาดด้านบนของหน้าต่าง จะตั้งชื่อไว้ด้วยก็ได้',
+        'กดที่ stash ทางซ้ายเพื่อดูว่าข้างในมีอะไร Pop คือเอากลับมาแล้วลบออกจากรายการ ส่วน Apply คือเอากลับมาแต่ยังเก็บไว้',
+        'ถ้า drop ผิดตัว กด “เอากลับมา” ในข้อความได้',
+      ],
+    },
+    {
+      id: 'clash',
+      name: 'Conflict',
+      text: [
+        'ถ้าทั้งสองฝั่งแก้บรรทัดเดียวกัน git จะเลือกแทนคุณไม่ได้ เจอได้ทั้งตอน merge, rebase, cherry-pick, revert, pull และ stash PushAs จะวางสองฝั่งไว้ติดกัน พร้อมชื่อ branch ที่มา',
+        'เลือกทีละจุดว่าจะเอา Ours, Theirs, ทั้งสอง หรือไม่เอาเลย จะไปแก้ใน editor ก็ได้ แล้วกลับมากด “แก้เสร็จแล้ว”',
+        'พอครบทุกไฟล์ก็กด “ทำต่อ” ถ้าเปลี่ยนใจ กด Abort แล้วทุกอย่างจะกลับไปเหมือนก่อนเริ่ม',
+      ],
+    },
+    {
+      id: 'graph',
+      name: 'History',
+      text: [
+        'กดที่แถบจุดของ repo ในรายการ หรือกด History ในหน้าต่างของมัน ในหน้านี้สีคือ branch แต่สีส้มยังแปลว่าผิด account เหมือนเดิม ส่วนวงแหวนคือ commit ของคนอื่น',
+        'กดที่ commit เพื่อดูคำอธิบายกับไฟล์ กดที่ไฟล์เพื่อดูว่าแก้อะไรไป ที่เหลืออยู่ในปุ่มจุดสามจุด ทั้งแตก branch หรือติด tag ตรงนั้น, cherry-pick, revert และ reset โดย reset ไม่แตะไฟล์ของคุณ และย้อนได้เฉพาะ commit ที่ยังไม่อยู่บน host ไหน',
+        'ค้นได้ทั้งข้อความ ชื่อคน branch ID ของ commit วันที่แบบ `2026-12-25` และไฟล์แบบ `App.svelte` หรือ `src/` โดยดูจาก commit ที่อ่านมาแล้ว ทีละ 3,000 อัน กด “หาใน commit ที่เก่ากว่า” เพื่อย้อนหาต่อ',
+      ],
+    },
+    {
       id: 'orange',
-      group: 'Commit ของคุณ',
+      group: 'Account ที่ถูก',
       name: 'จุดและสี',
       text: [
         'หนึ่งจุดคือหนึ่ง commit หนึ่งแถวตั้งคือหนึ่งวัน สีคือ account ที่ใช้ ส่วนสีส้มแปลว่าควรเข้าไปดู เช่น ผิด account ยังไม่มี account หรืออีเมลยังไม่ได้ยืนยัน',
@@ -184,23 +395,13 @@ export const help: Record<Language, Topic[]> = {
       id: 'fix',
       name: 'แก้ commit ที่ผิด account',
       text: [
-        'กดปุ่มแก้ใน git graph ของ repo นั้น commit ที่ยังไม่ได้ push จะได้ชื่อกับอีเมลที่ถูก ส่วนอันที่ push ไปแล้วจะไม่แก้ เพราะคนอื่นอาจดึงไปแล้ว',
+        'กดปุ่มแก้ใน History ของ repo นั้น commit ที่ยังไม่ได้ push จะได้ชื่อกับอีเมลที่ถูก ส่วนอันที่ push ไปแล้วจะไม่แก้ เพราะคนอื่นอาจดึงไปแล้ว อันที่ติด tag อยู่ก็เหมือนกัน ต้องเอา tag ออกก่อน',
         'ข้อความ วันที่ และไฟล์เหมือนเดิม แต่ commit จะได้ ID ใหม่ ถ้าอยากดูของเก่า `git reflog main` ยังมีอยู่',
         'Commit นับว่าผิดเมื่ออีเมลไม่ตรงกับ account ที่ repo ใช้อยู่ตอนนี้ กด “ตรวจทุก commit” เพื่อตรวจใหม่ทั้งหมด แล้วจะถามเรื่องอีเมลที่ไม่รู้จักอีกครั้งด้วย',
       ],
     },
     {
-      id: 'graph',
-      name: 'Git graph',
-      text: [
-        'กดที่แถบจุดของ repo ในรายการ ในหน้านี้สีคือ branch แต่สีส้มยังแปลว่าผิด account เหมือนเดิม',
-        'กดที่ commit เพื่อดูคำอธิบายกับไฟล์ที่แก้ กดที่ไฟล์เพื่อหาทุก commit ที่เคยแก้ไฟล์นั้น',
-        'ค้นได้ทั้งข้อความ ชื่อคน branch ID ของ commit วันที่แบบ `2026-12-25` และไฟล์แบบ `App.svelte` หรือ `src/` โดยดูจาก commit ที่อ่านมาแล้ว ทีละ 3,000 อัน กด “หาใน commit ที่เก่ากว่า” เพื่อย้อนหาต่อ',
-      ],
-    },
-    {
       id: 'email',
-      group: 'เมื่อมีปัญหา',
       name: 'Key กับอีเมล',
       text: [
         'Key บอกว่าใครเป็นคน push ส่วนอีเมลบอกว่า commit เป็นของใคร การเชื่อมต่อพิสูจน์ได้แค่ key',
@@ -209,12 +410,23 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'lost',
+      group: 'เมื่อมีปัญหา',
+      name: 'เมื่อของถูกย้ายที่',
+      text: [
+        'ถ้าย้ายหรือเปลี่ยนชื่อ repo, folder ที่ตั้ง account อัตโนมัติ หรือ SSH key PushAs จะตามหาเองแล้วบอกว่าเจอที่ไหน โดยหาแถวที่เดิมกับใน folder อื่นๆ ของคุณ',
+        'อะไรที่หาไม่เจอจะบอกจำนวนไว้ด้านบน กดเพื่อชี้ที่ใหม่หรือเลิกใช้ ส่วน repo บน drive ที่ถอดอยู่ แค่ต่อกลับก็ใช้ได้เหมือนเดิม',
+        'ถ้ามี key ตัวอื่นมาอยู่แทนที่ตัวเดิม PushAs จะให้เช็คการเชื่อมต่อใหม่ ถ้าไฟล์ตั้งค่าของ PushAs เองหายไป ก็จะสร้างกลับมาให้',
+      ],
+    },
+    {
       id: 'trouble',
       name: 'เวลาใช้ไม่ได้',
       text: [
         'ถ้า git บอกว่า `empty ident name` แปลว่า repo นั้นยังไม่มี account และคุณเปิดห้าม commit ไว้ เลือก account ให้มันก่อน',
-        'ถ้า host ไม่รู้จัก key ให้ copy public key จากการ์ด account ไปใส่ใน host แล้วเช็คใหม่',
-        'ถ้า key มี passphrase ให้รัน `ssh-add` ก่อน แต่ถ้า host ไม่ตอบเลย ลองดูเน็ตหรือ VPN',
+        'บรรทัดสีส้มใต้ repo บอกว่ามีอะไรขวางอยู่ เช่น repo ตั้งค่าของตัวเองไว้ หรือ remote เป็น https:// กดปุ่มท้ายบรรทัดเพื่อแก้ ถ้าต้องลบอะไรจะถามก่อน',
+        'ถ้า host ไม่รู้จัก key ให้ copy public key จากการ์ด account ไปใส่ใน host พอกลับมาที่หน้าต่าง PushAs จะเช็คใหม่ให้เอง ส่วน key ที่มี passphrase ต้องปลดล็อกหนึ่งครั้งด้วย `ssh-add`',
+        'บางเน็ตปิด SSH ไว้ ถ้าเป็น GitHub, GitLab หรือ Bitbucket PushAs จะเปลี่ยนไปใช้ port 443 เอง ถ้า host ยังไม่ตอบ ลองดูเน็ตหรือ VPN',
       ],
     },
     {
@@ -255,7 +467,7 @@ export const help: Record<Language, Topic[]> = {
       id: 'data',
       name: 'ข้อมูลของคุณ',
       text: [
-        'ทุกอย่างอยู่ในเครื่องนี้ PushAs ไม่มี server และไม่เก็บรหัสผ่านหรือ token ตอนเช็คอัปเดตก็แค่ถาม GitHub ว่าเวอร์ชันล่าสุดคืออะไร',
+        'ทุกอย่างอยู่ในเครื่องนี้ PushAs ไม่มี server และไม่เก็บรหัสผ่านหรือ token จะคุยกับ git host เฉพาะเรื่องที่คุณกด เช่น Fetch หรือ Push ที่ทำเองมีแค่ถาม GitHub ว่าเวอร์ชันล่าสุดคืออะไร',
         'ก่อนถอน PushAs ให้ตั้งทุก repo เป็น “ไม่มี account” และเอา folder อัตโนมัติออกก่อน เพราะถ้า folder ตั้งค่าหายไป git จะกลับไปใช้ค่ากลางของเครื่องโดยไม่เตือน',
       ],
     },

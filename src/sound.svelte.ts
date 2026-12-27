@@ -228,7 +228,7 @@ export function aside(sound: () => void) {
 
 let rolled = 0
 
-export const play: Kit & { assign: (index: number) => void; success: () => void; fail: () => void } = {
+export const play: Kit & { assign: (index: number) => void; success: () => void; fail: () => void; file: (into: boolean) => void; stamp: () => void } = {
   press: () => kits[sound.kit].press(),
   tap: () => kits[sound.kit].tap(),
   tick: (step) => kits[sound.kit].tick(step),
@@ -249,6 +249,18 @@ export const play: Kit & { assign: (index: number) => void; success: () => void;
     note(pitch * 2, 0.05, 0.22, 0.03)
   },
   success: () => [659, 784, 1047].forEach((pitch, i) => note(pitch, i * 0.07, 0.24, 0.06)),
+  /** A sheet slides onto a pile, or off it again. */
+  file(into) {
+    hit(into ? 1500 : 2300, 0.8, 0.07, 0.11, 0, into ? 2700 : 1200, 0.02)
+    thud(into ? 260 : 210, into ? 170 : 150, 0.035, 0.09, 0.075)
+  },
+  /** A heavy stamp comes down on paper. */
+  stamp() {
+    hit(700, 0.7, 0.05, 0.06, 0, 420, 0.03)
+    thud(150, 52, 0.13, 0.34, 0.07)
+    hit(1500, 0.8, 0.022, 0.2, 0.07)
+    hit(2600, 1, 0.06, 0.035, 0.15, 1500, 0.02)
+  },
   fail: () => [220, 175].forEach((pitch, i) => note(pitch, i * 0.09, 0.18, 0.07)),
 }
 

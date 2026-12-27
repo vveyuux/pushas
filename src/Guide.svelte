@@ -1,8 +1,8 @@
 <script lang="ts">
   import { fade } from 'svelte/transition'
   import type { Tally } from './activity'
-  import type { Account, Repo } from './api'
-  import { emailPage } from './hosts'
+  import { linked, type Account, type Repo } from './api'
+  import { emailPage, hostName } from './hosts'
   import { answer, commitCount, repoCount, t } from './i18n.svelte'
   import Picker from './Picker.svelte'
   import Recheck from './Recheck.svelte'
@@ -39,6 +39,7 @@
     oncheck,
     onconfirm,
     onfolder,
+    onclone,
     onassign,
     onback,
     onnext,
@@ -71,6 +72,7 @@
     oncheck: (account: Account) => void
     onconfirm: (account: Account) => void
     onfolder: () => void
+    onclone: () => void
     onassign: (repos: Repo[], id: string | null) => void
     onback: () => void
     onnext: () => void
@@ -81,7 +83,7 @@
 
   const STEPS = 4
   const welcome = $derived(!step || (step === 1 && !accounts.length))
-  const link = $derived(!account?.username ? 'new' : account.twin ? 'twin' : account.unsure ? 'unsure' : 'done')
+  const link = $derived(!account || !linked(account) ? 'new' : account.twin ? 'twin' : account.unsure ? 'unsure' : 'done')
   const open = $derived(repos.filter((r) => !r.account && !r.problem))
 
   // The dark button moves along: copy, open, check.
@@ -173,14 +175,15 @@
         </div>
       {:else}
         <h1>{t('Connected')}</h1>
-        <p>{t('Pushes as {user}', { user: account.username! })}<br />{t('Commits as {email}', { email: account.email })}</p>
+        <p>{account.username ? t('Pushes as {user}', { user: account.username }) : t('{host} takes its key', { host: hostName(account.host) })}<br />{t('Commits as {email}', { email: account.email })}</p>
         <div class="row"><button class="button main" onclick={onnext}>{t('Next')}</button></div>
       {/if}
     {:else if step === 3}
       <h1>{t('Which repos are yours?')}</h1>
-      <p>{t('Choose the folder you keep code in. PushAs finds the repos inside.')}</p>
+      <p>{t('Choose the folder you keep code in. PushAs finds the repos inside, and can initialize git in a project that has none.')}</p>
       <div class="row">
         <button class={['button', { main: !repos.length }]} disabled={scanning} onclick={onfolder}>{scanning ? t('Looking…') : t('Add folder')}</button>
+        <button class="button" onclick={onclone}>{t('Clone a repo')}</button>
         {#if repos.length}<button class="button main" onclick={onnext}>{t('Next')}</button>{/if}
       </div>
     {:else if step === 4}

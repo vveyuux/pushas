@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
   import { fly } from 'svelte/transition'
+  import type { Act } from './api'
   import { t } from './i18n.svelte'
 
   /** A short message in the corner, with the same seal as the account cards. */
@@ -10,6 +11,7 @@
     about,
     kind,
     lasts,
+    act,
     onclose,
     children,
   }: {
@@ -19,6 +21,8 @@
     kind: 'good' | 'bad' | 'update' | 'busy'
     /** Milliseconds until it goes. The dots around the seal count them down. */
     lasts?: number
+    /** What to do about it. */
+    act?: Act
     onclose?: () => void
     children?: Snippet
   } = $props()
@@ -43,7 +47,7 @@
       </svg>
       <svg class="icon" viewBox="0 0 16 16" width="15" height="15"><path d={marks[kind]} pathLength="1" /></svg>
     </span>
-    <span class="text">{#if about}<b>{about.label}</b>{/if}{text}</span>
+    <span class="text">{#if about}<b>{about.label}</b>{/if}{text}{#if act}<button class="button" onclick={act.run}>{act.label}</button>{/if}</span>
   {/key}
   {@render children?.()}
   {#if onclose}
@@ -139,9 +143,15 @@
     padding-right: 6px;
     font-weight: 500;
     overflow-wrap: anywhere;
+    white-space: pre-line;
     text-wrap: pretty;
     user-select: text;
     -webkit-user-select: text;
+  }
+
+  .text .button {
+    display: block;
+    margin: 7px 0 3px;
   }
 
   .text b {

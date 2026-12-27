@@ -1,24 +1,34 @@
 <script lang="ts">
   import { listen } from '@tauri-apps/api/event'
   import { getCurrentWindow } from '@tauri-apps/api/window'
-  import { ask, open } from '@tauri-apps/plugin-dialog'
-  import { openUrl } from '@tauri-apps/plugin-opener'
-  import { tick } from 'svelte'
+  import { open } from '@tauri-apps/plugin-dialog'
+  import { getCurrentWebview } from '@tauri-apps/api/webview'
+  import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+  import { setContext, tick } from 'svelte'
   import { flip } from 'svelte/animate'
   import { prefersReducedMotion } from 'svelte/motion'
-  import { fade } from 'svelte/transition'
+  import { fade, slide } from 'svelte/transition'
+  import { ask, question as asked } from './ask.svelte'
   import AccountCard from './AccountCard.svelte'
   import AppearanceDialog from './AppearanceDialog.svelte'
   import AccountDialog from './AccountDialog.svelte'
   import AutoDialog from './AutoDialog.svelte'
+  import AskDialog from './AskDialog.svelte'
   import ChangesDialog from './ChangesDialog.svelte'
+  import CloneDialog from './CloneDialog.svelte'
   import Dock from './Dock.svelte'
   import Dots from './Dots.svelte'
   import Folder from './Folder.svelte'
+  import Key from './Key.svelte'
+  import EditorDialog from './EditorDialog.svelte'
   import FolderDialog from './FolderDialog.svelte'
-  import GraphDialog from './GraphDialog.svelte'
   import Guide from './Guide.svelte'
   import HelpDialog from './HelpDialog.svelte'
+  import { smooth } from './leave'
+  import LostDialog from './LostDialog.svelte'
+  import RemoveDialog from './RemoveDialog.svelte'
+  import RepoDialog from './RepoDialog.svelte'
+  import StartDialog from './StartDialog.svelte'
   import StorageDialog from './StorageDialog.svelte'
   import Letter from './Letter.svelte'
   import MusicDialog from './MusicDialog.svelte'
@@ -27,15 +37,16 @@
   import Segments from './Segments.svelte'
   import Tag from './Tag.svelte'
   import Tape from './Tape.svelte'
+  import Title from './Title.svelte'
   import Toast from './Toast.svelte'
   import { sortCommits, strangers, tally } from './activity'
   import { changes } from './changes'
-  import { api, type Account, type BarItem, type BarSong, type Commits, type Folder as Found, type Past, type Repo, type Snapshot } from './api'
+  import { api, linked, type Account, type Act, type BarItem, type BarSong, type Commits, type Fresh, type Past, type Place, type Repo, type Snapshot } from './api'
   import { hues, paint, read } from './color'
   import { fit, press, rgb } from './gloss'
   import { short } from './glyphs'
-  import { keyPage, place } from './hosts'
-  import { answer, commitCount, language, repoCount, t } from './i18n.svelte'
+  import { emailPage, hostName, keyPage, place, proofPage, web } from './hosts'
+  import { answer, commitCount, kindOf, language, repoCount, t } from './i18n.svelte'
   import { logos } from './logos'
   import Recheck from './Recheck.svelte'
   import { records } from './records'
@@ -56,14 +67,23 @@
   let reading = $state(false) // what's new
   let checks = $state(0) // how often the menu bar asked for an update meanwhile
   let automating = $state(false)
+  let equipping = $state(false) // choosing an editor
   let update = $state('') // the version that is ready
   let updating = $state(false)
   let later = $state(false) // it waits in the corner instead
-  let found = $state<Found[]>()
-  let messages = $state<{ id: number; text: string; bad: boolean; about?: Account }[]>([]) // the last one is the newest
+  let choosing = $state.raw<Place>() // the folders to choose repos from
+  let cloning = $state(false)
+  let hovering = $state(false) // something is dragged over the window
+  type Sync = 'fetch' | 'pull' | 'push'
+  let syncing = $state<Record<string, Sync>>({})
+  let fetching = $state(false) // all of them
+  let removing = $state<Repo>()
+  let missed = $state(false) // the window with what is gone
+  let starting = $state<{ path: string; fresh?: Fresh; there?: string; from?: Place }>() // a folder without git, or a repo without a remote
+  let messages = $state<{ id: number; text: string; bad: boolean; about?: Account; act?: Act; lasts: number }[]>([]) // the last one is the newest
   let checking = $state<string[]>([]) // the accounts being checked
   let scanning = $state(false)
-  let graphing = $state<{ repo: Repo; day?: string; wrong?: number }>()
+  let graphing = $state<{ repo: Repo; tab?: 'changes' | 'history'; day?: string; wrong?: number }>()
   let year = $state(localStorage.getItem('span') === 'year')
   let filterBox = $state<HTMLInputElement>()
   type Layout = 'rows' | 'cards' | 'owners'
@@ -92,7 +112,7 @@
     const words = filter.toLowerCase()
     return repos.filter(
       (r) =>
-        (view === 'all' || (view === 'wrong' ? r.path in all.wrong : (r.account ?? 'none') === view)) &&
+        (view === 'all' || (view === 'wrong' ? r.path in all.wrong : (r.account ?? (lost.has(r.path) ? 'lost' : 'none')) === view)) &&
         `${r.name} ${r.path} ${r.remote ?? ''}`.toLowerCase().includes(words),
     )
   })
@@ -117,19 +137,24 @@
     turn()
   }
 
-  /** The list changes in one go. Rows that come back would play how they came in when the app opened. */
+  /** The list changes in one go. Rows that come back would play how they came in when the app opened, and lines in them would slide. */
   async function turn() {
     await tick()
-    for (const motion of list?.getAnimations({ subtree: true }) ?? []) if (motion instanceof CSSAnimation) motion.finish()
+    for (const motion of list?.getAnimations({ subtree: true }) ?? []) if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish()
     if (list) list.scrollTop = 0
     if (!prefersReducedMotion.current) list?.firstElementChild?.animate({ opacity: [0, 1] }, { duration: 140, easing: 'ease-out' })
   }
 
   const shownAccount = $derived(accounts.find((a) => a.id === view))
   const title = $derived(view === 'none' ? t('Repos without an account') : view === 'wrong' ? t('Wrong account') : (shownAccount?.label ?? t('Repos')))
-  const missing = $derived(repos.filter((r) => !r.account).length)
+  const gone = $derived(data?.gone ?? [])
+  const lost = $derived(new Map(gone.filter((g) => g.kind === 'repo').map((g) => [g.path, g.why])))
+  const astray = $derived(gone.filter((g) => g.why !== 'drive').length)
+  const missing = $derived(repos.filter((r) => !r.account && !lost.has(r.path)).length)
   const unassigned = $derived(shown.filter((r) => !r.account && !r.problem))
 
+  /** The same again would still draw all of it, and hold up whatever moves meanwhile. */
+  const fresh = <T,>(next: T, now: T) => (JSON.stringify(next) === JSON.stringify(now) ? now : next)
   let latest = 0
   let stamp = $state('') // how the repos were when they were last read
   let seen = '' // what the commits on screen were read for
@@ -142,25 +167,43 @@
     counting?.catch(() => {}) // reported below, unless `load` fails first
     const next = await api.load()
     if (data && turn !== latest) return // but the first answer always counts, `launch` waits for it
-    if (JSON.stringify(next) !== JSON.stringify(data)) data = next // the same again would still draw every row
+    data = fresh(next, data)
     if (view === 'none' && !missing) view = 'all' // its button is gone
+    trace()
     const key = now()
     if (key === seen) return // nothing new, so the chart is left alone
     const days = await (counting ?? count())
     if (turn !== latest) return
-    commits = days
+    commits = fresh(days, commits)
     look(turn, key)
+  }
+
+  let traced = '' // what was gone when it last looked
+  /** Something was moved or renamed: finds it and says so. What it can't find, it looks for again when you come back to the window. */
+  async function trace() {
+    const now = astray || data!.broken ? JSON.stringify([gone, data!.broken]) : ''
+    if (now === traced) return
+    traced = now
+    const moved = now ? await api.follow().catch(() => []) : []
+    if (!moved.length) return
+    const [{ kind, name, to }] = moved
+    play.success()
+    await refresh()
+    if (moved.length > 1) say(t('{n} things had moved. PushAs found them again.', { n: moved.length }))
+    else if (kind === 'settings') say(t('A settings file of PushAs was gone. It is back.'))
+    else if (kind === 'key') say(t('The key of {name} had moved. PushAs found it again.', { name }))
+    else say(t('{name} had moved. PushAs found it in {to}.', { name, to }))
   }
 
   /** Nothing waits for this, all commits of a big repo take a second. */
   async function look(turn: number, key: string) {
     const next = await api.past().catch(() => past)
     if (turn !== latest) return
-    past = next
+    past = fresh(next, past)
     if (view === 'wrong' && !Object.keys(all.wrong).length) view = 'all'
     const days = await api.commits(20_000).catch(() => older) // git finds nothing at all from before 1970
     if (turn !== latest) return
-    older = days
+    older = fresh(days, older)
     seen = key
   }
 
@@ -180,17 +223,112 @@
     if (next) refresh().catch((e) => say(String(e), true)) // the month is already in the year
   }
 
+  /** One line goes while another comes, and together they stay as tall. */
   const LASTS = 4000
   let said = 0
+  setContext('toasts', { get toasts() { return toasts }, said: () => said })
   const drop = (id: number) => (messages = messages.filter((m) => m.id !== id))
   /** Each account keeps its own message, and the rest share one. */
   const hush = (about?: Account) => (messages = messages.filter((m) => m.about?.id !== about?.id))
-  function say(text: string, bad = false, about?: Account) {
+  function say(text: string, bad = false, about?: Account, act?: Act) {
     hush(about)
     const id = ++said
-    messages.push({ id, text: answer(text), bad, about })
+    messages.push({ id, text: answer(text), bad, about, act: act && { label: act.label, run: () => (drop(id), act.run()) }, lasts: act ? LASTS * 2 : LASTS })
     if (bad) play.fail()
-    else setTimeout(() => drop(id), LASTS)
+    else setTimeout(() => drop(id), act ? LASTS * 2 : LASTS)
+    return id
+  }
+
+  /** What opens last is on top, so this waits for the window it is in. */
+  const over = (node: HTMLElement, since?: number) => void (since !== undefined && tick().then(() => node.isConnected && node.showPopover()))
+
+  type Where = { repo?: Repo; account?: Account; link?: string; again?: (account?: string) => void }
+  /** Says what went wrong, with a button for what to do about it. */
+  async function fail(e: unknown, where: Where = {}) {
+    const id = say(String(e), true, where.repo ? undefined : where.account)
+    const act = await nextStep(e, where)
+    const message = messages.find((m) => m.id === id)
+    if (message && act) message.act = { label: act.label, run: () => (drop(id), act.run()) }
+  }
+
+  const copy = async (text: string, said: string) => {
+    await navigator.clipboard.writeText(text)
+    play.tap()
+    say(said)
+  }
+  const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`
+  const reveal = (path: string) => run(() => revealItemInDir(path))
+
+  /** What to press for an error from the Rust side, by its kind. */
+  async function nextStep(e: unknown, { repo, account = accounts.find((a) => a.id === repo?.account), link = repo?.remote ?? '', again }: Where): Promise<Act | undefined> {
+    const host = account?.host ?? 'github.com'
+    const label = (text: Act['label'], run: Act['run']) => ({ label: text, run })
+    switch (kindOf(e)) {
+      case 'git':
+        return label(t('Get git'), () => run(() => openUrl('https://git-scm.com/downloads')))
+      case 'network':
+        return again && label(t('Try again'), again)
+      case 'key':
+        return account && label(t('Copy the key and open {host}', { host: hostName(host) }), () => run(async () => {
+          await copyKey(account)
+          await openUrl(keyPage(host, account.runs))
+        }))
+      case 'user':
+        return account && label(t('Edit {label}', { label: account.label }), () => edit(account))
+      case 'passphrase':
+        return account && label(t('Copy the command'), () => {
+          waiting = account.id
+          copy(`ssh-add ${mac ? '--apple-use-keychain ' : ''}${quote(account.key)}`, t('Copied. Run it in a terminal, then come back.'))
+        })
+      case 'stranger':
+        return label(t('Open {host}', { host: hostName(host) }), () => run(() => openUrl(proofPage(host))))
+      case 'private':
+        return label(t('See emails on {host}', { host }), () => run(() => openUrl(emailPage(host))))
+      case 'protected':
+        return repo?.remote ? label(t('Open {host}', { host: hostName(host) }), () => run(() => openUrl(web(repo.remote!)))) : undefined
+      case 'hook':
+        return repo && label(t('Copy the command'), () => copy(`git -C ${quote(repo.path)} push`, t('Copied. Run it in a terminal.')))
+      case 'wrong':
+        return repo && label(t('Show them'), () => (play.tap(), (graphing = { repo, wrong: all.wrong[repo.path]?.fix || 1 })))
+      case 'behind':
+        return repo && label(t('Pull'), () => row(repo, 'pull'))
+      case 'clash':
+        return repo && label(t('Resolve it here'), () => row(repo, 'pull', true))
+      case 'dirty':
+        return repo && again && label(t('Stash and try again'), async () => {
+          try {
+            await api.act(repo.path, { act: 'stash', message: '' })
+            again()
+          } catch (e) {
+            fail(e, { repo })
+          }
+        })
+      case 'halfway':
+        return repo && label(t('Show it'), () => (play.tap(), (graphing = { repo, tab: 'changes' })))
+      case 'ignored':
+        return repo && label(t('Show the folder'), () => reveal(repo.path))
+      case 'check':
+      case 'sign':
+        return label(t('Copy what it said'), () => copy(answer(String(e)), t('Copied.')))
+      case 'shallow':
+        return repo && again && label(t('Get the missing commits'), async () => {
+          try {
+            await api.unshallow(repo.path)
+            again()
+          } catch (e) {
+            fail(e, { repo })
+          }
+        })
+      case 'host': {
+        const other = accounts.filter((a) => a.host === place(link).host)
+        return other.length === 1 && again ? label(t('Use {label}', { label: other[0].label }), () => again(other[0].id)) : undefined
+      }
+      case 'access': {
+        const able = again ? await api.able(link, !!repo?.remote).catch(() => []) : []
+        const other = accounts.find((a) => able.includes(a.id) && a.id !== account?.id)
+        return other && label(t('Use {label}, it can', { label: other.label }), () => again!(other.id))
+      }
+    }
   }
 
   async function run(task: () => Promise<string | void>, about?: Account) {
@@ -199,9 +337,136 @@
       const text = await task()
       if (text) say(text, false, about)
     } catch (e) {
-      say(String(e), true, about)
+      fail(e, { account: about })
     }
-    await refresh().catch((e) => say(String(e), true))
+    await refresh().catch((e) => fail(e))
+  }
+
+  /** Asks a host for something, and shows it in the row meanwhile. With `stay` a pull stops where both sides changed the same lines. */
+  async function sync(repo: Repo, what: Sync, stay = false) {
+    if (syncing[repo.path]) return ''
+    syncing[repo.path] = what
+    try {
+      if (what === 'fetch') {
+        const wrong = Object.values(await api.fetch([repo.path]))
+        if (wrong.length) throw wrong[0]
+        await refresh().catch(() => {})
+        const behind = repos.find((r) => r.path === repo.path)?.behind ?? 0
+        return behind ? t('{commits} to pull in {name}.', { commits: commitCount(behind), name: repo.name }) : t('Nothing new in {name}.', { name: repo.name })
+      }
+      if (what === 'pull') {
+        const n = await api.pull(repo.path, stay)
+        if (n === null) graphing = { repo, tab: 'changes' }
+        return n === null ? t('Both sides changed the same lines. Choose what stays.') : n ? t('Pulled {commits} into {name}.', { commits: commitCount(n), name: repo.name }) : t('{name} has everything already.', { name: repo.name })
+      }
+      const commits = commitCount(repo.ahead)
+      await api.push(repo.path)
+      return repo.ahead ? t('Pushed {commits} of {name}.', { commits, name: repo.name }) : t('Pushed {name}.', { name: repo.name })
+    } finally {
+      delete syncing[repo.path]
+      await refresh().catch(() => {})
+    }
+  }
+
+  async function row(repo: Repo, what: Sync, stay = false) {
+    play.tap()
+    hush()
+    try {
+      const text = await sync(repo, what, stay)
+      if (!text) return
+      say(text)
+      play.success()
+    } catch (e) {
+      fail(e, {
+        repo,
+        again: async (other) => {
+          if (other) await api.assign([repo.path], other)
+          row(repo, what)
+        },
+      })
+    }
+  }
+  const push = (repo: Repo) => row(repo, 'push')
+
+  /** Asks every host at once, and says it in one message. */
+  async function fetchAll() {
+    const asked = repos.filter((r) => r.account && r.remote && !r.problem && !lost.has(r.path))
+    if (fetching || !asked.length) return
+    play.tap()
+    hush()
+    fetching = true
+    const wrong = await api.fetch(asked.map((r) => r.path)).catch((e): Record<string, string> => ({ [asked[0].path]: String(e) }))
+    await refresh().catch(() => {})
+    fetching = false
+    const failed = asked.filter((r) => wrong[r.path])
+    const news = repos.filter((r) => r.behind).length
+    if (failed.length) {
+      const text = failed.length === 1 ? `${failed[0].name}: ${answer(wrong[failed[0].path])}` : t('{repos} could not be fetched: {names}', { repos: repoCount(failed.length), names: failed.map((r) => r.name).join(', ') })
+      return void say(text, true, undefined, await nextStep(wrong[failed[0].path], { repo: failed[0], again: fetchAll }))
+    }
+    play.success()
+    say(news ? t('Fetched {repos}. {n} have something to pull.', { repos: repoCount(asked.length), n: news }) : t('Fetched {repos}. Nothing new.', { repos: repoCount(asked.length) }))
+  }
+
+  /** The one key of a row: what the repo needs next. */
+  function nextKey(repo: Repo, account?: Account) {
+    if (!account || repo.problem || lost.has(repo.path)) return
+    const fix = all.wrong[repo.path]?.fix ?? 0
+    const going = syncing[repo.path]
+    if (!repo.remote) return { icon: 'publish' as const, label: t('Publish repository'), tone: '' as const, count: 0, run: () => (play.tap(), (starting = { path: repo.path })) }
+    if (going ? going === 'pull' : repo.behind) return { icon: 'pull' as const, label: t('Pull {commits}', { commits: commitCount(repo.behind) }), tone: 'main' as const, count: repo.behind, run: () => row(repo, 'pull') }
+    if (fix && !going) return { icon: 'fix' as const, label: t('Fix {commits}, then push', { commits: commitCount(fix) }), tone: 'alert' as const, count: fix, run: () => (play.tap(), (graphing = { repo, wrong: fix })) }
+    if (going ? going === 'push' : repo.ahead) return { icon: 'push' as const, label: t('Push {commits}', { commits: commitCount(repo.ahead) }), tone: 'main' as const, count: repo.ahead, run: () => push(repo) }
+    return { icon: 'fetch' as const, label: t('Fetch {name}', { name: repo.name }), tone: 'plain' as const, count: 0, run: () => row(repo, 'fetch') }
+  }
+
+  /** The button behind the problem of a repo. */
+  function remedy(repo: Repo): Act | undefined {
+    const doing = (label: string, task: () => Promise<string | void>): Act => ({ label, run: () => (play.tap(), run(async () => {
+      const text = await task()
+      if (text) play.success()
+      return text
+    })) })
+    const sure = (question: string, title: string, okLabel: string) => ask(question, { title, okLabel })
+    if (repo.remedy === 'ssh')
+      return doing(t('Use SSH'), async () => (await api.useSsh(repo.path), t('{name} goes over SSH now.', { name: repo.name })))
+    if (repo.remedy === 'own')
+      return doing(t('Remove them'), async () => {
+        const question = t("Take these lines out of the settings of {name}? Then its account counts.", { name: repo.name })
+        if (!(await sure(`${question}\n\n${repo.own.join('\n')}`, t('Settings of this repo'), t('Remove them')))) return
+        await api.clearOwn(repo.path)
+        return t('{name} uses {label} now.', { name: repo.name, label: label(repo.account!) })
+      })
+    if (repo.remedy === 'trust')
+      return doing(t('Trust this folder'), async () => {
+        const question = t('Only do this when you know who made {path}. Programs in a repo can run when git works there.', { path: repo.path })
+        if (!(await sure(question, t('Trust this folder'), t('Trust this folder')))) return
+        await api.trust(repo.path)
+        return t('Git works in {name} now.', { name: repo.name })
+      })
+    if (repo.remedy !== 'host') return
+    const { host } = place(repo.remote)
+    const there = accounts.filter((a) => a.host === host)
+    if (there.length === 1) return { label: t('Use {label}', { label: there[0].label }), run: () => assign([repo], there[0].id) }
+    if (!there.length) return { label: t('Add an account for {host}', { host: hostName(host) }), run: () => newAccount((id) => assign([repo], id), host) }
+  }
+
+  // They went to the page of a key, or to a terminal. When they come back, it looks by itself and only says so when it works.
+  let waiting = ''
+  async function recall() {
+    const account = accounts.find((a) => a.id === waiting)
+    if (!account || checking.length) return
+    checking.push(account.id)
+    try {
+      const text = await api.checkAccount(account.id)
+      waiting = ''
+      play.success()
+      say(text, false, account)
+      refresh().catch(() => {})
+    } catch {
+      // not yet
+    }
+    checking = checking.filter((id) => id !== account.id)
   }
 
   let scene = $state<'in' | 'welcome' | 'leaving' | 'gone'>('in')
@@ -220,7 +485,7 @@
     if (updated) localStorage.setItem('version', changes[0].version)
     if (data && (localStorage.getItem('setup') || (!accounts.length && !repos.length))) {
       localStorage.setItem('setup', 'on') // closed halfway, it goes on from what is there
-      step = !accounts.length ? 1 : accounts.some((a) => !a.username) ? 2 : !repos.length ? 3 : 4
+      step = !accounts.length ? 1 : accounts.some((a) => !linked(a)) ? 2 : !repos.length ? 3 : 4
       scene = 'welcome'
     } else {
       unread = !!updated
@@ -257,7 +522,7 @@
     run(async () => {
       play.tap()
       const question = t("Check every commit again? PushAs forgets what you said about emails it didn't know, and asks again.")
-      if (Object.keys(others).length && !(await ask(question, { title: t('Check every commit'), okLabel: t('Check again'), cancelLabel: t('Cancel') }))) return
+      if (Object.keys(others).length && !(await ask(question, { title: t('Check every commit'), okLabel: t('Check again') }))) return
       localStorage.removeItem('checked')
       await api.setEmails({})
       data!.others = {}
@@ -374,7 +639,7 @@
 
   let step = $state(0) // of the setup: 1 account, 2 connect, 3 folder, 4 choose accounts. 0 when it isn't running
   let joining = $state('') // the account it connects, else the first that isn't connected
-  const joined = $derived(accounts.find((a) => a.id === joining) ?? accounts.find((a) => !a.username) ?? accounts[0])
+  const joined = $derived(accounts.find((a) => a.id === joining) ?? accounts.find((a) => !linked(a)) ?? accounts[0])
   const examples = [
     { text: 'WORK', color: '#3d6df2' },
     { text: 'HOME', color: '#1fa37a' },
@@ -455,7 +720,7 @@
     run(async () => {
       if (targets.length > 1 && id) {
         const question = t('Use {label} for {repos}? To change that later, you choose for each repo again.', { label: label(id), repos: repoCount(targets.length) })
-        if (!(await ask(question, { title: t('Assign account'), okLabel: t('Assign'), cancelLabel: t('Cancel') }))) return
+        if (!(await ask(question, { title: t('Assign account'), okLabel: t('Assign') }))) return
       }
       play.assign(accounts.findIndex((a) => a.id === id))
       const paths = targets.map((r) => r.path)
@@ -465,22 +730,63 @@
 
   const addFolder = () =>
     run(async () => {
-      const path = await open({ directory: true, title: t('Choose a repo, or a folder that holds repos') })
-      if (!path) return
-      scanning = true
-      try {
-        const folders = await api.scan(path)
-        const paths = folders.flatMap((f) => f.repos.map((r) => r.path))
-        if (!paths.length) return t('Every repo in that folder is already listed.')
-        if (paths.length === 1) return await add(paths)
-        found = folders
-      } finally {
-        scanning = false
-      }
+      const path = await open({ directory: true, title: t('Choose a project, or a folder that holds projects') })
+      if (path) return await take([path])
     })
 
+  /** One repo is added, a project without git gets the window to start it, and from all else you choose. */
+  async function take(paths: string[]) {
+    scanning = true
+    try {
+      const place = await api.browse(paths)
+      const { entries, inside } = place
+      const name = (path: string) => path.split(/[\\/]/).pop() ?? path
+      if (inside) {
+        if (repos.some((r) => r.path === inside)) return t('That folder is part of {name}, which is in the list.', { name: name(inside) })
+        await add([inside])
+        return t('That folder is part of {name}, so PushAs added that.', { name: name(inside) })
+      }
+      const found = entries.flatMap((e) => e.repos.map((r) => r.path))
+      const own = entries.find((e) => e.path === place.path)
+      if (own && !found.length) return t('{name} is in the list already.', { name: own.name })
+      if (own && found.length === 1) return await add(found)
+      if (!found.length && place.project && place.start && !entries.some((e) => e.listed)) return await startGit(place.path, place)
+      choosing = place
+    } finally {
+      scanning = false
+    }
+  }
+
+  const clone = () => {
+    if (!accounts.length) return newAccount(() => (cloning = true))
+    play.tap()
+    messages = []
+    cloning = true
+  }
+
+  /** The folder most repos of an account are in, else of all of them. */
+  function near(id?: string) {
+    const parents = (list: Repo[]) => list.map((r) => r.path.replace(/[\\/][^\\/]*$/, ''))
+    const mine = parents(repos.filter((r) => r.account === id))
+    const from = mine.length ? mine : parents(repos)
+    return from.toSorted((a, b) => from.filter((p) => p === b).length - from.filter((p) => p === a).length)[0] ?? ''
+  }
+
+  // Folders dropped from the Finder. A window that is open keeps what you do there.
+  $effect(() => {
+    const free = () => !document.querySelector('dialog[open]') && (scene === 'gone' || step === 3)
+    const stop = getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type === 'leave') hovering = false
+      else if (payload.type === 'drop') {
+        if (hovering) run(() => take(payload.paths))
+        hovering = false
+      } else hovering = free()
+    })
+    return () => stop.then((off) => off(), () => {})
+  })
+
   async function add(paths: string[]) {
-    found = undefined
+    choosing = undefined
     await api.addRepos(paths)
     play.success()
     if (step) {
@@ -488,6 +794,19 @@
       step = 4
     }
     return t('Added {repos}.', { repos: repoCount(paths.length) })
+  }
+
+  /** `from` is the folder window to go back to, `there` a repo to connect it to with that account. */
+  async function startGit(path: string, from?: Place, there?: string, account?: string) {
+    if (!accounts.length) return newAccount((id) => run(() => startGit(path, from, there, id)))
+    const fresh = await api.look(path)
+    starting = { path, fresh: { ...fresh, account: account ?? fresh.account }, from, there }
+    choosing = undefined
+  }
+
+  async function started() {
+    await refresh()
+    if (step) step = 4
   }
 
   /** Lists a repo's submodules, with the account the repo has. */
@@ -501,12 +820,12 @@
       return account ? t('Added {repos} with {label}.', { repos: added, label: label(account) }) : t('Added {repos}.', { repos: added })
     })
 
-  const removeRepo = (repo: Repo) =>
-    run(async () => {
-      const question = t('Remove {name} from the list? Its files stay, but it stops using its account.', { name: repo.name })
-      if (repo.account && repo.account !== repo.folder && !(await ask(question, { title: t('Remove repo'), okLabel: t('Remove'), cancelLabel: t('Cancel') }))) return
-      await api.removeRepo(repo.path)
-    })
+  /** Of a repo that is gone there is only the row to remove. */
+  function removeRepo(repo: Repo) {
+    play.tap()
+    if (lost.has(repo.path)) run(() => api.removeRepo(repo.path))
+    else removing = repo
+  }
 
   const deleteAccount = (account: Account) =>
     run(async () => {
@@ -514,7 +833,7 @@
       const question = used
         ? t('Delete {label}? {repos} will have no account. The SSH key file stays on this computer.', { label: account.label, repos: repoCount(used) })
         : t('Delete {label}? The SSH key file stays on this computer.', { label: account.label })
-      if (!(await ask(question, { title: t('Delete account'), kind: 'warning', okLabel: t('Delete'), cancelLabel: t('Cancel') }))) return
+      if (!(await ask(question, { title: t('Delete account'), kind: 'warning', okLabel: t('Delete') }))) return
       await api.deleteAccount(account.id)
       view = 'all'
     })
@@ -540,8 +859,14 @@
     run(async () => {
       await navigator.clipboard.writeText(account.public_key!)
       play.tap()
+      waiting = account.id
       return t('Copied the public key.')
     })
+
+  const openPage = (account: Account, page?: string) => {
+    if (!page) waiting = account.id
+    run(() => openUrl(page ?? keyPage(account.host, account.runs)))
+  }
 
   const confirm = (account: Account) =>
     run(async () => {
@@ -568,7 +893,9 @@
 
   const remoteHosts = () => repos.flatMap((r) => r.remote?.match(/^[a-z0-9.-]+\.[a-z]+(?=\/)/i)?.[0] ?? [])
 
-  const newAccount = () =>
+  let then: ((id: string) => void) | undefined // what they were doing when it turned out an account was missing
+  const newAccount = (next?: (id: string) => void, host = 'github.com') => {
+    then = next
     edit({
       id: '',
       label: '',
@@ -576,9 +903,10 @@
       name: data!.default_name,
       // The global email belongs to the first account, a second one needs its own.
       email: accounts.length ? '' : data!.default_email,
-      host: 'github.com',
+      host,
       key: data!.keys.find((key) => !accounts.some((a) => a.key === key)) ?? '',
     })
+  }
 
   async function saved(id: string) {
     editing = undefined
@@ -589,7 +917,10 @@
       joining = id
       step = 2
     })
-    view = id
+    const next = then
+    then = undefined
+    if (next) next(id)
+    else view = id
   }
 
   /** The dark around a dialog covers the strip that moves the window, so it does that itself. */
@@ -609,7 +940,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    delete document.documentElement.dataset.mouse
+    if (!/^(Meta|Shift|Control|Alt)$/.test(event.key)) delete document.documentElement.dataset.mouse // a picture of the screen starts with these
     skip()
     if (away && event.key === 'Escape') reviewing ? reviewed() : enter()
     if ((event.metaKey || event.ctrlKey) && event.key === 'f' && !away && !document.querySelector('dialog[open]')) {
@@ -620,7 +951,7 @@
 </script>
 
 <!-- Repos can change in a terminal while PushAs is in the background. -->
-<svelte:window {onkeydown} {onpointerdown} onfocus={() => refresh().catch(() => {})} />
+<svelte:window {onkeydown} {onpointerdown} onfocus={() => ((traced = ''), refresh().catch(() => {}), recall())} />
 
 {#if scene !== 'gone'}
   <Opening {scene} first={{ '': step === 3 ? 'YOUR' : 'PUSH AS', ask: 'IS THIS', wrong: 'FOUND', clean: 'ALL' }[verdict]} {words} room={step === 4 ? 440 : step > 1 || (step && accounts.length) ? 270 : 230} joined={step === 2 && !!joined?.username}>
@@ -643,15 +974,16 @@
         account={joined}
         checking={checking.length > 0}
         {scanning}
-        onstart={ready ? () => (play.tap(), enter()) : newAccount}
-        onadd={newAccount}
+        onstart={ready ? () => (play.tap(), enter()) : () => newAccount()}
+        onadd={() => newAccount()}
         onedit={edit}
         oncopy={copyKey}
-        onopen={(account, page = keyPage(account.host)) => run(() => openUrl(page))}
+        onopen={openPage}
         oncheck={check}
         onmusic={() => (play.tap(), (listening = true))}
         onconfirm={confirm}
         onfolder={addFolder}
+        onclone={clone}
         onassign={assign}
         onback={back}
         onnext={forward}
@@ -681,16 +1013,16 @@
         {#if repos.length}
           <span class="many screen" role="img" aria-label={repoCount(shown.length)}>{#each String(shown.length).padStart(2, '0') as digit, i (i)}<Letter label={digit} color="var(--lamp)" size={14} />{/each}</span>
         {/if}
-        <h1>
-          {#if /^[A-Z0-9./ ]{1,9}$/i.test(title)}
-            <span class="hidden">{title}</span>{#each title as sign, i (i)}<Letter label={sign} color={shownAccount?.color ?? 'var(--ink)'} size={20} />{/each}
-          {:else}{title}{/if}
-        </h1>
+        <h1><Title text={title} color={shownAccount?.color ?? 'var(--ink)'} /></h1>
+        {#if astray}<button class="pill" onclick={() => (play.tap(), (missed = true))}>{astray === 1 ? t("1 thing is gone") : t('{n} things are gone', { n: astray })}</button>{/if}
         {#if view === 'wrong'}
           <span class="tally">{commitCount(all.fix + all.pushed)}{#if all.fix}, {t('{n} can be fixed', { n: all.fix.toLocaleString('en') })}{/if}</span>
           <Recheck onrecheck={recheck} />
         {:else if missing && view !== 'none'}
           <button class="pill" onclick={() => show('none')}>{t('{n} without an account', { n: missing })}</button>
+        {/if}
+        {#if repos.some((r) => r.account && r.remote)}
+          <span class="fetches"><Key icon="fetch" label={t('Fetch all')} on={fetching} onclick={fetchAll} /></span>
         {/if}
         {#if repos.length}
           <div class="switch">
@@ -734,6 +1066,7 @@
             {#each listed as repo, n (repo.path)}
               {const at = $derived(place(repo.remote))}
               {const account = $derived(accounts.find((a) => a.id === repo.account))}
+              {const todo = $derived(nextKey(repo, account))}
               {#if layout === 'owners' && n < shown.length && (!n || at.owner !== place(listed[n - 1].remote).owner)}
                 <li class="owner">
                   {#if logos[at.host]}<svg viewBox="0 0 24 24" width="16" height="16" role="img" aria-label={at.host}><path d={logos[at.host].path} /></svg>{/if}
@@ -744,26 +1077,27 @@
               <li class="item" style:--n={Math.min(n, 12)} hidden={!shown.includes(repo)}>
                 <span class="letter"><Letter label={repo.name} color={account?.color ?? 'var(--ring)'} size={42} /></span>
                 <div class="repo" title={`${repo.path}\n${repo.remote ?? t('No remote yet')}${repo.email && `\n${t('Commits as {email}', { email: repo.email })}`}`}>
-                  <strong>{#each repo.name.split(/(?<=[-_.])/) as part, i (i)}{part}<wbr />{/each}</strong>
-                  <span class="remote">{at.owner || t('No remote yet')}{#if at.name && at.name !== repo.name}<small>/{at.name}</small>{/if}</span>
+                  <strong>{#if lost.has(repo.path)}{repo.name}{:else}<button class="open" onclick={() => (play.tap(), (graphing = { repo, tab: 'changes' }))}>{#each repo.name.split(/(?<=[-_.])/) as part, i (i)}{part}<wbr />{/each}</button>{/if}</strong>
+                  <span class="remote">{at.owner || (lost.has(repo.path) ? repo.path : t('No remote yet'))}{#if at.name && at.name !== repo.name}<small>/{at.name}</small>{/if}</span>
                   {#if view === 'wrong' && all.wrong[repo.path]}
                     {const { fix, pushed } = $derived(all.wrong[repo.path])}
-                    <span class="split">
+                    <span class="split" transition:slide={smooth}>
                       {#if fix}<button class="more" onclick={() => openGraph(repo)}>{t('{n} can be fixed', { n: fix.toLocaleString('en') })}</button>{/if}
                       {#if pushed}<button class="more pushed" onclick={() => openGraph(repo)}>{t('{n} already pushed', { n: pushed.toLocaleString('en') })}</button>{/if}
                     </span>
                   {/if}
                   {#if repo.problem}
-                    <span class="problem">{answer(repo.problem)}</span>
+                    {const act = $derived(remedy(repo))}
+                    <span class="problem" transition:slide={smooth}>{answer(repo.problem)}{#if act}{' '}<button class="more" onclick={act.run}>{act.label}</button>{/if}{#if lost.has(repo.path) && lost.get(repo.path) !== 'drive'}{' '}<button class="more" onclick={() => (play.tap(), (missed = true))}>{t('Find it')}</button>{/if}</span>
                   {:else if !repo.account}
-                    <span class="now">{repo.email
+                    <span class="now" transition:slide={smooth}>{repo.email
                         ? t('Commits as {email} for now', { email: repo.email })
                         : data.guard
                           ? t("Git won't commit here until you choose an account")
                           : t('Git has no email for this repo yet')}</span>
                   {/if}
                   {#if repo.inside.length}
-                    <span class="problem">
+                    <span class="problem" transition:slide={smooth}>
                       {repo.inside.length === 1
                         ? t("1 submodule inside isn't listed, so nothing sets its account.")
                         : t("{n} submodules inside aren't listed, so nothing sets their account.", { n: repo.inside.length })}
@@ -774,20 +1108,21 @@
                   {/if}
                 </div>
                 <span class="last">{last(repo)}</span>
-                <button class="tool remove" aria-label={t('Remove {name} from the list', { name: repo.name })} title={t('Remove from list')} onclick={() => removeRepo(repo)}>
+                <button class="tool remove" aria-label={t('Remove {name}', { name: repo.name })} title={t('Remove')} onclick={() => removeRepo(repo)}>
                   <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
                 </button>
-                <button class="graph" aria-label={t('Git graph of {name}', { name: repo.name })} title={t('Git graph')} onclick={() => openGraph(repo)}>
+                <button class="graph" aria-label={t('History of {name}', { name: repo.name })} title={t('History')} onclick={() => openGraph(repo)}>
                   <span class="film"><Tape days={commits[repo.path]} {account} {accounts} /></span>
                   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-7 1.4-7 3.6" /><circle cx="4.5" cy="3.5" r="1.7" /><circle cx="4.5" cy="12.5" r="1.7" /><circle cx="11.5" cy="5.5" r="1.7" /></svg>
                 </button>
-                <div class="tag"><Tag
+                <span class="next">{#if todo}<Key icon={todo.icon} label={todo.label} tone={todo.tone} count={todo.count} on={!!syncing[repo.path]} disabled={fetching} onclick={todo.run} />{/if}</span>
+                <div class="tag">{#if !lost.has(repo.path)}<Tag
                   repo={repo.name}
                   {accounts}
                   {account}
                   none={repo.folder ? t('Same as its folder') : undefined}
                   onpick={(id) => assign([repo], id)}
-                /></div>
+                />{/if}</div>
               </li>
             {/each}
           </ul>
@@ -799,15 +1134,18 @@
               {:else if !accounts.length}
                 <h2>{t('Who do you push as?')}</h2>
                 <p>{t('Add each of your git accounts once. Then choose one for every repo, and git uses it from any terminal or editor.')}</p>
-                <button class="button main" onclick={newAccount}>{t('Add account')}</button>
+                <button class="button main" onclick={() => newAccount()}>{t('Add account')}</button>
               {:else if !repos.length}
                 <h2>{t('Which repos are yours?')}</h2>
-                <p>{t('Choose the folder you keep code in. PushAs finds the repos inside.')}</p>
-                <button class="pick" onclick={addFolder} disabled={scanning}>
-                  <Folder papers={[{ name: 'web', fill: 'linear-gradient(150deg, #ff5fa8, #d3145f)' }, { name: 'api', fill: 'linear-gradient(150deg, #3b4fe0, #101a86)' }, { name: 'docs', fill: 'linear-gradient(150deg, #ffd65c, #f39a1f)' }]} open={scanning}>
-                    <strong>{scanning ? t('Looking…') : t('Add folder')}</strong>
-                  </Folder>
-                </button>
+                <p>{t('Choose the folder you keep code in. PushAs finds the repos inside, and can initialize git in a project that has none.')}</p>
+                <div class="ways">
+                  <button class="pick" onclick={addFolder} disabled={scanning}>
+                    <Folder papers={[{ name: 'web', fill: 'linear-gradient(150deg, #ff5fa8, #d3145f)' }, { name: 'api', fill: 'linear-gradient(150deg, #3b4fe0, #101a86)' }, { name: 'docs', fill: 'linear-gradient(150deg, #ffd65c, #f39a1f)' }]} open={scanning}>
+                      <strong>{scanning ? t('Looking…') : t('Add folder')}</strong>
+                    </Folder>
+                  </button>
+                  <button class="button" onclick={clone}>{t('Clone a repo')}</button>
+                </div>
               {:else if view === 'wrong' && !past}
                 <h2>{t('Reading the history…')}</h2>
               {:else}
@@ -827,10 +1165,12 @@
                 names={repos.filter((r) => r.account === account.id).map((r) => r.name)}
                 selected={view === account.id}
                 checking={checking.includes(account.id)}
+                lost={gone.some((g) => g.kind === 'key' && g.account === account.id)}
+                onfind={() => (play.tap(), (missed = true))}
                 onselect={() => show(view === account.id ? 'all' : account.id)}
                 oncheck={() => check(account)}
                 oncopy={() => copyKey(account)}
-                onopen={(page = keyPage(account.host)) => run(() => openUrl(page))}
+                onopen={(page) => openPage(account, page)}
                 onconfirm={() => confirm(account)}
                 onedit={() => edit(account)}
                 ondelete={() => deleteAccount(account)}
@@ -866,9 +1206,11 @@
       onhome={home}
       onview={show}
       onfolder={addFolder}
-      onaccount={newAccount}
+      onclone={clone}
+      onaccount={() => newAccount()}
       onmusic={() => (play.tap(), (listening = true))}
       onauto={() => (play.tap(), (automating = true))}
+      oneditor={() => (play.tap(), (equipping = true))}
       onstorage={() => (play.tap(), (measuring = true))}
       onappearance={() => (play.tap(), (styling = true))}
       onhelp={() => (play.tap(), (helping = true))}
@@ -877,32 +1219,43 @@
   {/if}
 </div>
 
-<div class="toasts">
-  {#each messages as { id, text, bad, about } (id)}
-    <div animate:flip={{ duration: prefersReducedMotion.current ? 0 : 240 }}>
-      <Toast {text} {about} kind={bad ? 'bad' : 'good'} lasts={bad ? undefined : LASTS} onclose={() => drop(id)} />
-    </div>
-  {:else}
-    {#if updating}
-      <Toast text={t('Updating. PushAs opens again by itself.')} kind="busy" />
-    {:else if update && ready && !later}
-      <Toast text={t('PushAs {version} is ready', { version: update })} kind="update">
-        <button class="button" onclick={() => (play.tap(), (later = true))}>{t('Later')}</button>
-        <button class="button main" onclick={install}>{t('Update')}</button>
-      </Toast>
-    {/if}
-  {/each}
-</div>
+{#snippet toasts(since?: number)}
+  <div class="toasts" popover={since === undefined ? undefined : 'manual'} {@attach (node) => over(node, since)}>
+    {#each messages.filter((m) => m.id > (since ?? 0)) as { id, text, bad, about, act, lasts } (id)}
+      <div animate:flip={{ duration: prefersReducedMotion.current ? 0 : 240 }}>
+        <Toast {text} {about} {act} kind={bad ? 'bad' : 'good'} lasts={bad ? undefined : lasts} onclose={() => drop(id)} />
+      </div>
+    {:else}
+      {#if since === undefined}{@render waits()}{/if}
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet waits()}
+  {#if updating}
+    <Toast text={t('Updating. PushAs opens again by itself.')} kind="busy" />
+  {:else if update && ready && !later}
+    <Toast text={t('PushAs {version} is ready', { version: update })} kind="update">
+      <button class="button" onclick={() => (play.tap(), (later = true))}>{t('Later')}</button>
+      <button class="button main" onclick={install}>{t('Update')}</button>
+    </Toast>
+  {/if}
+{/snippet}
+
+{@render toasts()}
 
 {#if reading}
   <ChangesDialog {update} {checks} oncheck={findUpdate} oninstall={() => ((reading = false), install())} onclose={() => ((reading = false), (checks = 0))} />
 {/if}
+
+{#if equipping}<EditorDialog onclose={() => (equipping = false)} />{/if}
 
 {#if automating && data}
   <AutoDialog
     folders={data.folders}
     guard={data.guard}
     {accounts}
+    gone={gone.map((g) => g.path)}
     email={data.default_email}
     onchange={refresh}
     onclose={() => (automating = false)}
@@ -926,19 +1279,103 @@
 {/if}
 
 {#if graphing && data}
-  <GraphDialog {...graphing} {stamp} {accounts} mine={own} onfixed={() => refresh().catch(() => {})} onclose={() => (graphing = undefined)} />
+  {const repo = $derived(repos.find((r) => r.path === graphing?.repo.path) ?? graphing.repo)}
+  <RepoDialog
+    {...graphing}
+    {repo}
+    guard={data.guard}
+    syncing={syncing[repo.path]}
+    onsync={(what) => row(repo, what)}
+    onsay={(text, act) => say(text, false, undefined, act)}
+    onfail={(e, again) => fail(e, { repo, again: async (other) => (other && (await api.assign([repo.path], other)), again()) })}
+    onassign={(id) => assign([repo], id)}
+    onpublish={() => (play.tap(), (graphing = undefined), (starting = { path: repo.path }))}
+    onopen={(url) => run(() => openUrl(url))}
+    onreveal={() => reveal(repo.path)}
+    {stamp} {accounts} mine={own} onfixed={() => refresh().catch(() => {})} onclose={() => (graphing = undefined)} />
 {/if}
 
 {#if measuring}
   <StorageDialog {repos} onclose={() => (measuring = false)} />
 {/if}
 
-{#if found}
-  <FolderDialog folders={found} onadd={(paths) => run(() => add(paths))} onclose={() => (found = undefined)} />
+{#if choosing}
+  <FolderDialog place={choosing} onadd={(paths) => run(() => add(paths))} onstart={(path) => run(() => startGit(path))} onclose={() => (choosing = undefined)} />
+{/if}
+
+{#if cloning && data}
+  <CloneDialog
+    {accounts}
+    folders={data.folders}
+    {near}
+    onchange={started}
+    onopen={(url) => run(() => openUrl(url))}
+    onshow={reveal}
+    onnext={(e, link, again, account) => nextStep(e, { link, account, again })}
+    onjoin={(path, link, account) => ((cloning = false), run(() => startGit(path, undefined, link, account)))}
+    onadd={(path) => ((cloning = false), run(() => add([path])))}
+    onclose={() => (cloning = false)}
+  />
+{/if}
+
+{#if hovering}
+  <div class="drop" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 160 }}>
+    <div class="land"><Folder papers={[{ name: 'web', fill: 'linear-gradient(150deg, #ff5fa8, #d3145f)' }, { name: 'api', fill: 'linear-gradient(150deg, #3b4fe0, #101a86)' }, { name: 'docs', fill: 'linear-gradient(150deg, #ffd65c, #f39a1f)' }]} open><strong>{t('Drop it here')}</strong></Folder></div>
+  </div>
+{/if}
+
+{#if removing}
+  <RemoveDialog
+    repo={removing}
+    account={accounts.find((a) => a.id === removing?.account)}
+    ondone={async (text) => {
+      removing = undefined
+      if (text) say(text)
+      await refresh()
+    }}
+    onclose={() => (removing = undefined)}
+  />
+{/if}
+
+{#if missed}
+  <LostDialog
+    {gone}
+    {accounts}
+    onchange={() => ((traced = ''), refresh())}
+    onstart={(path) => ((missed = false), run(() => startGit(path)))}
+    onedit={(account) => ((missed = false), edit(account))}
+    onclose={() => (missed = false)}
+  />
+{/if}
+
+{#if starting}
+  {const { path } = $derived(starting)}
+  {const repo = $derived(repos.find((r) => r.path === path))}
+  {const place = $derived(starting.from)}
+  <StartDialog
+    {...starting}
+    {repo}
+    {accounts}
+    onchange={started}
+    onopen={(url) => run(() => openUrl(url))}
+    onnext={(e, link, again, account) =>
+      nextStep(e, { repo: repo && { ...repo, remote: null }, account, link, again: async (other) => (other && repo && (await api.assign([path], other)), again(other)) })}
+    onresolve={() => {
+      const here = repo // gone as soon as the window is
+      starting = undefined
+      if (here) row(here, 'pull', true)
+    }}
+    onbrowse={place?.entries.length ? () => ((choosing = place), (starting = undefined)) : undefined}
+    onclose={() => (starting = undefined)}
+  />
 {/if}
 
 {#if editing && data}
-  <AccountDialog account={editing} keys={data.keys} seen={remoteHosts()} onsaved={saved} onclose={() => (editing = undefined)} />
+  <AccountDialog account={editing} keys={data.keys} seen={remoteHosts()} onsaved={saved} onclose={() => ((editing = undefined), (then = undefined))} />
+{/if}
+
+{#if asked.now}
+  {#key asked.now}<AskDialog asked={asked.now} />{/key}
 {/if}
 
 <style>
@@ -1029,7 +1466,7 @@
   }
 
   /* So small that the dots have to touch to be bright. */
-  :is(.plate, .many, h1) :global(circle) {
+  :is(.plate, .many) :global(circle) {
     r: 5px;
   }
 
@@ -1141,18 +1578,6 @@
     border-radius: 50%;
     background: var(--alert);
     box-shadow: var(--led), 0 0 7px var(--alert);
-  }
-
-  h1:has(.hidden) {
-    --unlit: transparent;
-    display: flex;
-    flex-shrink: 0;
-    gap: 4px;
-  }
-
-  .hidden {
-    position: absolute;
-    opacity: 0;
   }
 
   header .field {
@@ -1269,7 +1694,7 @@
 
   .item {
     display: grid;
-    grid: 'letter repo last graph remove tag' / auto minmax(0, 1fr) auto auto auto auto;
+    grid: 'letter repo last graph remove next tag' / auto minmax(0, 1fr) auto auto auto auto auto;
     column-gap: 10px;
     align-items: center;
     min-height: 60px;
@@ -1324,6 +1749,41 @@
     grid-area: tag;
   }
 
+  /* As wide whatever is on it, so nothing beside it moves. */
+  .next {
+    grid-area: next;
+    display: flex;
+    justify-content: flex-end;
+    width: 72px;
+  }
+
+  .open {
+    max-width: 100%;
+    padding: 0;
+    overflow: inherit;
+    border: 0;
+    outline: 0;
+    background: none;
+    font-weight: inherit;
+    text-align: left;
+    text-overflow: inherit;
+    text-decoration: underline transparent;
+    text-underline-offset: 3px;
+    transition: text-decoration-color 140ms ease;
+  }
+
+  .open:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .fetches {
+    margin-left: auto;
+  }
+
+  .fetches + .switch {
+    margin-left: 0;
+  }
+
   /* The commits of a repo, and the key to its graph. */
   .graph {
     grid-area: graph;
@@ -1363,7 +1823,7 @@
   }
 
   .as-cards .item {
-    grid: 'letter repo remove' 1fr 'graph graph graph' auto 'last tag tag' auto / auto minmax(0, 1fr) auto;
+    grid: 'letter repo remove' 1fr 'graph graph graph' auto 'next tag tag' auto / auto minmax(0, 1fr) auto;
     gap: 12px 0;
     padding: 14px;
     border-radius: 16px;
@@ -1380,9 +1840,37 @@
     margin-right: 12px;
   }
 
+  /* When you last committed, until there is something to do. Pointing at the card brings the key to fetch in its place. */
   .as-cards .last {
+    grid-area: next;
     grid-column: 1 / -1;
-    margin-right: 136px;
+    margin-right: calc(var(--tag-width) + 10px);
+    pointer-events: none; /* faded out it still lies over the key */
+    transition: opacity 140ms ease;
+  }
+
+  .as-cards .item:has(.next :global(.key:not(.plain))) .last {
+    display: none;
+  }
+
+  .as-cards .next:has(:global(.plain)) {
+    opacity: 0;
+    transition: opacity 140ms ease;
+  }
+
+  .as-cards .item:is(:hover, :focus-within, :has(:global([aria-busy='true']))) {
+    .last {
+      opacity: 0;
+    }
+
+    .next {
+      opacity: 1;
+    }
+  }
+
+  .as-cards .next {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 
   .as-cards .tag {
@@ -1431,7 +1919,7 @@
   }
 
   .as-owners .item {
-    grid: 'repo remove graph tag' auto 'last remove graph tag' 20px / minmax(0, 1fr) auto auto auto;
+    grid: 'repo remove graph next tag' auto 'last remove graph next tag' 20px / minmax(0, 1fr) auto auto auto auto;
     column-gap: 8px;
     align-content: center;
     --tag-width: 128px;
@@ -1544,6 +2032,69 @@
     :is(.as-rows, .as-owners) .film {
       display: none;
     }
+
+    /* Too narrow to say something beside the name, so it goes under the row. */
+    .as-rows .item {
+      grid: 'letter name graph next tag' auto 'letter remote graph next tag' auto / auto minmax(0, 1fr) auto auto auto;
+      align-content: center;
+    }
+
+    .as-owners .item {
+      grid: 'name remove graph next tag' auto 'last remove graph next tag' 20px / minmax(0, 1fr) auto auto auto auto;
+    }
+
+    :is(.as-rows, .as-owners) .repo {
+      display: contents;
+    }
+
+    :is(.as-rows, .as-owners) .repo strong {
+      grid-area: name;
+    }
+
+    .as-owners .item:has(.last:empty) strong {
+      grid-row: 1 / 3;
+    }
+
+    .as-rows .remote {
+      grid-area: remote;
+    }
+
+    .as-rows :is(.split, .problem, .now) {
+      grid-column: 2 / -1;
+    }
+
+    .as-owners :is(.split, .problem, .now) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* The name needs the room. What to do next takes the place of the letter, and the history is behind the name. */
+  @container (max-width: 440px) {
+    :is(.as-rows, .as-owners) .graph,
+    .as-rows .item:has(.next :global(.key:not(.plain))) .letter,
+    .as-rows .next:has(:global(.plain)) {
+      display: none;
+    }
+
+    .as-rows .item {
+      grid: 'next name tag' auto 'next remote tag' auto / 58px minmax(0, 1fr) auto;
+    }
+
+    .as-rows .letter {
+      grid-area: next;
+      justify-self: center;
+      margin: 0;
+    }
+
+    .as-rows .remove {
+      grid-area: tag;
+      justify-self: start;
+    }
+
+    :is(.as-rows, .as-owners) .next {
+      width: 58px;
+      justify-content: center;
+    }
   }
 
   .repo {
@@ -1556,6 +2107,14 @@
     font-size: 15px;
     font-weight: 500;
     line-height: 22px;
+    justify-self: start;
+  }
+
+  /* It cuts off a long name, and would cut off the ring of the button in it. */
+  :global(:root:not([data-mouse])) .repo strong:has(:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 3px;
   }
 
   .remote {
@@ -1621,6 +2180,7 @@
     border: 0;
     background: none;
     font-weight: 600;
+    text-align: start;
     text-decoration: underline;
     text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
     text-underline-offset: 3px;
@@ -1695,10 +2255,17 @@
     text-wrap: balance;
   }
 
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+    margin-top: 16px;
+  }
+
   .pick {
     width: 204px;
     height: 160px;
-    margin-top: 16px;
     padding: 0;
     border: 0;
     border-radius: 16px;
@@ -1717,10 +2284,39 @@
   .blank p {
     color: var(--quiet);
     font-size: 15px;
+    text-wrap: pretty;
   }
 
   .dots {
     padding-top: 22px;
+  }
+
+  /* What a dragged folder falls into. */
+  .drop {
+    position: fixed;
+    inset: 10px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    border: 3px dotted var(--tint);
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--desk) 82%, transparent);
+    pointer-events: none;
+  }
+
+  .land {
+    position: relative;
+    width: 230px;
+    height: 180px;
+    animation: arrive 320ms var(--ease-out);
+  }
+
+  .land strong {
+    position: absolute;
+    bottom: 16px;
+    left: 18px;
+    font-size: 17px;
+    font-weight: 600;
   }
 
   .toasts {
@@ -1734,6 +2330,18 @@
     align-items: flex-end;
     max-width: min(480px, calc(100vw - 56px));
     pointer-events: none;
+  }
+
+  /* On top of a window. */
+  .toasts[popover] {
+    top: auto;
+    left: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: none;
+    color: inherit;
   }
 
   @media (max-width: 900px) {
@@ -1840,14 +2448,6 @@
     :is(.as-rows, .as-owners) .item {
       column-gap: 6px;
       padding: 8px 8px 8px 12px;
-    }
-
-    .as-rows .item:has(.split) .letter {
-      display: none; /* its room goes to the numbers */
-    }
-
-    :is(.as-rows, .as-owners) .item:has(.split) {
-      --tag-width: 100px;
     }
 
     :is(.as-rows, .as-owners) .graph {

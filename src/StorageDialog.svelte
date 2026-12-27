@@ -12,7 +12,7 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { api, type Repo } from './api'
   import Folder, { shades } from './Folder.svelte'
-  import { t } from './i18n.svelte'
+  import { bytes, t } from './i18n.svelte'
   import { leave } from './leave'
   import { play } from './sound.svelte'
 
@@ -65,12 +65,6 @@
   const front = $derived(leading < 0 ? 0 : plan[leading].from + (plan[leading].to - plan[leading].from) * passed(leading))
 
   const sum = $derived(bytes(phase === 'done' ? add('total') : front * total))
-
-  function bytes(n: number) {
-    if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`
-    if (n >= 1e6) return `${Math.round(n / 1e6)} MB`
-    return `${Math.ceil(n / 1e3)} KB`
-  }
 
   /** What a project is made of, biggest first, for the papers in its folder. */
   function parts({ total, git, rebuildable }: Size) {
