@@ -125,6 +125,8 @@
     if (!prefersReducedMotion.current) list?.firstElementChild?.animate({ opacity: [0, 1] }, { duration: 140, easing: 'ease-out' })
   }
 
+  const shownAccount = $derived(accounts.find((a) => a.id === view))
+  const title = $derived(view === 'none' ? t('Repos without an account') : view === 'wrong' ? t('Wrong account') : (shownAccount?.label ?? t('Repos')))
   const missing = $derived(repos.filter((r) => !r.account).length)
   const unassigned = $derived(shown.filter((r) => !r.account && !r.problem))
 
@@ -667,7 +669,7 @@
     {/if}
     {#if ready}
       <button class="version plate" title={t("What's new")} aria-label="PushAs {changes[0].version}" onclick={news}>
-        PushAs
+        <span class="name">{#each 'PUSHAS' as sign, i (i)}<Letter label={sign} color={i < 4 ? 'var(--ink)' : 'var(--lamp)'} size={13} />{/each}</span>
         <span class="screen">{#each changes[0].version as sign, i (i)}<Letter label={sign} color="var(--lamp)" size={14} />{/each}</span>
       </button>
     {/if}
@@ -676,7 +678,14 @@
   {#if data && ready}
     <main>
       <header>
-        <h1>{view === 'none' ? t('Repos without an account') : view === 'wrong' ? t('Wrong account') : (accounts.find((a) => a.id === view)?.label ?? t('Repos'))}</h1>
+        {#if repos.length}
+          <span class="many screen" role="img" aria-label={repoCount(shown.length)}>{#each String(shown.length).padStart(2, '0') as digit, i (i)}<Letter label={digit} color="var(--lamp)" size={14} />{/each}</span>
+        {/if}
+        <h1>
+          {#if /^[A-Z0-9./ ]{1,9}$/i.test(title)}
+            <span class="hidden">{title}</span>{#each title as sign, i (i)}<Letter label={sign} color={shownAccount?.color ?? 'var(--ink)'} size={20} />{/each}
+          {:else}{title}{/if}
+        </h1>
         {#if view === 'wrong'}
           <span class="tally">{commitCount(all.fix + all.pushed)}{#if all.fix}, {t('{n} can be fixed', { n: all.fix.toLocaleString('en') })}{/if}</span>
           <Recheck onrecheck={recheck} />
@@ -968,14 +977,11 @@
   /* A key with a small screen in it, like the big one in What's new that it opens. */
   .plate {
     display: flex;
-    gap: 8px;
+    gap: 9px;
     align-items: center;
     padding: 3px 3px 3px 12px;
     background: var(--tile) var(--sheen);
     box-shadow: var(--key);
-    color: var(--ink);
-    font-weight: 500;
-    line-height: 20px;
     transition: background-color 140ms ease, box-shadow 140ms ease;
   }
 
@@ -987,15 +993,43 @@
     box-shadow: var(--pressed);
   }
 
-  .plate .screen {
+  .plate .screen,
+  .many {
     display: flex;
+    flex-shrink: 0;
     gap: 2px;
     padding: 4px 9px;
     border-radius: 999px;
   }
 
+  .many {
+    padding: 5px 8px;
+    border-radius: 9px;
+  }
+
+  .plate .name {
+    --unlit: transparent;
+    display: flex;
+    gap: 2.5px;
+  }
+
+  .plate .name > :global(svg:nth-child(5)) {
+    margin-left: 3px;
+  }
+
+  /* No room for the name next to a waiting update and the buttons of the window. */
+  @media (max-width: 480px) {
+    .waiting + .plate {
+      padding-left: 3px;
+
+      .name {
+        display: none;
+      }
+    }
+  }
+
   /* So small that the dots have to touch to be bright. */
-  .plate :global(circle) {
+  :is(.plate, .many, h1) :global(circle) {
     r: 5px;
   }
 
@@ -1072,6 +1106,7 @@
     padding: 0 0 14px 8px;
   }
 
+  /* Short names are in dots, like the letters of the repos. */
   h1 {
     overflow: hidden;
     font-size: 21px;
@@ -1106,6 +1141,18 @@
     border-radius: 50%;
     background: var(--alert);
     box-shadow: var(--led), 0 0 7px var(--alert);
+  }
+
+  h1:has(.hidden) {
+    --unlit: transparent;
+    display: flex;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .hidden {
+    position: absolute;
+    opacity: 0;
   }
 
   header .field {

@@ -14,6 +14,7 @@ export const changes: Version[] = [
       { en: 'Go back in time under the chart. The arrows go 30 days or a year further, down to your very first commit. Press the dates between them to come back to today.', th: 'ย้อนเวลาใต้กราฟได้แล้ว กดลูกศรเพื่อถอยไปทีละ 30 วันหรือทีละปี จนถึง commit แรกของคุณ กดช่วงวันที่ตรงกลางเพื่อกลับมาวันนี้' },
     ],
     better: [
+      { en: 'The name of the app, Repos and short account names are in dots now, like the opening screen. A small screen next to them counts the repos in the list.', th: 'ชื่อแอป หัวข้อ Repo และชื่อ account สั้นๆ เป็นตัวหนังสือจุดแล้ว เข้าชุดกับหน้าเปิดแอป และมีจอเล็กข้างๆ บอกว่าในรายการมีกี่ repo' },
       { en: 'Storage measures big projects much faster, about six times on a Mac.', th: 'หน้าพื้นที่วัดโปรเจกต์ใหญ่เร็วขึ้นมาก บน Mac ราว 6 เท่า' },
       { en: 'PushAs only reads the history of repos that changed, and draws nothing again when nothing did. Coming back to it is much faster.', th: 'PushAs อ่านประวัติเฉพาะ repo ที่มีอะไรเปลี่ยน ถ้าไม่มีก็ไม่วาดอะไรใหม่ กลับมาที่แอปแล้วจึงไวขึ้นมาก' },
       { en: 'Point at a name under the chart, and its commits light up from left to right.', th: 'ชี้ที่ชื่อใต้กราฟแล้ว commit ของชื่อนั้นจะสว่างไล่จากซ้ายไปขวา' },
