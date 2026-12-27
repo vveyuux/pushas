@@ -1916,6 +1916,7 @@ pub mod tests {
             let global = std::env::temp_dir().join(format!("pushas {}.gitconfig", std::process::id()));
             fs::write(&global, "[user]\n\tname = me\n\temail = me@example.com\n[init]\n\tdefaultBranch = main\n").unwrap();
             std::env::set_var("GIT_CONFIG_GLOBAL", global);
+            std::env::set_var("GIT_CONFIG_NOSYSTEM", "1"); // on Windows it changes line ends, on GitHub it trusts every folder
         });
         let root = std::env::temp_dir().join(format!("pushas it's {test} {}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -2620,16 +2621,17 @@ pub mod tests {
     #[test]
     fn starting_git_leaves_passwords_and_dependencies_out() {
         let f = fixture("begin");
+        let film = if cfg!(windows) { "a film [1].mov" } else { "a film*.mov" }; // Windows has no stars in names
         let id = f.store.save_account(account("work")).unwrap();
         let shop = plain(&f, &["index.html", "src/a [1].js", ".env", "api/.env.local", "api/.env.example", "node_modules/x/a.js", "api/node_modules/y.js", "server.pem"]);
-        fs::File::create(Path::new(&shop).join("a film*.mov")).unwrap().set_len((100 << 20) + 1).unwrap();
+        fs::File::create(Path::new(&shop).join(film)).unwrap().set_len((100 << 20) + 1).unwrap();
         let own = Path::new(&shop).join("deep");
         fs::create_dir(&own).unwrap();
         git(own.to_str(), &["init", "-q"]).unwrap();
         git(own.to_str(), &["commit", "-q", "--allow-empty", "-m", "x"]).unwrap();
 
         let fresh = f.store.look(&shop).unwrap();
-        assert_eq!(fresh.left, [".env", ".env.local", "a film*.mov", "deep", "node_modules", "server.pem"]);
+        assert_eq!(fresh.left, [".env", ".env.local", film, "deep", "node_modules", "server.pem"]);
         assert!(!Path::new(&shop).join(".git").exists() && !Path::new(&shop).join(".gitignore").exists(), "looking changes nothing");
 
         f.store.begin(&shop, &id, true).unwrap();

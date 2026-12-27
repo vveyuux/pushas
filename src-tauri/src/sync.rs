@@ -735,7 +735,8 @@ pub fn stop(cloning: &Mutex<Cloning>) {
     let mut now = cloning.lock().unwrap_or_else(|e| e.into_inner());
     now.stopped = true;
     if let Some(pid) = now.pid.map(|pid| pid.to_string()) {
-        let _ = if cfg!(windows) { output(command("taskkill").args(["/T", "/F", "/PID", &pid])) } else { output(command("kill").args(["-TERM", &format!("-{pid}")])) };
+        // Without the dashes, kill on Ubuntu 22.04 reads only the first digit: -1234 is -1, everything the user runs.
+        let _ = if cfg!(windows) { output(command("taskkill").args(["/T", "/F", "/PID", &pid])) } else { output(command("kill").args(["-TERM", "--", &format!("-{pid}")])) };
     }
 }
 

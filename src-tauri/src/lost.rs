@@ -78,11 +78,12 @@ pub fn around(path: &Path, home: &Path) -> BTreeSet<PathBuf> {
     roots
 }
 
-/// Where the folders and the repos with these births are now.
+/// Where the folders and the repos with these births are now. Folders made in one go can share a birth, then it is the outer one,
+/// so what is around comes before what is inside.
 pub fn find(roots: &BTreeSet<PathBuf>, folders: &BTreeSet<u64>, repos: &BTreeSet<u64>) -> HashMap<u64, PathBuf> {
     let mut found = HashMap::new();
     let end = Instant::now() + Duration::from_secs(3);
-    let mut todo: Vec<(PathBuf, u8)> = roots.iter().map(|root| (root.clone(), 4)).collect();
+    let mut todo: Vec<(PathBuf, u8)> = roots.iter().rev().map(|root| (root.clone(), 4)).collect();
     while let Some((dir, depth)) = todo.pop() {
         if found.len() == folders.len() + repos.len() || Instant::now() > end {
             break;
@@ -92,7 +93,7 @@ pub fn find(roots: &BTreeSet<PathBuf>, folders: &BTreeSet<u64>, repos: &BTreeSet
             found.insert(at, dir.clone());
         }
         if let Some(at) = born(&dir).filter(|at| folders.contains(at)) {
-            found.insert(at, dir.clone());
+            found.entry(at).or_insert(dir.clone());
         }
         if depth == 0 || git.is_some() {
             continue;

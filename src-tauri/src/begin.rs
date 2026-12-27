@@ -95,7 +95,7 @@ pub fn check(path: &str, home: &Path) -> Res<()> {
     }
     // Some keep their settings in a repo of their whole home folder. A project in there gets its own git.
     let top = git(Some(path), &["rev-parse", "--absolute-git-dir"]).ok().map(|dir| dir.trim().trim_end_matches("/.git").to_string());
-    if let Some(top) = top.filter(|top| !holds_more(Path::new(top), home)) {
+    if let Some(top) = top.filter(|top| !holds_more(&fs::canonicalize(top).unwrap_or(top.into()), home)) {
         return Err(format!("{path} is already inside the repo {top}. Choose that folder instead."));
     }
     // Broken, but not ours to replace.

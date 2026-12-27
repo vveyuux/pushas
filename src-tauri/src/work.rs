@@ -889,17 +889,17 @@ mod tests {
     fn staging_and_taking_it_back_works_with_any_name() {
         let f = with("stage", &[("a.txt", "1\n"), ("old name.txt", "same\nsame\nsame\n"), ("gone.txt", "x\n")]);
         put(&f, "a.txt", "2\n");
-        put(&f, "*.txt", "a star\n");
+        put(&f, "[a].txt", "a pattern\n");
         put(&f, "ร้าน กาแฟ.txt", "thai\n");
         fs::remove_file(Path::new(&f.repo).join("gone.txt")).unwrap();
-        assert_eq!(state(&f), (vec![], list(&["M a.txt", "D gone.txt", "? *.txt", "? ร้าน กาแฟ.txt"])));
+        assert_eq!(state(&f), (vec![], list(&["M a.txt", "D gone.txt", "? [a].txt", "? ร้าน กาแฟ.txt"])));
 
-        one(&f, Act::Stage { files: list(&["*.txt", "gone.txt", "ร้าน กาแฟ.txt"]) });
+        one(&f, Act::Stage { files: list(&["[a].txt", "gone.txt", "ร้าน กาแฟ.txt"]) });
         let (staged, changed) = state(&f);
-        assert_eq!(changed, ["M a.txt"], "the star is a name and no pattern");
+        assert_eq!(changed, ["M a.txt"], "it is a name, not a pattern for a.txt");
         assert_eq!(staged.len(), 3);
-        one(&f, Act::Unstage { files: list(&["*.txt"]) });
-        assert_eq!(state(&f).1, ["M a.txt", "? *.txt"]);
+        one(&f, Act::Unstage { files: list(&["[a].txt"]) });
+        assert_eq!(state(&f).1, ["M a.txt", "? [a].txt"]);
 
         git(Some(&f.repo), &["mv", "old name.txt", "new name.txt"]).unwrap();
         let moved = read(&f.repo).unwrap().staged.into_iter().find(|i| i.kind == "R").unwrap();
