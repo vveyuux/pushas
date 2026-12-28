@@ -2262,6 +2262,8 @@ pub mod tests {
             fs::create_dir_all(&keys).unwrap();
             #[cfg(unix)]
             fs::set_permissions(&keys, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+            // Nobody is there to type into the window Git for Windows has for a passphrase.
+            fs::write(keys.join("gpg-agent.conf"), "pinentry-program /nowhere\n").unwrap();
             // The GnuPG of Git for Windows knows C:\ only as /c/.
             #[cfg(windows)]
             let keys = keys.to_str().unwrap().replace('\\', "/").replacen("C:", "/c", 1);

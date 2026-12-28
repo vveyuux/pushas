@@ -111,6 +111,9 @@ pub fn track(repo: &str, file: &str, kind: bool) -> Res<Act> {
     if lines.is_empty() {
         return Err(format!("Git LFS keeps {name} already."));
     }
+    // Git LFS ends every line the way this computer does, also those of your own.
+    let end = if before.contains("\r\n") { "\r\n" } else { "\n" };
+    fs::write(&list, after.lines().flat_map(|line| [line, end]).collect::<String>()).map_err(text)?;
     let undo = Act::Small { lines, files, staged };
     settle(repo, &undo).map(|_| undo)
 }
@@ -217,7 +220,7 @@ mod tests {
         write("twice.mp4", "second");
 
         let undo = track("film.mp4", true).unwrap().undo.unwrap();
-        assert_eq!(run(&["show", ":.gitattributes"]).replace("\r\n", "\n"), "*.mp4 filter=lfs diff=lfs merge=lfs -text\n", "it goes along with the commit");
+        assert_eq!(run(&["show", ":.gitattributes"]), "*.mp4 filter=lfs diff=lfs merge=lfs -text\n", "it goes along with the commit");
         assert_eq!(kinds(&f.repo), ["*.mp4"]);
         assert_eq!(pointer(&staged("film.mp4")).map(|p| p.size), Some(6));
         assert_eq!(staged("twice.mp4"), "first", "it changed since then");
@@ -228,12 +231,16 @@ mod tests {
         assert_eq!(run(&["status", "--short"]), "A  film.mp4\nAM twice.mp4\n");
 
         // One file by its name, below lines of your own that aren't staged.
-        write(".gitattributes", "*.txt text\n");
-        let undo = track("my film [1].mp4", false).unwrap().undo.unwrap();
-        assert!(keeps(&f.repo, "my film [1].mp4") && !keeps(&f.repo, "my film 1.mp4"));
-        assert!(git(Some(&f.repo), &["cat-file", "-e", ":.gitattributes"]).is_err());
-        f.store.act(&f.repo, undo).unwrap();
-        assert_eq!(fs::read_to_string(Path::new(&f.repo).join(".gitattributes")).unwrap(), "*.txt text\n");
+        for own in ["*.txt text\n", "*.txt text\r\n"] {
+            write(".gitattributes", own);
+            let undo = track("my film [1].mp4", false).unwrap().undo.unwrap();
+            assert!(keeps(&f.repo, "my film [1].mp4") && !keeps(&f.repo, "my film 1.mp4"));
+            assert!(git(Some(&f.repo), &["cat-file", "-e", ":.gitattributes"]).is_err());
+            let now = || fs::read_to_string(Path::new(&f.repo).join(".gitattributes")).unwrap();
+            assert!(now().starts_with(own), "{:?}", now());
+            f.store.act(&f.repo, undo).unwrap();
+            assert_eq!(now(), own);
+        }
 
         fs::write(Path::new(&f.repo).join(".git/hooks/pre-push"), "#!/bin/sh\nmake test\n").unwrap();
         assert!(track("film.mp4", true).unwrap_err().contains("git lfs pre-push"));

@@ -111,7 +111,7 @@ pub fn why(said: &str) -> Option<String> {
         _ if !said.contains("gpg") => None,
         _ if has(&["No secret key", "No public key"]) => Some(tag("sign", GONE)),
         _ if has(&["Inappropriate ioctl", "No pinentry", "cannot open '/dev/tty'"]) => {
-            let name = if cfg!(target_os = "macos") { "pinentry-mac" } else { "pinentry-gnome3" };
+            let name = if cfg!(target_os = "macos") { "pinentry-mac" } else if cfg!(windows) { "Gpg4win" } else { "pinentry-gnome3" };
             Some(tag("sign", format!("This GPG key has a passphrase, and GnuPG has no window to ask you for it. Install one, like {name}, and try again.")))
         }
         _ if has(&["cancelled", "canceled", "Bad passphrase", "Timeout"]) => Some(tag("sign", CLOSED)),
