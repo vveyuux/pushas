@@ -217,7 +217,7 @@ mod tests {
         write("twice.mp4", "second");
 
         let undo = track("film.mp4", true).unwrap().undo.unwrap();
-        assert_eq!(run(&["show", ":.gitattributes"]), "*.mp4 filter=lfs diff=lfs merge=lfs -text\n", "it goes along with the commit");
+        assert_eq!(run(&["show", ":.gitattributes"]).replace("\r\n", "\n"), "*.mp4 filter=lfs diff=lfs merge=lfs -text\n", "it goes along with the commit");
         assert_eq!(kinds(&f.repo), ["*.mp4"]);
         assert_eq!(pointer(&staged("film.mp4")).map(|p| p.size), Some(6));
         assert_eq!(staged("twice.mp4"), "first", "it changed since then");

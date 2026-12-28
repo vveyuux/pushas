@@ -3074,7 +3074,7 @@ mod tests {
         commit_file(&f.repo, "a.txt", "2\n");
         let to = f.root.join("newest").to_str().unwrap().to_string();
         // Only with a scheme git leaves some of it out.
-        let from = format!("file://{}{}", if cfg!(windows) { "/" } else { "" }, f.repo.replace('\\', "/").replace(' ', "%20"));
+        let from = format!("file://{}", f.repo.replace('\\', "/").replace(' ', "%20"));
         git(None, &["clone", "-q", "--depth=1", &from, &to]).unwrap();
         let id = git(Some(&to), &["rev-parse", "HEAD"]).unwrap().trim().to_string();
         fs::write(Path::new(&to).join("a.txt"), "3\n").unwrap();

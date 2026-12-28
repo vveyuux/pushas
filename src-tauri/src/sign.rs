@@ -372,7 +372,7 @@ mod tests {
         let (f, work, _) = two("sign gpg locked");
         let _alone = AGENT.lock().unwrap_or_else(|e| e.into_inner());
         let Some(id) = gpg_key("Locked <locked@example.com>", "a secret") else { return };
-        output(command("gpgconf").args(["--kill", "gpg-agent"])).unwrap(); // it knows the passphrase
+        output(command("git").args(["-c", "alias.its-conf=!gpgconf", "its-conf", "--kill", "gpg-agent"])).unwrap(); // it knows the passphrase
         let start = Instant::now();
         let e = f.store.set_sign(&work, true, Some(id)).unwrap_err();
         assert!(e.starts_with("[sign] This GPG key has a passphrase") && start.elapsed() < Duration::from_secs(10), "{e}");

@@ -2226,6 +2226,9 @@ pub mod tests {
             fs::create_dir_all(&keys).unwrap();
             #[cfg(unix)]
             fs::set_permissions(&keys, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+            // The GnuPG of Git for Windows knows C:\ only as /c/.
+            #[cfg(windows)]
+            let keys = keys.to_str().unwrap().replace('\\', "/").replacen("C:", "/c", 1);
             std::env::set_var("GNUPGHOME", keys);
             std::env::set_var("GIT_CONFIG_NOSYSTEM", "1"); // on Windows it changes line ends, on GitHub it trusts every folder
         });
