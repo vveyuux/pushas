@@ -1,0 +1,108 @@
+await openRepo('billing-api')
+ok('opens on what changed', D().querySelectorAll('.file').length >= 6 && D().querySelectorAll('.bar input')[0].checked, lab())
+fit('changes')
+ok(
+  'shows the first file',
+  /total\.ts/.test(D().querySelector('.diff .name').textContent) && D().querySelectorAll('.line.add').length > 0,
+  D().querySelector('.diff')?.textContent.slice(0, 80),
+)
+await press(file('App.svelte'))
+ok('another file', /App\.svelte/.test(D().querySelector('.diff .name').innerText))
+await press(file('App.svelte').querySelector('.add'))
+ok('stages it', acted().act === 'stage' && acted().files[0] === 'src/App.svelte', acted())
+ok('and stays on it', /App\.svelte/.test(D().querySelector('.diff .name').innerText) && go().innerText.includes('3'), go().innerText)
+await press(file('App.svelte').querySelector('.less'))
+ok('takes it out again', acted().act === 'unstage' && go().innerText.includes('2'), acted())
+await press(D().querySelector('.line.head .add'), 500)
+ok('stages a part', acted().act === 'hunks' && acted().how === 'stage' && acted().ids.length === 1, acted())
+ok('the part is gone from the screen', D().querySelectorAll('.line.head').length === 2, D().querySelectorAll('.line.head').length)
+await press(D().querySelector('.line.head .undo'), 500)
+ok('discards a part', acted().how === 'discard' && !!act(), toasts())
+await press(act(), 500)
+ok('and brings it back', acted().act === 'patch', acted())
+await clear()
+F.say = false
+await press(file('old-prices').querySelector('.undo'))
+ok('asks before it discards', /old-prices/.test(F.asked.at(-1)) && !acts('discard'), F.asked)
+F.say = true
+await press(file('old-prices').querySelector('.undo'))
+for (let i = 0; i < 20 && file('old-prices'); i++) await z(100)
+ok('and then does', acts('discard') === 1 && !file('old-prices'), acted())
+await clear()
+await shut()
+D().querySelector('.list').focus()
+const was = D().querySelector('.file[aria-selected=true]').id
+await hold({ key: 'ArrowDown' })
+ok('arrows move', D().querySelector('.file[aria-selected=true]').id !== was)
+await hold({ key: 'ArrowUp' })
+ok('and back', D().querySelector('.file[aria-selected=true]').id === was)
+const n = W.acts.length
+await hold({ key: ' ' })
+ok('space stages or unstages', W.acts.length === n + 1 && /stage/.test(acted().act), acted())
+await shut()
+await press(D().querySelector('.head.changed .add'))
+ok('stages all', !W.work.changed.length && acted().files.length > 1, acted())
+await press(D().querySelector('.head.staged .less'))
+ok('unstages all', !W.work.staged.length, acted())
+ok('no commit without words', go().disabled)
+type(subj(), 'Round the total')
+await z(100)
+ok('without staged files it takes all', !go().disabled && !/\d/.test(go().innerText), go().innerText)
+await press(go(), 800)
+ok('stages and commits', W.acts.at(-2).act === 'stage' && acted().act === 'commit' && acted().message === 'Round the total' && !acted().amend, acted())
+ok('says so and is empty', toasts().length === 1 && !subj().value && !lab().length, [toasts(), lab()])
+fit('nothing left')
+await clear()
+await press(D().querySelector('.toggle'))
+ok('amend brings the words back', subj().value === 'Round the total' && !go().disabled, subj().value)
+type(subj(), 'Round the total down')
+D().querySelector('textarea').value = 'Half a cent'
+D()
+  .querySelector('textarea')
+  .dispatchEvent(new Event('input', { bubbles: true }))
+await z(100)
+subj().focus()
+await hold({ key: 'Enter', metaKey: true }, 700)
+ok('amends by key', acted().amend === true && acted().message === 'Round the total down\n\nHalf a cent', acted())
+ok('the switch goes back', D().querySelector('.toggle').getAttribute('aria-checked') === 'false')
+await clear()
+W.work.changed = [{ path: 'a.ts', kind: 'M', from: null, repo: false }]
+await z(2000)
+ok('sees a change from an editor', lab().join() === 'a.ts', lab())
+type(subj(), 'Add a')
+await z(100)
+F.net = 100
+await press(by(T0.commitpush), 1200)
+ok('commits and pushes', acted().act === 'commit' && count('push') === 1, [acted(), F.calls.map((c) => c[0])])
+await clear()
+W.work.last = { subject: 'x', body: '', pushed: true }
+await z(2000)
+F.say = false
+await press(D().querySelector('.toggle'))
+ok('a pushed commit asks first', D().querySelector('.toggle').getAttribute('aria-checked') === 'false' && F.asked.length > 1, F.asked.at(-1))
+F.say = true
+await press(D().querySelector('.toggle'))
+type(subj(), 'Anyway')
+await z(100)
+await press(go(), 800)
+ok('then it changes over the host', acted().act === 'anyway' && acted().deed.amend === true, acted())
+await clear()
+W.work.changed = [{ path: 'a.ts', kind: 'M', from: null, repo: false }]
+await z(2000)
+type(subj(), 'Try')
+W.fail = [null, '[hook] The pre-commit hook said no: 3 lint errors']
+await z(100)
+await press(go(), 900)
+ok('a hook that fails is told', /lint/.test(toasts().join()) && subj().value === 'Try', [toasts(), subj().value])
+await clear()
+await close()
+ok('closes', !D())
+await openRepo('billing-api')
+ok('the words are still there', subj().value === 'Try', subj().value)
+W.work.changed = Array.from({ length: 4000 }, (_, i) => ({ path: 'src/many/file-' + i + '.ts', kind: 'M', from: null, repo: false }))
+await z(2500)
+ok(
+  'draws only what is in sight',
+  D().querySelectorAll('.file').length < 60 && D().querySelector('.head.changed .many').innerText.replace(/\D/g, '') === '4000',
+  D().querySelectorAll('.file').length,
+)

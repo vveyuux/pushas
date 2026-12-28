@@ -288,7 +288,8 @@ export const music = $state({
 let level: GainNode | undefined // its volume
 let under: GainNode | undefined // lower while a key sounds
 let ear: AnalyserNode | undefined
-let pressed: { track: string; buffer: Promise<AudioBuffer> } | undefined
+let pressed: { track: string; buffer: Promise<AudioBuffer> } | undefined // some 80 MB
+let drop: ReturnType<typeof setTimeout>
 let record: { source: AudioBufferSourceNode; fade: GainNode; begun: number } | undefined
 let at = 0 // where the needle was lifted, in seconds
 let asked = 0
@@ -368,18 +369,36 @@ export function skip(by: 1 | -1) {
   return spin(records[(track + by + records.length) % records.length].id)
 }
 
+/** How long a record takes to stand still. */
+export const SLOW = 0.22
+
 /** The record slows down under your hand. */
 function lift() {
   if (!record) return
   at = lead + place()
   const { source, fade } = record
   const now = audio!.currentTime
-  record = pressed = undefined // some 80 MB
+  record = undefined
   source.playbackRate.setValueAtTime(1, now)
-  source.playbackRate.linearRampToValueAtTime(0.05, now + 0.5)
+  source.playbackRate.linearRampToValueAtTime(0.05, now + SLOW)
   fade.gain.setValueAtTime(1, now)
-  fade.gain.linearRampToValueAtTime(0, now + 0.5)
-  source.stop(now + 0.5)
+  fade.gain.linearRampToValueAtTime(0, now + SLOW)
+  source.stop(now + SLOW)
+}
+
+/** It stays ready for when you go on soon, and is not in the way when you don't. */
+function keep() {
+  clearTimeout(drop)
+  drop = setTimeout(() => (pressed = undefined), 60_000)
+}
+
+/** Reads the record that is on the player, so it sounds as soon as you press play. */
+export function prepare() {
+  if (music.on) return
+  wake()
+  if (pressed?.track !== music.track) pressed = { track: music.track, buffer: press(music.track) }
+  pressed.buffer.catch(() => (pressed = undefined))
+  keep()
 }
 
 /** Puts a record on, or stops the one that is playing. That one goes on where it was. */
@@ -387,9 +406,11 @@ export async function spin(track = music.track) {
   const mine = ++asked
   const same = track === music.track
   lift()
+  clearTimeout(drop)
   if (music.on && same) {
     music.on = false
     hit(1500, 1, 0.02, 0.1)
+    keep()
     return
   }
   if (!same) {
@@ -401,7 +422,8 @@ export async function spin(track = music.track) {
   if (!music.on && !music.volume) setMusicVolume(3) // nobody plays a record to hear nothing
   music.on = true
   wake()
-  const wait = same ? 0.3 : 0.6 // the arm is on its way, and another record too
+  const wait = same ? 0.14 : 0.5 // the arm is on its way, and another record too
+  const down = audio!.currentTime + wait
   thud(120, 60, 0.06, 0.16, wait - 0.05)
   hit(2600, 0.8, 0.05, 0.05, wait - 0.05)
   if (pressed?.track !== track) pressed = { track, buffer: press(track) }
@@ -419,5 +441,5 @@ export async function spin(track = music.track) {
     under.connect(level).connect(audio!.destination)
     under.connect(ear)
   }
-  lower(buffer, wait)
+  lower(buffer, Math.max(0.01, down - audio!.currentTime)) // the needle doesn't wait for the song on top of that
 }

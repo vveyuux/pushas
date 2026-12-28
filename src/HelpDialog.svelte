@@ -1,17 +1,16 @@
 <script lang="ts">
   import { revealItemInDir } from '@tauri-apps/plugin-opener'
   import Film from './Film.svelte'
-  import { follow } from './follow'
   import { help } from './help'
   import { answer, language, setLanguage, t, type Text } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import Segments from './Segments.svelte'
   import { play } from './sound.svelte'
 
   let { dir, onopen, onclose }: { dir: string; onopen: (topic: string) => void; onclose: () => void } = $props()
 
   /** Where to go for what a topic is about. */
-  const places: Record<string, Text> = { auto: 'Automatic accounts', look: 'Appearance', storage: 'Storage per project', update: "What's new" }
+  const places: Record<string, Text> = { auto: 'Automatic accounts', look: 'Appearance', storage: 'Storage per project', update: "What's new", keys: 'Keyboard shortcuts', shim: 'PushAs in the terminal', move: 'Accounts on another computer', trouble: 'Report a problem' }
 
   let at = $state(0)
   let error = $state('')
@@ -36,7 +35,7 @@
   }
 
   /** Whole commands can be copied, not the parts and messages of git. */
-  const command = (code: string) => /^(git (config|reflog)|gh|ssh-add)\b/.test(code)
+  const command = (code: string) => /^(git (config|reflog)|gh|ssh-add|pushas)\b/.test(code)
 
   async function copy(code: string) {
     await navigator.clipboard.writeText(code)
@@ -51,7 +50,7 @@
 </script>
 
 <dialog
-  {@attach (node) => node.showModal()}
+  {@attach show}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}
@@ -60,10 +59,9 @@
   <div class="side">
     <h2 id="help-title">{t('How it works')}</h2>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <nav aria-label={t('Topics')} {onkeydown} {@attach follow(at)}>
-      <span class="marker"></span>
+    <nav aria-label={t('Topics')} {onkeydown}>
       {#each topics as option, i (option.id)}
-        <button class={{ on: i === at }} data-group={option.group} aria-current={i === at} tabindex={i === at ? 0 : -1} onclick={() => pick(i)} {@attach reveal(i === at)}>
+        <button class={['pops', { on: i === at }]} data-group={option.group} aria-current={i === at} tabindex={i === at ? 0 : -1} onclick={() => pick(i)} {@attach reveal(i === at)}>
           {option.name}
         </button>
       {/each}
@@ -151,7 +149,7 @@
   }
 
   nav button {
-    position: relative;
+    --from: 0.94;
     scroll-margin: 28px 12px 14px; /* the heading above it too */
     flex-shrink: 0;
     padding: 6px 12px;
@@ -170,7 +168,7 @@
     color: var(--ink);
   }
 
-  /* The heading of a group. Not an element of its own, the marker counts them. */
+  /* The heading of a group. Not an element of its own, so the list only has topics. */
   [data-group]::before {
     content: attr(data-group);
     position: absolute;
@@ -187,7 +185,7 @@
     margin-top: 34px;
   }
 
-  .marker + [data-group] {
+  [data-group]:first-child {
     margin-top: 22px;
   }
 
@@ -195,14 +193,9 @@
     outline-offset: -2px;
   }
 
-  .marker {
-    position: absolute;
-    top: 0;
-    left: 0;
-    border-radius: 10px;
+  nav button::after {
     background: var(--tile) var(--sheen);
     box-shadow: var(--key);
-    transition: transform 320ms var(--ease-out), width 320ms var(--ease-out), height 320ms var(--ease-out);
   }
 
   .page {
@@ -373,10 +366,6 @@
     .answer > *,
     .copy span {
       animation: none;
-    }
-
-    .marker {
-      transition: none;
     }
   }
 </style>

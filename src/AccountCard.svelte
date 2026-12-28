@@ -7,6 +7,7 @@
   import { emailPage, hostName } from './hosts'
   import { repoCount, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
+  import Seal from './Seal.svelte'
 
   let {
     account,
@@ -22,6 +23,7 @@
     onopen,
     onconfirm,
     onedit,
+    onsign,
     ondelete,
   }: {
     account: Account
@@ -37,6 +39,7 @@
     onopen: (page?: string) => void
     onconfirm: () => void
     onedit: () => void
+    onsign: () => void
     ondelete: () => void
   } = $props()
 
@@ -100,6 +103,7 @@
         </svg>
       </button>
     </div>
+    <button class={['seal', { sign: account.sign }]} title={t("Every commit is signed with {label}'s key", { label: account.label })} aria-label={t('Signature of {label}', { label: account.label })} inert={!account.sign} onclick={onsign}><Seal label={account.label} color={account.color} size={26} /></button>
 
     <span class={['commits', { doubt: doubt && !lost }]} title={account.email}>{t('Commits as {email}', { email: account.email })}</span>
 
@@ -128,6 +132,7 @@
         {/if}
         {#if account.door && !lost}<p>{t('A network closed port 22, so this account goes through port 443.')}</p>{/if}
         <button class="button" onclick={onedit}>{t('Edit')}</button>
+        <button class="button" onclick={onsign}>{t('Signature')}</button>
         <button class="button danger" onclick={ondelete}>{t('Delete')}</button>
       </div>
     {/if}
@@ -220,10 +225,30 @@
 
   .commits {
     display: block;
-    padding: 5px 14px 13px 16px;
+    padding: 5px 66px 13px 16px; /* the wax has its place, on or off */
     color: var(--quiet);
     font-size: 12.5px;
     overflow-wrap: anywhere; /* never cut off, the whole email matters */
+  }
+
+  /* Wax on the plastic. It comes down when signing is on and is lifted off when it isn't. */
+  .seal {
+    position: absolute;
+    top: 79px;
+    right: 27px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    opacity: 0;
+    rotate: -8deg;
+    transform: translateY(-8px) scale(1.25);
+    transition: opacity 160ms var(--ease-out), transform 220ms var(--ease-out);
+  }
+
+  .seal.sign {
+    opacity: 1;
+    transform: none;
   }
 
   .commits.doubt,
@@ -348,7 +373,8 @@
 
   /* A shade over the card, so they stand out on every account color. */
   .more > :global(.button:not(.main)) {
-    background-color: color-mix(in srgb, var(--ink) 13%, transparent);
+    background: color-mix(in srgb, var(--ink) 13%, transparent) var(--sheen);
+    box-shadow: var(--key);
   }
 
   .more > :global(.button:not(.main):hover:not(:disabled)) {

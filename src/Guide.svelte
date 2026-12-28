@@ -10,11 +10,14 @@
   import Ring from './Ring.svelte'
   import { music } from './sound.svelte'
   import Tag from './Tag.svelte'
+  import { mac } from './theme.svelte'
   import Vinyl from './Vinyl.svelte'
 
   /** Everything you read and press on the opening screen: the welcome, then the setup one step at a time. */
   let {
     top,
+    git,
+    ongit,
     step,
     again,
     missing,
@@ -48,6 +51,8 @@
     onmusic,
   }: {
     top: number
+    git: '' | 'none' | 'here' // it waits for git to be installed, or just found it
+    ongit: () => void
     step: number // 0 without a setup
     again: boolean
     missing: number // repos without an account
@@ -93,9 +98,15 @@
 
 {#snippet spot(color: string | undefined)}<i class="spot" style:background={color}></i>{/snippet}
 
-{#key `${verdict} ${stranger?.email} ${welcome} ${step} ${step === 2 && link + account?.id}`}
+{#key `${git} ${verdict} ${stranger?.email} ${welcome} ${step} ${step === 2 && link + account?.id}`}
   <section class={{ quick: !welcome && !verdict, full: step === 4 && !verdict }} style:top="{top}px" aria-live="polite" out:fade|global={{ duration: 140 }}>
-    {#if verdict === 'ask' && stranger}
+    {#if git === 'none'}
+      <h1>{t('PushAs needs git first')}</h1>
+      <p>{mac ? t("This Mac doesn't have it yet. Press Get git, then Install in Apple's window. PushAs goes on by itself.") : t("This computer doesn't have it yet. Install it, and PushAs goes on by itself.")}</p>
+      <div class="row"><button class="button main" onclick={ongit}>{t('Get git')}</button></div>
+    {:else if git}
+      <h1>{t('Git is here')}</h1>
+    {:else if verdict === 'ask' && stranger}
       <h1>{t('{commits} by {email}', { commits: commitCount(stranger.count), email: stranger.email })}</h1>
       <p>{t('They have your name, but none of your accounts use this email.')}</p>
       <div class="row">

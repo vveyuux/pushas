@@ -6,7 +6,7 @@
   import { api, type Entry, type Place } from './api'
   import Folder, { shades } from './Folder.svelte'
   import { answer, repoCount, t } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import Letter from './Letter.svelte'
   import { play } from './sound.svelte'
 
@@ -93,7 +93,7 @@
 </script>
 
 <dialog
-  {@attach (node) => node.showModal()}
+  {@attach show}
   out:leave|global
   {onclose}
   {onkeydown}

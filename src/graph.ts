@@ -4,15 +4,15 @@ import type { Commit } from './api'
 export type Edge = { from: number; to: number; a: number; via: number; b: number; branch: number }
 
 /** Gives each commit a lane, and a number for the branch that runs there. Children must come before their parents.
- * The branch of `head` is number 0 and always the first lane. */
-export function lay(commits: Pick<Commit, 'id' | 'parents'>[], head?: string) {
+ * The line that begins at `trunk` is number 0 and always the first lane. */
+export function lay(commits: Pick<Commit, 'id' | 'parents'>[], trunk?: string) {
   const lanes: number[] = []
   const branches: number[] = []
   const runs: number[] = [] // the branch in each lane
   let count = 0
   const edges: Edge[] = []
   const waiting: (string | null)[] = [] // the commit each lane runs to
-  if (head) runs[waiting.push(head) - 1] = count++
+  if (trunk) runs[waiting.push(trunk) - 1] = count++
   const open = new Map<string, Edge[]>() // lines that have not met their parent yet
   const free = () => {
     const at = waiting.indexOf(null)
@@ -41,6 +41,21 @@ export function lay(commits: Pick<Commit, 'id' | 'parents'>[], head?: string) {
   return { lanes, branches, edges }
 }
 
+/** Where the main branch ends, here or on a host. It doesn't matter which branch you are on, so no line moves when you switch. */
+export function trunk(commits: Pick<Commit, 'id' | 'parents' | 'refs'>[]) {
+  for (const name of ['main', 'master', 'trunk']) {
+    const at = (where: string) => commits.findIndex((c) => c.refs.split(', ').some((ref) => new RegExp(`(^|> )refs/${where}/${name}$`).test(ref)))
+    const [here, there] = [at('heads'), at('remotes/[^/]+')]
+    if (here < 0 && there < 0) continue
+    if (here < 0 || there < 0) return commits[Math.max(here, there)].id
+    // The newer one, unless they went apart.
+    const [newer, older] = [commits[Math.min(here, there)], commits[Math.max(here, there)]]
+    let next: string | undefined = newer.id
+    for (const c of commits.slice(Math.min(here, there), Math.max(here, there))) if (c.id === next) next = c.parents[0]
+    return next === older.id ? newer.id : commits[here].id
+  }
+}
+
 /** The commits that one commit was built on, and itself. */
 export function history<T extends Pick<Commit, 'id' | 'parents'>>(commits: T[], id: string) {
   const wanted = new Set([id])
@@ -67,11 +82,12 @@ export function excerpt(text: string, word: string) {
   return `${from ? '…' : ''}${text.slice(from, to).trim()}${to < text.length ? '…' : ''}`.replace(/\s+/g, ' ')
 }
 
-export type Ref = { name: string; kind: 'branch' | 'remote' | 'tag' | 'head' }
+/** `on` are the remotes that have this branch at the same commit. */
+export type Ref = { name: string; kind: 'branch' | 'remote' | 'tag' | 'head'; on?: string[] }
 
 /** Reads git's `HEAD -> refs/heads/main, tag: refs/tags/v1`. */
 export function readRefs(refs: string): Ref[] {
-  return refs
+  const all = refs
     .split(', ')
     .map((ref) => ref.replace(/^HEAD -> |^tag: /, ''))
     .filter((ref) => ref && !ref.endsWith('/HEAD'))
@@ -79,6 +95,11 @@ export function readRefs(refs: string): Ref[] {
       const [, kind, name] = ref.match(/^refs\/(heads|remotes|tags)\/(.+)$/) ?? []
       return { name: name ?? ref, kind: kind === 'heads' ? 'branch' : kind === 'remotes' ? 'remote' : kind === 'tags' ? 'tag' : 'head' }
     })
-    // `origin/main` next to `main` says nothing new.
-    .filter((ref, _, all) => ref.kind !== 'remote' || !all.some((r) => r.kind === 'branch' && ref.name.slice(ref.name.indexOf('/') + 1) === r.name))
+  // `origin/main` goes into the label of `main`.
+  return all.filter((ref) => {
+    const cut = ref.name.indexOf('/')
+    const same = ref.kind === 'remote' && all.find((r) => r.kind === 'branch' && ref.name.slice(cut + 1) === r.name)
+    if (same) (same.on ??= []).push(ref.name.slice(0, cut))
+    return !same
+  })
 }

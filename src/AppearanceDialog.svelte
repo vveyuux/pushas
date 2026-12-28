@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { follow } from './follow'
   import { drawIcon, icons } from './icons'
   import { answer, language, setLanguage, t } from './i18n.svelte'
   import IconStage from './IconStage.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import Segments from './Segments.svelte'
   import Ring from './Ring.svelte'
   import { play } from './sound.svelte'
@@ -22,21 +21,26 @@
   const shown = $derived(icons.find((i) => i.name === (tryIcon ?? icon)) ?? icons[0])
   const look = $derived(tryLook ?? style.look)
 
-  async function choose(name: string, step: number) {
+  let settled: ReturnType<typeof setTimeout>
+  function choose(name: string, step: number) {
     play.tick(step)
     error = ''
     icon = name
     picks++
-    await setIcon(name).catch((e) => {
-      error = answer(String(e))
-      icon = style.icon
-      play.fail()
-    })
+    // The Dock takes a moment for a new icon and everything waits for it, so it gets only the last one, once the stage is calm.
+    clearTimeout(settled)
+    settled = setTimeout(() => {
+      setIcon(name).catch((e) => {
+        error = answer(String(e))
+        icon = style.icon
+        play.fail()
+      })
+    }, 500)
   }
 </script>
 
 <dialog
-  {@attach (node) => (node.showModal(), node.querySelector<HTMLElement>('[popover]')?.showPopover?.())}
+  {@attach (node) => (show(node), node.querySelector<HTMLElement>('[popover]')?.showPopover?.())}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}
@@ -51,8 +55,7 @@
     <section>
       <h3 id="icon-title">{t('App icon')}</h3>
       {#key shown.name}<span class="swap" aria-hidden="true">{shown.name}</span>{/key}
-      <div class="group icons" role="radiogroup" tabindex="-1" aria-labelledby="icon-title" onpointerleave={() => (tryIcon = undefined)} {@attach follow(icons.findIndex((i) => i.name === icon))}>
-        <span class="marker"></span>
+      <div class="group icons" role="radiogroup" tabindex="-1" aria-labelledby="icon-title" onpointerleave={() => (tryIcon = undefined)}>
         {#each icons as option, i (option.name)}
           <label style:--n={i} onpointerenter={() => (tryIcon = option.name)}>
             <input type="radio" name="icon" aria-label={option.name} checked={icon === option.name} onchange={() => choose(option.name, i)} />
@@ -66,8 +69,7 @@
       <section>
         <h3 id="look-title">{t('Background')}</h3>
         {#key look}<span class="swap" aria-hidden="true">{look}</span>{/key}
-        <div class="group looks" role="radiogroup" tabindex="-1" aria-labelledby="look-title" onpointerleave={() => (tryLook = undefined)} {@attach follow(looks.indexOf(style.look))}>
-          <span class="marker"></span>
+        <div class="group looks" role="radiogroup" tabindex="-1" aria-labelledby="look-title" onpointerleave={() => (tryLook = undefined)}>
           {#each looks as option, i (option)}
             <label style:--n={i + 4} data-look={option} onpointerenter={() => (tryLook = option)}>
               <input type="radio" name="look" aria-label={option} checked={style.look === option} onchange={(e) => (play.tick(i * 2), setLook(option, e.currentTarget))} />
@@ -235,13 +237,20 @@
     opacity: 0;
   }
 
-  .marker {
+  /* Grows out from behind the one that is chosen, a little too far at first. */
+  label::after {
+    content: '';
     position: absolute;
-    top: 0;
-    left: 0;
-    border-radius: 999px;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 0 var(--card), 0 0 0 0 var(--ink);
+    pointer-events: none;
+    transition: box-shadow 120ms var(--ease-out);
+  }
+
+  label:has(:checked)::after {
     box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--ink);
-    transition: transform 340ms var(--ease-out), width 340ms var(--ease-out), height 340ms var(--ease-out);
+    transition: box-shadow 300ms cubic-bezier(0.34, 2.2, 0.5, 1);
   }
 
   .icons {
@@ -252,10 +261,6 @@
 
   .icons label {
     aspect-ratio: 1;
-    border-radius: 23%;
-  }
-
-  .icons .marker {
     border-radius: 23%;
   }
 
@@ -292,7 +297,7 @@
   }
 
   label:has(:focus-visible) {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--lamp);
     outline-offset: 7px;
   }
 
@@ -355,8 +360,8 @@
     }
 
     .stage,
-    .marker {
-      transition: none;
+    label::after {
+      transition: none !important;
     }
   }
 

@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { untrack, type ComponentProps } from 'svelte'
   import { api, type Account, type Losing, type Repo } from './api'
   import { answer, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
   import Route from './Route.svelte'
   import Sheet from './Sheet.svelte'
   import { play } from './sound.svelte'
+  import Ways from './Ways.svelte'
 
   /** How much of a repo goes: its row here, its git, or all of it. The last two ask again. */
   let {
@@ -28,15 +29,16 @@
   let losing = $state<Losing>()
   api.losing(path).then((all) => (losing = all), (e) => (error = answer(String(e))))
 
-  const ways = $derived<{ how: How; title: string; text: string; off?: boolean }[]>([
-    { how: 'list', title: t('Only take it off the list'), text: own ? t('Its files and git stay. It stops using {label}.', { label: account!.label }) : t('Its files and git stay as they are.') },
+  const ways = $derived<ComponentProps<typeof Ways<How>>['ways']>([
+    { value: 'list', bad: true, title: t('Only take it off the list'), text: own ? t('Its files and git stay. It stops using {label}.', { label: account!.label }) : t('Its files and git stay as they are.') },
     {
-      how: 'git',
+      value: 'git',
+      bad: true,
       title: t('Take git out too'),
       text: losing?.linked ? t('Its git is kept in another repo, so there is none to take out.') : t('Its files stay. The commits and branches on this computer go to the trash.'),
       off: losing?.linked,
     },
-    { how: 'all', title: t('Delete the whole folder'), text: t('Everything in it goes to the trash, git and files.') },
+    { value: 'all', bad: true, title: t('Delete the whole folder'), text: t('Everything in it goes to the trash, git and files.') },
   ])
   const lose = $derived(
     !losing
@@ -87,14 +89,7 @@
 
   {#if !sure}
     <h2 id="sheet-title">{t('Remove {name}', { name })}</h2>
-    <div class="ways" role="radiogroup" aria-labelledby="sheet-title">
-      {#each ways as way (way.how)}
-        <label class={{ on: how === way.how, off: way.off }}>
-          <input type="radio" name="how" checked={how === way.how} disabled={way.off} onchange={() => ((how = way.how), play.slide())} />
-          <span class="text"><strong>{way.title}</strong><span>{way.text}</span></span>
-        </label>
-      {/each}
-    </div>
+    <Ways {ways} value={how} onpick={(next) => (how = next)} />
   {:else}
     <h2 id="sheet-title">{how === 'git' ? t('Take git out of {name}?', { name }) : t('Delete {name}?', { name })}</h2>
     <p class="path">{path}</p>
@@ -118,57 +113,6 @@
 </Sheet>
 
 <style>
-  .ways {
-    display: grid;
-    gap: 8px;
-    margin-top: 16px;
-  }
-
-  label {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    padding: 11px 16px 12px;
-    border-radius: 14px;
-    background: var(--well);
-    box-shadow: var(--well-shadow);
-    transition: background-color 180ms ease, box-shadow 180ms ease;
-  }
-
-  /* The chosen one comes up as a key, with its light on. */
-  .on {
-    background: var(--tile) var(--sheen);
-    box-shadow: var(--key);
-  }
-
-  .off {
-    opacity: 0.55;
-  }
-
-  label:has(:focus-visible) {
-    outline: 2px solid var(--tint);
-    outline-offset: 2px;
-  }
-
-  input {
-    appearance: none;
-    flex-shrink: 0;
-    width: 12px;
-    height: 12px;
-    margin: 0;
-    border-radius: 50%;
-    outline: 0;
-    background: var(--ring);
-    opacity: 0.5;
-    transition: background-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
-  }
-
-  input:checked {
-    background: var(--bead), var(--alert);
-    box-shadow: 0 0 9px var(--alert);
-    opacity: 1;
-  }
-
   .path {
     overflow-wrap: anywhere;
     font-size: 13px;

@@ -3,15 +3,23 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { ask } from './ask.svelte'
   import { keyOf, tone } from './activity'
-  import { api, type Account, type Act, type Change, type Commit, type Fixable, type Repo, type Text } from './api'
+  import { api, shares, type Account, type Act, type Change, type Commit, type Deed, type Fixable, type Of, type Refs, type Repo, type Signed, type Text } from './api'
   import DiffView from './DiffView.svelte'
   import { hues, paint, read } from './color'
-  import { cut, excerpt, history, lay, readRefs, type Edge } from './graph'
-  import { answer, commitCount, kindOf, language, t } from './i18n.svelte'
+  import { cut, excerpt, history, lay, readRefs, trunk, type Edge, type Ref } from './graph'
+  import { answer, commitCount, fileCount, language, t, whose } from './i18n.svelte'
+  import { readLink } from './hosts'
   import Key from './Key.svelte'
-  import Menu, { type Choice } from './Menu.svelte'
+  import { letter } from './keys'
+  import Letter from './Letter.svelte'
+  import { hold } from './leave'
+  import { logos } from './logos'
+  import Menu, { openAt, type Choice } from './Menu.svelte'
+  import Picker from './Picker.svelte'
+  import Seal from './Seal.svelte'
   import Segments from './Segments.svelte'
   import { play } from './sound.svelte'
+  import Stroke from './Stroke.svelte'
 
   /** Every branch of a repo, one color each. Opened from a day, it starts at that day's commits. With `wrong`, the number of commits from the wrong account, it starts at those. */
   let {
@@ -23,9 +31,16 @@
     accounts,
     mine,
     choices,
+    several,
+    ontidy,
+    onolder,
+    onswitch,
+    remotes,
+    onact,
     onsay,
     onfail,
     onedit,
+    onblame,
     onfixed,
   }: {
     repo: Repo
@@ -38,9 +53,22 @@
     mine: Set<string>
     /** What there is to do with a commit. `inside` says it is in the branch you are on. */
     choices: (commit: Commit, inside: boolean) => Choice[]
+    /** What there is to do with more than one, from new to old. `inside` says that some are in the branch you are on. */
+    several: (commits: Commit[], inside: boolean) => Choice[]
+    onact: (deed: Deed, said: string) => void
+    /** The last commits as cards. Not without a branch. */
+    ontidy?: () => void
+    /** Gets the older commits, for a clone that has only the newest. */
+    onolder?: () => void
+    /** A double click on a commit, or on one of the names at it. */
+    remotes: Refs['remotes']
+    /** Gives what to choose from when it can't tell where to go. */
+    onswitch: (commit: Commit, ref?: Ref) => Choice[]
     onsay: (text: string, act?: Act) => void
     onfail: (error: unknown, again: () => void) => void
     onedit: (file: string) => void
+    /** Who wrote each line of a file, as it was at a commit. */
+    onblame: (file: string, commit: string) => void
     onfixed: () => void
   } = $props()
 
@@ -70,22 +98,39 @@
   let hunting = $state(false) // looking for a match in older commits
   let fixable = $state.raw<Fixable>()
   let fixing = $state(false)
-  let open = $state(false) // the description and files of the chosen commit
-  let settled = $state(false) // the drawer is all the way up, and the list ends above it
-  let covers = $state(0) // the height of the drawer
+  const roomy = innerWidth >= 760 && innerHeight > 620
+  let open = $state(roomy) // what changed in the chosen commit, under the list
+  let settled = $state(roomy) // that is all the way up, and the list ends above it
+  let whole = $state(0) // the height of all of it
+  let share = $state(Number(localStorage.getItem('panel')) || 0.5) // how much of that the lower part gets
+  let sizing = $state(false)
+  let file = $state('') // the one whose change you see. The next commit shows it too when it changed there
+  let unfolded = $state('') // the commit whose long description is all there
   let detail = $state.raw<{ id: string; body: string; files: Change[] }>()
-  let peek = $state.raw<{ file: string; from: string | null; commit: string }>() // the change of a file, over the graph
-  let peeking = $state(false)
+  let signed = $state.raw<{ id: string; by: Signed | null }>()
+  let peeking = $state(false) // the change of a file lies over the graph, when there is no room beside the files
+  /** Only the commits that changed a file, or brought a piece of code or took it away. `at` says more about each, and isn't there while git looks. */
+  let trace = $state.raw<{ kind: 'file' | 'code'; text: string; at?: Map<string, string> }>()
+  let marks = $state.raw(new Set<string>()) // IDs, when more than one is chosen
+  let anchor = '' // where a range of them begins
 
   const account = $derived(accounts.find((a) => a.id === repo.account))
   const head = $derived(all?.find((c) => c.refs.startsWith('HEAD'))?.id)
   const own = $derived(all && head ? history(all, head) : [])
   const commits = $derived(scope === 'head' ? own : (all ?? []))
-  const plan = $derived(lay(commits, head))
+  const plan = $derived(lay(commits, trunk(commits) ?? head))
   // This branch is complete once every line in it has met its parent.
   const older = $derived(more && (scope === 'all' || plan.edges.some((e) => e.to === commits.length)))
   const keys = $derived(commits.map((c) => (mine.has(c.email) ? keyOf(c.email, account) : 'other')))
   const chosen = $derived(commits[picked])
+  const beside = $derived(width >= 620)
+  const rest = $derived(beside ? 250 : 340) // what the search, the bar and a few commits need
+  const tall = $derived(Math.round(Math.max(130, Math.min(whole - rest, whole * share)))) // of the lower part, without its bar
+  const files = $derived(detail?.files ?? [])
+  const peek = $derived.by((): Of | undefined => {
+    const one = files.find((f) => f.path === file) ?? files[0]
+    return one && { file: one.path, from: one.from, commit: detail!.id }
+  })
   // A filter that would keep everything, or nothing, isn't there.
   const filters = $derived(
     [
@@ -95,7 +140,7 @@
     ].filter((f) => only[f.key] || (f.count && f.count < commits.length)),
   )
 
-  // The current branch has the account's color, the others take turns. None is orange, that means a wrong account.
+  // The main branch has the account's color, the others take turns. None is orange, that means a wrong account.
   const colors = $derived.by(() => {
     const first = account ? read(account.color).hue : hues[0]
     const rest = [160, 300, 215, 92, 350, 264, 125].filter((hue) => hue !== first)
@@ -153,14 +198,15 @@
   // Quotes keep a file name with spaces together.
   const words = $derived((query.toLowerCase().match(/"[^"]+"|\S+/g) ?? []).map((w) => w.replaceAll('"', '')).filter(Boolean))
   const names = $derived(
-    commits.map((c) => `${c.subject}\n${c.name}\n${c.email}\n${c.day}\n${readRefs(c.refs).map((r) => r.name).join('\n')}`.toLowerCase()),
+    commits.map((c) => `${c.subject}\n${c.name}\n${c.email}\n${c.day}\n${readRefs(c.refs).flatMap((r) => [r.name, ...(r.on ?? []).map((far) => `${far}/${r.name}`)]).join('\n')}`.toLowerCase()),
   )
   const bodies = $derived(commits.map((c) => texts[c.id]?.body.toLowerCase() ?? ''))
   // Only a word that looks like a file is searched in file names. Any other word would be in some folder of every commit.
   const isFile = (word: string) => /[./\\]/.test(word)
   const inFile = (c: Commit, word: string) => texts[c.id]?.files.find((f) => `/${f}`.toLowerCase().includes(word.replaceAll('\\', '/')))
-  const seeking = $derived(words.length > 0 || only.mine || only.wrong || only.plain)
+  const seeking = $derived(words.length > 0 || !!trace || only.mine || only.wrong || only.plain)
   const passes = (c: Commit, i: number) =>
+    (!trace || !!trace.at?.has(c.id)) &&
     (!only.mine || keys[i] !== 'other') &&
     (!only.wrong || keys[i] === 'wrong') &&
     (!only.plain || c.parents.length < 2) &&
@@ -170,7 +216,7 @@
   /** Where a match is when the row itself doesn't show it. */
   function why(c: Commit, i: number) {
     const word = hits.has(i) && words.find((w) => !names[i].includes(w) && !c.id.startsWith(w))
-    return word && ((isFile(word) && inFile(c, word)) || excerpt(texts[c.id]?.body ?? '', word))
+    return (word && ((isFile(word) && inFile(c, word)) || excerpt(texts[c.id]?.body ?? '', word))) || trace?.at?.get(c.id)
   }
   const hits = $derived(new Set(found))
   // Next to the scroll bar, one bar per 14px of it. The more of its commits match, the brighter it is.
@@ -195,14 +241,11 @@
   /** `Merge commit '40 letters'` hides the rest of the message. */
   const brief = (subject: string) => subject.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/g, '$1')
 
-  const who = (c: Commit) =>
-    mine.has(c.email) ? (accounts.find((a) => a.email.toLowerCase() === c.email)?.label ?? t('You')) : c.name
-
   let calm: ReturnType<typeof setTimeout>
   function unroll() {
     fresh = true
     clearTimeout(calm)
-    calm = setTimeout(() => (fresh = false), 800)
+    void tick().then(() => (list ? hold(list, () => (calm = setTimeout(() => (fresh = false), 800))) : (fresh = false)))
   }
 
   let asked = 0 // how many commits git handed over so far
@@ -315,7 +358,7 @@
   function reveal() {
     if (!list) return
     const at = sheet.slot[picked] * ROW
-    const room = list.clientHeight - (open && !settled ? covers : 0)
+    const room = list.clientHeight - (open && !settled ? tall : 0)
     if (at > list.scrollTop + ROW && at < list.scrollTop + room - ROW * 2) return
     const to = at - room / 2 + ROW
     const near = Math.abs(to - list.scrollTop) < height * 3 && !prefersReducedMotion.current
@@ -331,7 +374,7 @@
 
   function search(text: string) {
     if (!seeking) start = picked
-    query = text
+    ;[query, marks] = [text, new Set()]
     seekFrom(start)
   }
 
@@ -343,7 +386,7 @@
       if (file) return track(file)
       peeking = false
       if (scope === 'head' && !commits.some((c) => c.id === id)) await show('all')
-      if (seeking) [query, only.mine, only.wrong, only.plain] = ['', false, false, false]
+      if (seeking) [query, trace, only.mine, only.wrong, only.plain] = ['', undefined, false, false, false]
       while (!closed && !commits.some((c) => c.id === id) && more && (await loadOlder()));
       const at = commits.findIndex((c) => c.id === id)
       if (at < 0) return
@@ -353,19 +396,78 @@
     })
   })
 
-  function look({ path, from }: Change) {
-    play.folder(true)
-    peek = { file: path, from, commit: chosen.id }
-    peeking = true
+  function look({ path }: Change) {
+    if (path === file && beside) return
+    if (beside) play.tick(files.findIndex((f) => f.path === path) % 11)
+    else play.folder(true)
+    file = path
+    peeking = !beside
+  }
+  function onfiles(event: KeyboardEvent) {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    const next = by && files[files.findIndex((f) => f.path === peek?.file) + by]
+    if (!next) return
+    event.preventDefault()
+    if (beside) look(next)
+    ;(event.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-file="${CSS.escape(next.path)}"]`)?.focus()
   }
 
-  /** Finds the commits that changed a file. The slash tells the search that `Makefile` is one. */
-  function track(path: string) {
+  /** The line between the two parts goes along with the pointer. */
+  function size(event: PointerEvent) {
+    if (event.button) return
+    const grip = event.currentTarget as HTMLElement
+    const [from, was] = [event.clientY, tall]
+    grip.setPointerCapture(event.pointerId)
+    sizing = true
+    const move = (e: PointerEvent) => (share = Math.max(130, Math.min(whole - rest, was + from - e.clientY)) / whole)
+    const stop = () => {
+      sizing = false
+      localStorage.setItem('panel', `${share}`)
+      grip.removeEventListener('pointermove', move)
+      grip.removeEventListener('lostpointercapture', stop)
+    }
+    grip.addEventListener('pointermove', move)
+    grip.addEventListener('lostpointercapture', stop)
+  }
+  function step(event: KeyboardEvent) {
+    const by = { ArrowUp: 24, ArrowDown: -24 }[event.key]
+    if (!by) return
+    event.preventDefault()
+    share = Math.max(130, Math.min(whole - rest, tall + by)) / whole
+    localStorage.setItem('panel', `${share}`)
+  }
+
+  /** Shows only what git finds. */
+  async function hound(next: NonNullable<typeof trace>, look: () => Promise<[id: string, more: string][]>) {
     peeking = false
-    const name = isFile(path) ? path : `/${path}`
-    search(/\s/.test(name) ? `"${name}"` : name)
+    ;[query, marks] = ['', new Set()]
+    trace = next
+    try {
+      const at = new Map(await look())
+      if (trace !== next) return
+      trace = { ...next, at }
+      await tick()
+      seekFrom((start = 0))
+    } catch (e) {
+      if (trace === next) (trace = undefined), onfail(e, () => hound(next, look))
+    }
+  }
+  /** Finds the commits that changed a file, also under the names it had before. */
+  const track = (file: string, commit?: string) =>
+    hound({ kind: 'file', text: file }, () => api.trail(repo.path, file, commit).then((all) => all.map(([id, name]) => [id, name === file ? '' : t('as {name}', { name })])))
+  /** Finds when a piece of code came, and when it went. */
+  function dig() {
+    const text = query.trim()
+    play.tap()
+    hound({ kind: 'code', text }, () => api.code(repo.path, text).then((all) => all.map(({ id, file, added, removed }) => [id, [added && `+${added}`, removed && `−${removed}`, file].filter(Boolean).join(' ')])))
+  }
+  function quit() {
+    if (trace?.kind === 'code') api.code(repo.path, '').catch(() => {}) // git can stop
+    trace = undefined
+    field?.focus()
   }
 
+  const chips = $derived(filters.filter((f) => only[f.key]))
   function toggle(which: Only) {
     if (!seeking) start = picked
     only[which] = !only[which]
@@ -384,16 +486,70 @@
     return () => clearTimeout(timer)
   })
 
+  // The footer says who signed it. A signature takes a few programs to check, so only of this one and after the same moment.
+  $effect(() => {
+    if (!chosen || signed?.id === chosen.id) return
+    const { id } = chosen
+    const timer = setTimeout(async () => {
+      const by = await api.signed(repo.path, id).catch(() => null)
+      if (chosen?.id === id) signed = { id, by }
+    }, 40)
+    return () => clearTimeout(timer)
+  })
+
+  const seal = $derived.by(() => {
+    if (!chosen || signed?.id !== chosen.id) return
+    const { by } = signed
+    if (!by) return { text: t('Not signed') }
+    const gray = { label: '', color: '#85858f' } // no letter, so it gets a check
+    if (by.state === 'bad') return { text: t("The signature doesn't belong to this commit"), bad: true, wax: gray }
+    if (by.state === 'unknown') return { text: t("Signed with a key this computer can't check"), wax: gray }
+    const signer = accounts.find((a) => a.id === by.account)
+    if (!signer) return { text: t('Signed with a key that is not in PushAs'), wax: gray }
+    if (account && !shares(signer, account)) return { text: t("Signed with {other}'s key, but this repo uses {label}.", { other: signer.label, label: account.label }), bad: true, wax: signer }
+    return { text: t("Signed with {label}'s key", { label: (account ?? signer).label }), wax: account ?? signer }
+  })
+
   function onscroll() {
     const was = today
     top = list!.scrollTop
     if (today !== was) play.roll()
   }
 
-  function press(row: number) {
-    const next = row !== picked || !open
+  const bunch = $derived(marks.size > 1 ? commits.filter((c) => marks.has(c.id)) : [])
+  const many = $derived(bunch.length > 1)
+  // The tray keeps what it says while it goes away.
+  let kept = $state.raw<{ count: number; choices: Choice[] }>({ count: 0, choices: [] })
+  $effect(() => {
+    if (many) kept = { count: bunch.length, choices: offers() }
+  })
+  const offers = () => several(bunch, bunch.some((c) => own.includes(c)))
+  /** All from where it began to this one. */
+  function range(row: number) {
+    if (!marks.size || !commits.some((c) => c.id === anchor)) anchor = chosen.id
+    const begin = commits.findIndex((c) => c.id === anchor)
     pick(row)
-    if (next !== open) slide(next)
+    marks = new Set(commits.slice(Math.min(begin, row), Math.max(begin, row) + 1).map((c) => c.id))
+  }
+
+  function press(event: MouseEvent, row: number) {
+    const { id } = commits[row]
+    if (event.shiftKey) return range(row)
+    if (event.metaKey || event.ctrlKey) {
+      const next = new Set(marks.size ? marks : [chosen.id])
+      const on = !next.has(id)
+      if (on) next.add(id)
+      else next.delete(id)
+      play.flip(on)
+      marks = next
+      anchor = id
+      if (on) picked = row
+      return
+    }
+    marks = new Set()
+    anchor = id
+    pick(row)
+    if (!open) slide(true)
   }
 
   /** The drawer slides over the list, which changes its height only once: resizing it all the way draws the graph again every frame. */
@@ -438,10 +594,13 @@
 
   function onlist(event: KeyboardEvent) {
     const page = Math.floor(height / ROW) - 2
+    if (event.key === 'Escape' && many) return void ((marks = new Set()), event.preventDefault(), event.stopPropagation())
     const by = { ArrowDown: 1, ArrowUp: -1, PageDown: page, PageUp: -page, Home: -Infinity, End: Infinity }[event.key]
     if (!by || !commits.length || !list) return
     event.preventDefault()
-    pick(Math.min(commits.length - 1, Math.max(0, picked + by)))
+    const to = Math.min(commits.length - 1, Math.max(0, picked + by))
+    if (event.shiftKey) range(to)
+    else (marks = new Set()), (anchor = commits[to].id), pick(to)
     const at = sheet.slot[picked] * ROW
     if (at < list.scrollTop + ROW * 2) list.scrollTop = at - ROW * 2
     else if (at > list.scrollTop + height - ROW * 2) list.scrollTop = at - height + ROW * 2
@@ -451,6 +610,9 @@
     if (event.key === 'Escape' && query) {
       event.preventDefault() // clears the search, the next one closes the dialog
       query = ''
+    } else if (trace && !query && /^(Escape|Backspace)$/.test(event.key)) {
+      event.preventDefault()
+      quit()
     } else if (event.key === 'Enter' || (seeking && /^Arrow(Up|Down)$/.test(event.key))) {
       event.preventDefault()
       seek(event.shiftKey || event.key === 'ArrowUp' ? -1 : 1)
@@ -459,7 +621,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (list && !list.offsetParent) return // another tab is in front
-    if ((event.metaKey || event.ctrlKey) && event.key === 'f') {
+    if ((event.metaKey || event.ctrlKey) && letter(event) === 'f') {
       event.preventDefault()
       field?.select()
     }
@@ -495,12 +657,15 @@
   }
 
   const SHOWN = 200
-  /** Five dots: how much of a change was added and how much was removed. */
-  function meter(added: number, removed: number) {
-    const all = added + removed
-    const lit = Math.min(5, all)
-    const more = all ? Math.min(lit - +(removed > 0), Math.max(+(added > 0), Math.round((added / all) * lit))) : 0
-    return Array.from({ length: 5 }, (_, i) => (i < more ? 'more' : i < lit ? 'less' : ''))
+  const total = (what: 'added' | 'removed') => files.reduce((n, f) => n + (f[what] ?? 0), 0)
+
+  const ways = ({ file, commit }: Of): Choice[] => {
+    const back = (before: boolean) => () => onact({ act: 'restore', file, id: commit!, before }, t('{file} is as it was then. You find it under Changes.', { file }))
+    return [
+      { icon: 'blame', label: t('Who wrote each line'), run: () => onblame(file, commit!) },
+      { icon: 'undo', label: t('Get this version back'), run: back(false) },
+      { icon: 'undo', label: t('Get the version before it back'), run: back(true) },
+    ]
   }
 
   async function copy(id: string) {
@@ -512,37 +677,67 @@
   /** The menu of a commit also opens where people expect it. */
   async function menu(event: MouseEvent, row: number) {
     event.preventDefault()
-    pick(row)
+    const all = many && marks.has(commits[row].id)
+    if (!all) (marks = new Set()), pick(row)
     await tick()
-    foot?.querySelector<HTMLElement>('.trigger')?.click()
+    openAt(event, all ? bin : foot)
   }
+  /** The logo of the host a remote is on. A server of your own shows what runs there. */
+  function logoOf(remote: string) {
+    const host = readLink(remotes.find((r) => r.name === remote)?.url ?? '', '')?.host ?? ''
+    return logos[host] ?? logos[`${accounts.find((a) => a.host === host)?.runs}.com`]
+  }
+
+  async function twice(event: MouseEvent, commit: Commit, ref?: Ref) {
+    places = onswitch(commit, ref)
+    await tick()
+    if (places.length) openAt(event, there)
+  }
+  let places = $state.raw<Choice[]>([])
+  let there = $state<HTMLElement>()
   let foot = $state<HTMLElement>()
+  let bin = $state<HTMLElement>()
 </script>
 
 {#snippet marked(text: string)}
   {#each cut(text, words) as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
 {/snippet}
 
-{#snippet change(file: Change, n: number)}
-  {const { path, added, removed } = $derived(file)}
+{#snippet change(one: Change, n: number)}
+  {const { path, added, removed } = $derived(one)}
   <li style:--n={Math.min(n, 12)}>
-    <button title={path} onclick={() => look(file)}>
-      <span class="path"><span>{path.slice(0, path.lastIndexOf('/') + 1)}</span><strong>{path.slice(path.lastIndexOf('/') + 1)}</strong></span>
+    <button class={{ on: beside && path === peek?.file }} data-file={path} aria-current={(beside && path === peek?.file) || undefined} title={one.from ? `${one.from} → ${path}` : path} onclick={() => look(one)}>
+      <span class="path"><strong>{path.slice(path.lastIndexOf('/') + 1)}</strong><span>{path.slice(0, path.lastIndexOf('/') + 1)}</span></span>
       {#if added !== null && removed !== null}
         <span class="lines"><b class="more">+{added}</b><b class="less">−{removed}</b></span>
-        <span class="meter" aria-hidden="true">{#each meter(added, removed) as kind, i (i)}<i class={kind}></i>{/each}</span>
       {/if}
     </button>
   </li>
 {/snippet}
 
+{#snippet diff()}
+  <DiffView path={repo.path} of={peek} stamp={peek?.commit} empty="" more={ways}>
+    {#snippet keys(of)}
+      <Key icon="history" label={t('Find every commit that changed {file}', { file: of.file })} tone="plain" onclick={() => track(of.file, of.commit)} />
+      <Key icon="edit" label={t('Open in your editor')} tone="plain" onclick={() => onedit(of.file)} />
+      {#if !beside}<Key icon="close" label={t('Back to the history')} onclick={() => (play.folder(false), (peeking = false))} />{/if}
+    {/snippet}
+  </DiffView>
+{/snippet}
+
 <svelte:window {onkeydown} />
 
-<div class="history">
+<div class={['history', { sizing }]} bind:clientHeight={whole} style:--tall="{tall}px">
   <header>
     {#if commits.length}
       <div class="find">
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.3" /><path d="M10.3 10.3l3.2 3.2" /></svg>
+        {#if trace}
+          <span class="pill" title={trace.text}><Stroke name={trace.kind === 'code' ? 'edit' : 'history'} size={15} /><span>{trace.kind === 'file' ? trace.text.slice(trace.text.lastIndexOf('/') + 1) : trace.text}</span><button aria-label={t('Show everything again')} title={t('Show everything again')} onclick={quit}><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg></button></span>
+        {/if}
+        {#each chips as { key, label } (key)}
+          <span class={['pill', key]}><i></i><span>{label}</span><button aria-label={t('Without {name}', { name: label })} title={t('Without {name}', { name: label })} onclick={() => toggle(key)}><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg></button></span>
+        {/each}
         <input
           bind:this={field}
           class="field"
@@ -553,40 +748,48 @@
           onkeydown={onfield}
         />
         {#if seeking}
-          <span class="count" role="status">
-            {hunting
+          <span class="count appears" role="status">
+            {trace && !trace.at
+              ? t('Looking…')
+              : hunting
               ? t('{commits} searched', { commits: commitCount(commits.length) })
               : found.length
                 ? t('{done} of {total}', { done: found.indexOf(picked) + 1, total: found.length })
                 : t('No matches')}
           </span>
-          <button class="round" aria-label={t('Previous match')} title={t('Previous match')} disabled={!found.length} onclick={() => seek(-1)}>
+          {#if query.trim()}
+            <button class="round appears" aria-label={t('Find when this came into the code, or went')} title={t('Find when this came into the code, or went')} onclick={dig}><Stroke name="edit" size={14} /></button>
+          {/if}
+          <button class="round appears" aria-label={t('Previous match')} title={t('Previous match')} disabled={!found.length} onclick={() => seek(-1)}>
             <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 7.75L6 4.25l3.5 3.5" /></svg>
           </button>
-          <button class="round" aria-label={t('Next match')} title={t('Next match')} disabled={!found.length} onclick={() => seek(1)}>
+          <button class="round appears" aria-label={t('Next match')} title={t('Next match')} disabled={!found.length} onclick={() => seek(1)}>
             <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.25L6 7.75l3.5-3.5" /></svg>
           </button>
+          {#if older || hunting}
+            {const label = $derived(hunting ? t('Stop') : t('Search older commits'))}
+            <button class="round hunt" aria-label={label} title={label} onclick={hunt}><Stroke name={hunting ? 'close' : 'history'} size={14} /></button>
+          {/if}
         {/if}
       </div>
-      <div class="options">
-        {#if own.length && own.length < all!.length}
-          <Segments
-            label={t('Branches shown')}
-            options={[
-              { name: t('All branches'), value: 'all' },
-              { name: t('This branch'), value: 'head' },
-            ]}
-            value={scope}
-            onpick={show}
-          />
-        {/if}
-        {#each filters as { key, label, count } (key)}
-          <button class={['button chip', key]} aria-pressed={only[key]} onclick={() => toggle(key)}>{label}{#if key === 'wrong'}<span>{count}</span>{/if}</button>
-        {/each}
-        {#if seeking && (older || hunting)}
-          <button class="button chip hunt" onclick={hunt}>{hunting ? t('Stop') : t('Search older commits')}</button>
-        {/if}
-      </div>
+      {#if own.length && own.length < all!.length}
+        <Segments
+          label={t('Branches shown')}
+          options={[
+            { name: t('All branches'), value: 'all' },
+            { name: t('This branch'), value: 'head' },
+          ]}
+          value={scope}
+          onpick={show}
+        />
+      {/if}
+      {#if filters.length}
+        <Picker options={filters.map((f) => ({ value: f.key, label: f.label, note: f.key === 'wrong' ? `${f.count}` : '' }))} value="" label={t('Show only some commits')} wide={230} onpick={(key) => toggle(key as Only)}>
+          {#snippet mark(option)}<i class={['lamp', { on: only[option.value as Only] }]}></i>{/snippet}
+          <span class={['how filter', { lit: chips.length }]} title={t('Show only some commits')}><Stroke name="filter" size={19} /></span>
+        </Picker>
+      {/if}
+      <Key icon="tidy" label={t('Tidy up commits')} disabled={!ontidy} onclick={() => (play.tap(), ontidy?.())} />
       {#if fixable?.ids.length}
         <button class="button main" disabled={fixing} onclick={fix}>
           {fixing ? t('Fixing…') : t('Fix {commits}', { commits: commitCount(fixable.ids.length) })}
@@ -611,6 +814,7 @@
         class="list"
         role="listbox"
         tabindex="0"
+        aria-multiselectable="true"
         aria-label={t('History of {name}', { name: repo.name })}
         aria-activedescendant="commit-{picked}"
         {onscroll}
@@ -652,27 +856,31 @@
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
             <div
               id="commit-{i}"
-              class={['row', { hit: hits.has(i), wrong: keys[i] === 'wrong', merge: commit.parents.length > 1 }]}
+              class={['row', { hit: hits.has(i), wrong: keys[i] === 'wrong', merge: commit.parents.length > 1, marked: many && marks.has(commit.id) }]}
               role="option"
-              aria-selected={i === picked}
+              aria-selected={i === picked || (many && marks.has(commit.id))}
               style:top="{slot * ROW}px"
               style:--n={slot - first}
               style:--color={colors(plan.branches[i])}
               onpointermove={() => (hot = plan.branches[i])}
-              onclick={() => press(i)}
+              onclick={(e) => press(e, i)}
               oncontextmenu={(e) => menu(e, i)}
+              ondblclick={(e) => e.metaKey || e.ctrlKey || e.shiftKey || twice(e, commit)}
             >
               {#each refs.slice(0, 2) as ref (ref.kind + ref.name)}
-                <b class={[ref.kind, { current: ref.kind === 'branch' && commit.id === head }]} title={ref.name}>{ref.name}</b>
+                {const goes = $derived(ref.kind === 'branch' || ref.kind === 'remote')}
+                <!-- The menu has it too. -->
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <b class={[ref.kind, { current: ref.kind === 'branch' && commit.id === head }]} title={[ref.name, ref.on && t('{names} is at the same commit', { names: ref.on.map((far) => `${far}/${ref.name}`).join(', ') }), goes && t('Double click to switch to it')].filter(Boolean).join('\n')} ondblclick={(e) => goes && (e.stopPropagation(), twice(e, commit, ref))}>{#if ref.on}<span>{ref.name}</span><i>{#each ref.on as far (far)}{const logo = $derived(logoOf(far))}{#if logo}<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d={logo.path} /></svg>{:else}<Stroke name="remote" size={12} />{/if}{/each}</i>{:else}{ref.name}{/if}</b>
               {/each}
               {#if refs.length > 2}<b title={refs.map((r) => r.name).join('\n')}>+{refs.length - 2}</b>{/if}
-              <span class="subject">{@render marked(brief(commit.subject))}{#if words.length && why(commit, i)}<span class="reason">{@render marked(why(commit, i) || '')}</span>{/if}</span>
-              <span class={['who', { me: keys[i] !== 'other' }]} style:--dot={tone(keys[i], accounts)}>{@render marked(who(commit))}</span>
+              <span class="subject">{@render marked(brief(commit.subject))}{#if (words.length || trace) && why(commit, i)}<span class="reason">{@render marked(why(commit, i) || '')}</span>{/if}</span>
+              <span class={['who', { me: keys[i] !== 'other' }]} style:--dot={tone(keys[i], accounts)}>{@render marked(whose(commit, mine, accounts))}</span>
               <time>{commit.day === sheet.days[slot] ? commit.time : short(commit.day)}</time>
             </div>
           {/each}
         </div>
-        {#if older}<p class="end">{t('Reading older commits…')}</p>{/if}
+        {#if older}<p class="end">{t('Reading older commits…')}</p>{:else if onolder && !seeking}<p class="end short">{t('This clone has only the newest commits.')} <button class="button" onclick={onolder}>{t('Get the older ones')}</button></p>{/if}
       </div>
 
       {#if today}
@@ -684,61 +892,75 @@
     </div>
   {/if}
 
-  {#if chosen}
-    <div class={['drawer', { open, settled }]} inert={!open}>
-      <div class="sheet" bind:clientHeight={covers} ontransitionend={settle}>
-        {#if detail}
-          {#key detail.id}
-            <div class={['inside', { bare: !detail.body }]}>
-              <div class={['body', { none: !detail.body }]}>{#if detail.body}{@render marked(detail.body)}{:else}{t('No description')}{/if}</div>
-              {#if detail.files.length}
-                <ul>
-                  {#each detail.files.slice(0, SHOWN) as file, n (file.path)}
-                    {@render change(file, n)}
-                  {/each}
-                  {#if detail.files.length > SHOWN}<li class="rest">{t('{n} more', { n: detail.files.length - SHOWN })}</li>{/if}
-                </ul>
-              {/if}
-            </div>
-          {/key}
-        {/if}
-      </div>
-    </div>
-  {/if}
-
+  <div class={['deck', { open, settled }]}>
+    <div class="slab" ontransitionend={settle}>
+  <span bind:this={there}><Menu choices={places} label={t('No branch ends at this commit.')} unseen /></span>
   <footer bind:this={foot}>
     {#if chosen}
-      <button class={['round', { open }]} aria-expanded={open} aria-label={t('Description and files')} title={t('Description and files')} onclick={() => (play.tap(), slide(!open))}>
+      {#if open}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div class="grip" role="separator" aria-orientation="horizontal" aria-label={t('More room above or below')} aria-valuenow={Math.round((tall / (whole || 1)) * 100)} tabindex="0" title={t('Drag for more room')} onpointerdown={size} onkeydown={step} ondblclick={() => ((share = 0.5), localStorage.removeItem('panel'))}><i></i></div>
+      {/if}
+      <button class={['round', { open }]} aria-expanded={open} aria-label={t('What changed in it')} title={open ? t('Close') : t('What changed in it')} onclick={() => (play.tap(), slide(!open))}>
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 7.75L6 4.25l3.5 3.5" /></svg>
       </button>
       {#key chosen.id}
         <div class="chosen">
           <strong>{brief(chosen.subject)}</strong>
-          <span>{chosen.name} &lt;{chosen.email}&gt; · {short(chosen.day)} {chosen.time}</span>
-          {#if keys[picked] === 'wrong' && account}
-            <span class="bad">{t('Made as {email}, but this repo uses {label}.', { email: chosen.email, label: account.label })}
-              {#if fixable && !fixable.ids.includes(chosen.id)}{t("It's already pushed, so it stays.")}{/if}</span>
-          {/if}
+          <span class="about">
+            <span>{chosen.name} &lt;{chosen.email}&gt; · {short(chosen.day)} {chosen.time}</span>
+            {#if keys[picked] === 'wrong' && account}
+              <span class="bad">{t('Made as {email}, but this repo uses {label}.', { email: chosen.email, label: account.label })}
+                {#if fixable && !fixable.ids.includes(chosen.id)}{t("It's already pushed, so it stays.")}{/if}</span>
+            {:else if seal}
+              <span class={['by', { bad: seal.bad }]} title={seal.text}>{seal.text}</span>
+            {:else}
+              <span>&nbsp;</span>
+            {/if}
+          </span>
         </div>
       {/key}
+      {#if seal?.wax}{#key chosen.id}<span class="wax" title={seal.text}><Seal {...seal.wax} size={34} /></span>{/key}{/if}
       <button class="button id" title={t('Copy the commit ID')} aria-label={t('Copy the commit ID')} onclick={() => copy(chosen.id)}>
         {#key copied}<span class="swap">{copied ? t('Copied') : chosen.id.slice(0, 7)}</span>{/key}
       </button>
       <Menu choices={choices(chosen, own.some((c) => c.id === chosen.id))} label={t('What to do with this commit')} key />
     {/if}
+    <!-- What you do with all that are chosen. It comes up over the one below. -->
+    <div class={['tray', { up: many }]} inert={!many} bind:this={bin}>
+      <span class="screen" role="status" aria-label={commitCount(kept.count)}>{#each `${kept.count}` as digit, i (i)}<Letter label={digit} color="var(--lamp)" size={16} />{/each}</span>
+      <span class="count">{commitCount(kept.count).replace(/[\d,]+ ?/, '')}</span>
+      {#each kept.choices as { icon, label, run } (label)}<button class="button do" title={label} onclick={run}><Stroke name={icon} size={18} /><span>{label}</span></button>{/each}
+      <span class="spot"><Menu choices={kept.choices} label={t('What to do with them')} unseen /></span>
+      <Key icon="close" label={t('Choose only one')} tone="plain" onclick={() => ((marks = new Set()), list?.focus())} />
+    </div>
   </footer>
-
-  <div class={['peek', { peeking }]} inert={!peeking}>
-    {#if peek}
-      <DiffView path={repo.path} of={peek} stamp={peek.commit} empty="">
-        {#snippet keys(of)}
-          <Key icon="history" label={t('Find every commit that changed {file}', { file: of.file })} tone="plain" onclick={() => track(of.file)} />
-          <Key icon="edit" label={t('Open in your editor')} tone="plain" onclick={() => onedit(of.file)} />
-          <Key icon="close" label={t('Back to the history')} onclick={() => (play.folder(false), (peeking = false))} />
-        {/snippet}
-      </DiffView>
-    {/if}
+      <div class={['sheet', { beside }]} inert={!open}>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="info" onkeydown={onfiles}>
+          {#if detail}
+            {#key detail.id}
+              {const long = $derived(detail.body.length > 360 || detail.body.split('\n').length > 7)}
+              {#if detail.body}
+                <div class={['body', { folded: long && unfolded !== detail.id }]}>{@render marked(detail.body)}</div>
+                {#if long && unfolded !== detail.id}<button class="unfold" onclick={() => (play.tap(), (unfolded = detail!.id))}>{t('All of it')}</button>{/if}
+              {/if}
+              <p class="sum">{#if files.length}<span>{fileCount(files.length)}</span><b class="more">+{total('added')}</b><b class="less">−{total('removed')}</b>{:else}{t('No file changed in it')}{/if}</p>
+              <ul>
+                {#each files.slice(0, SHOWN) as one, n (one.path)}
+                  {@render change(one, n)}
+                {/each}
+                {#if files.length > SHOWN}<li class="rest">{t('{n} more', { n: files.length - SHOWN })}</li>{/if}
+              </ul>
+            {/key}
+          {/if}
+        </div>
+        {#if beside && open}<div class="code">{@render diff()}</div>{/if}
+      </div>
+    </div>
   </div>
+
+  {#if !beside}<div class={['peek', { peeking }]} inert={!peeking}>{#if peek}{@render diff()}{/if}</div>{/if}
 </div>
 
 <style>
@@ -783,59 +1005,33 @@
     color: var(--quiet);
   }
 
-  /* Under the search, so nothing moves when the search says something. */
-  .options {
-    display: flex;
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-    order: 1;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .options > :global(.group) {
-    margin-right: 6px;
-  }
-
-  .options:empty {
-    display: none;
-  }
-
-  .chip {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    transition: transform 140ms var(--ease-out), background-color 180ms ease, box-shadow 140ms ease, color 180ms ease;
-  }
-
-  .chip.wrong::before {
-    content: '';
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--alert);
-    box-shadow: var(--led), 0 0 7px var(--alert);
-  }
-
   .hunt {
     animation: show 240ms ease;
   }
 
-  .chip span {
-    color: var(--quiet);
-    font-size: 13px;
+  .filter {
+    width: 36px;
+    border-radius: 11px;
+    color: var(--ink);
   }
 
-  /* A key that stays down, like the view you are in on the dock. */
-  .chip[aria-pressed='true'],
-  .chip[aria-pressed='true']:hover {
-    background: var(--well);
-    box-shadow: var(--pressed);
-    color: var(--lamp);
+  .filter::after {
+    top: 5px;
+    right: 5px;
   }
 
-  .chip[aria-pressed='true'] span {
-    color: inherit;
+  .lamp {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ring);
+    opacity: 0.5;
+  }
+
+  .lamp.on {
+    background: var(--bead), var(--lamp);
+    box-shadow: 0 0 7px var(--lamp);
+    opacity: 1;
   }
 
   .find {
@@ -850,13 +1046,67 @@
   }
 
   .find:has(input:focus-visible) {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--lamp);
   }
 
   .find > svg {
     flex-shrink: 0;
     margin: 0 -4px 0 12px;
     color: var(--quiet);
+  }
+
+  /* What git looks for, as a token in the field. */
+  .pill {
+    display: flex;
+    flex-shrink: 0;
+    gap: 6px;
+    align-items: center;
+    max-width: 55%;
+    height: 24px;
+    margin-left: 10px;
+    padding: 0 3px 0 8px;
+    border-radius: 999px;
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
+    font-size: 13px;
+    font-weight: 500;
+    animation: show 180ms ease;
+  }
+
+  .pill > i {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bead), var(--lamp);
+  }
+
+  .pill.wrong > i {
+    background: var(--bead), var(--alert);
+  }
+
+  .pill > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pill button {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--quiet);
+  }
+
+  .pill button:hover {
+    background: var(--well);
+    color: var(--ink);
   }
 
   .field {
@@ -989,6 +1239,10 @@
     background: color-mix(in srgb, var(--ink) 6%, transparent);
   }
 
+  .marked {
+    background: linear-gradient(90deg, transparent var(--gutter), color-mix(in oklab, var(--lamp) 20%, transparent) calc(var(--gutter) + 60px));
+  }
+
   h3,
   .now {
     align-items: flex-end;
@@ -1094,6 +1348,38 @@
     white-space: nowrap;
   }
 
+  /* With the remotes that have it at the same commit. */
+  b:has(> i) {
+    display: inline-flex;
+    max-width: 240px;
+    padding-right: 7px;
+  }
+
+  b > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  b > i {
+    display: flex;
+    flex-shrink: 0;
+    gap: 3px;
+    align-items: center;
+    margin-left: 7px;
+    padding-left: 6px;
+    border-left: 1px solid color-mix(in srgb, currentColor 34%, transparent);
+    font-style: normal;
+  }
+
+  .all b svg {
+    position: static;
+  }
+
+  b > i > svg path {
+    fill: currentColor;
+    stroke: none;
+  }
+
   .current,
   .head {
     background: var(--color);
@@ -1170,7 +1456,7 @@
   }
 
   /* Pointing at a commit lights up its branch. */
-  .dim path:not(.lit) {
+  .dim .all > svg path:not(.lit) {
     opacity: 0.25;
   }
 
@@ -1183,7 +1469,7 @@
     opacity: 0.3;
   }
 
-  .seeking path {
+  .seeking .all > svg path {
     opacity: 0.35;
   }
 
@@ -1206,41 +1492,48 @@
     text-align: center;
   }
 
+  .short {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: center;
+    justify-content: center;
+    color: var(--quiet);
+  }
+
   .reason {
     margin-left: 10px;
     color: var(--quiet);
     font-size: 13px;
   }
 
-  /* Slides up from behind the footer. */
-  .drawer {
-    --height: min(208px, 30vh);
+  /* What changed in the chosen commit. It slides up over the list, with its bar on top. */
+  .deck {
+    --bar: 62px;
     position: relative;
     flex-shrink: 0;
+    height: var(--bar);
   }
 
   .settled {
-    height: var(--height);
+    height: calc(var(--bar) + var(--tall));
   }
 
-  .sheet {
+  .slab {
     position: absolute;
     inset: auto 0 0;
-    height: var(--height);
+    height: calc(var(--bar) + var(--tall));
     background: var(--card);
-    transform: translateY(100%);
-    visibility: hidden;
-    transition: transform 240ms var(--ease-out), visibility 0s 240ms;
-  }
-
-  .open .sheet {
-    transform: none;
-    visibility: visible;
+    transform: translateY(var(--tall));
     transition: transform 240ms var(--ease-out);
   }
 
+  .open .slab {
+    transform: none;
+  }
+
   /* The round corners of the list, on the way up. */
-  .sheet::before {
+  .slab::before {
     content: '';
     position: absolute;
     inset: -16px 0 100%;
@@ -1250,24 +1543,37 @@
     pointer-events: none;
   }
 
-  .inside {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    height: 100%;
-    padding: 14px 0 0 2px;
-    gap: 20px;
+  .sheet {
+    height: var(--tall);
+    visibility: hidden;
+    transition: visibility 0s 240ms;
   }
 
-  /* Without a description the files get its room. */
-  .bare {
-    grid-template-columns: auto minmax(0, 1fr);
+  .open .sheet {
+    visibility: visible;
+    transition: none;
+  }
+
+  .beside {
+    display: grid;
+    grid-template: minmax(0, 1fr) / clamp(210px, 34%, 340px) minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .info {
+    height: 100%;
+    padding: 4px 4px 6px 0;
+    overflow: hidden auto;
+  }
+
+  .code {
+    min-width: 0;
+    min-height: 0;
   }
 
   .body {
-    padding-right: 10px;
-    overflow: hidden auto;
-    line-height: 1.6;
+    padding: 0 6px 0 4px;
+    line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     user-select: text;
@@ -1275,35 +1581,81 @@
     animation: rise 200ms var(--ease-out);
   }
 
-  .none {
-    color: var(--quiet);
+  .folded {
+    max-height: 131px;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(#000 78%, transparent);
+    mask-image: linear-gradient(#000 78%, transparent);
   }
 
-  .inside ul {
+  .unfold {
+    padding: 2px 4px;
+    border: 0;
+    background: none;
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .unfold:hover {
+    color: var(--ink);
+  }
+
+  .sum {
+    display: flex;
+    gap: 9px;
+    padding: 0 4px 5px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :is(.body, .unfold) + .sum {
+    padding-top: 11px;
+  }
+
+  .sum .more,
+  .lines .more {
+    color: light-dark(#12804f, #4fd69c);
+  }
+
+  .sum .less,
+  .lines .less {
+    color: light-dark(#b3264a, #ff8ba5);
+  }
+
+  ul {
     margin: 0;
-    padding: 0 6px 0 0;
-    overflow: hidden auto;
+    padding: 0;
     list-style: none;
   }
 
-  .inside li {
+  li {
     animation: rise 200ms var(--ease-out) calc(var(--n) * 6ms) backwards;
   }
 
-  .inside li button {
+  li button {
     display: flex;
-    gap: 10px;
+    gap: 9px;
     align-items: center;
     width: 100%;
-    padding: 4px 10px;
+    height: 32px;
+    padding: 0 9px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 9px;
+    outline-offset: -2px;
     background: none;
     text-align: left;
   }
 
-  .inside li button:hover {
+  li button:hover {
     background: var(--hover);
+  }
+
+  li .on,
+  li .on:hover {
+    background: linear-gradient(90deg, color-mix(in oklab, var(--lamp) 26%, transparent), color-mix(in oklab, var(--lamp) 9%, transparent) 80%);
   }
 
   .rest {
@@ -1312,10 +1664,42 @@
     font-size: 13px;
   }
 
+  /* Between the two parts. Pull it up or down. */
+  .grip {
+    position: absolute;
+    inset: -2px 0 auto;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    height: 13px;
+    cursor: row-resize;
+    touch-action: none;
+  }
+
+  .grip i {
+    width: 44px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+    transition: background-color 140ms ease;
+  }
+
+  .grip:hover i,
+  .sizing .grip i {
+    background: var(--lamp);
+  }
+
+  .sizing {
+    cursor: row-resize;
+  }
+
   /* A long folder gives way, the file name stays. */
   .path {
     display: flex;
     flex: 1;
+    gap: 7px;
+    align-items: baseline;
     min-width: 0;
     white-space: nowrap;
   }
@@ -1326,8 +1710,9 @@
   }
 
   .path span {
-    flex: 0 9999 auto;
+    flex: 1 9 0;
     color: var(--quiet);
+    font-size: 12.5px;
   }
 
   .path strong {
@@ -1335,7 +1720,7 @@
     font-weight: 500;
   }
 
-  .inside b {
+  .info b {
     max-width: none;
     padding: 0;
     border-radius: 0;
@@ -1348,35 +1733,6 @@
     gap: 7px;
   }
 
-  .lines .more {
-    color: light-dark(#1a7f4b, #5fd39a);
-  }
-
-  .lines .less {
-    color: light-dark(#b0386f, #f08cb8);
-  }
-
-  .meter {
-    display: flex;
-    gap: 3px;
-  }
-
-  .meter i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--unlit);
-    box-shadow: var(--led);
-  }
-
-  .meter .more {
-    background: light-dark(#23a363, #4cc98a);
-  }
-
-  .meter .less {
-    background: light-dark(#d9508f, #ee7fb0);
-  }
-
   footer .round svg {
     transition: transform 240ms var(--ease-out);
   }
@@ -1386,13 +1742,72 @@
   }
 
   footer {
-    position: relative; /* over the drawer */
+    position: relative;
     display: flex;
-    gap: 10px;
+    gap: 11px;
     align-items: center;
-    min-height: 73px; /* three lines, so it is as tall for every commit */
-    padding: 12px 2px 2px;
-    background: var(--card);
+    height: var(--bar);
+    padding: 9px 2px 0;
+  }
+
+  .tray {
+    position: absolute;
+    inset: 8px 0 3px;
+    z-index: 2;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 0 9px 0 12px;
+    border-radius: 16px;
+    background: var(--card) var(--sheen);
+    box-shadow: var(--key);
+    opacity: 0;
+    transform: scale(0.97);
+    visibility: hidden;
+    transition: opacity 140ms ease, transform 200ms var(--ease-out), visibility 0s 200ms;
+  }
+
+  .up {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition: opacity 140ms ease, transform 220ms var(--ease-out);
+  }
+
+  .tray .screen {
+    display: flex;
+    gap: 2px;
+    padding: 7px 8px;
+  }
+
+  .tray .count {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .do {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    height: 36px;
+    border-radius: 11px;
+  }
+
+  /* With words for all five, the last ones would be outside of the window. */
+  .do:nth-of-type(n + 3) span {
+    display: none;
+  }
+
+  .spot {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .spot :global(.list) {
+    pointer-events: auto;
   }
 
   .chosen {
@@ -1419,8 +1834,30 @@
     font-size: 13px;
   }
 
+  .about {
+    display: flex;
+    gap: 10px;
+  }
+
+  .about > span {
+    flex: 0 1 auto;
+    min-width: 60px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .chosen .bad {
     color: var(--alert-text);
+  }
+
+  .by,
+  .wax {
+    animation: rise 240ms var(--ease-out);
+  }
+
+  .wax {
+    flex-shrink: 0;
+    rotate: -8deg;
   }
 
   .id {
@@ -1501,32 +1938,30 @@
       max-width: 84px;
     }
 
+    b:has(> i) {
+      max-width: 104px;
+    }
+
     .row b:nth-of-type(n + 2) {
       display: none;
     }
 
-    .options {
-      flex: 1;
-      flex-wrap: nowrap;
-      order: 0;
-      min-width: 0;
-      padding: 4px 28px 6px 2px;
-      margin-block: -4px -6px;
-      overflow-x: auto;
-      -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
-      mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent);
-    }
-
-    .options::-webkit-scrollbar {
-      display: none;
-    }
-
-    .options > :global(*) {
-      flex-shrink: 0;
-    }
-
+    /* The search with its keys, then the rest. */
     .find {
-      flex: 1 0 100%;
+      flex: 1 1 200px;
+    }
+
+    header > :global(.group) {
+      flex: 1;
+      order: 1;
+    }
+
+    header > .button {
+      order: 1;
+    }
+
+    .do span {
+      display: none;
     }
 
     /* Its ID is in the menu too. */
@@ -1534,38 +1969,13 @@
       display: none;
     }
 
-    .chosen .bad {
-      white-space: normal;
+    .deck {
+      --bar: 76px;
     }
 
-    footer {
-      min-height: 92px;
-    }
-
-    /* The files go below the description, in one scroller. */
-    .drawer {
-      --height: min(230px, 30vh);
-    }
-
-    .inside {
-      display: block;
-      overflow: hidden auto;
-    }
-
-    .body {
-      margin-bottom: 12px;
-      overflow: visible;
-    }
-
-    .inside ul {
-      margin-left: -10px;
-    }
-  }
-
-  /* In a low window at least the chosen commit stays in sight over it. */
-  @media (max-height: 620px) {
-    .drawer {
-      --height: 19vh;
+    .about {
+      display: grid;
+      gap: 0;
     }
   }
 
@@ -1574,15 +1984,18 @@
     .row,
     h3,
     .now,
+    .slab,
     .sheet,
-    .open .sheet,
+    .tray,
     footer .round svg {
       transition: none;
     }
 
     .body,
-    .inside li,
+    li,
     .chosen,
+    .by,
+    .wax,
     .ping,
     .halo {
       animation: none;

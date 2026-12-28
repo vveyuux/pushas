@@ -1,7 +1,7 @@
 <script lang="ts">
   import { prefersReducedMotion, Tween } from 'svelte/motion'
   import type { Record } from './records'
-  import { music } from './sound.svelte'
+  import { music, SLOW } from './sound.svelte'
 
   /** A record, with the arm of its player if it is on one. The light on it stays where it is, only the label turns. */
   let { size, record, on, arm = false, held = false }: { size: number; record: Record; on: boolean; arm?: boolean; held?: boolean } = $props()
@@ -9,7 +9,7 @@
   const label = $derived(Math.round((size * 0.47) / 2) * 2)
 
   // It gets up to speed and slows down, as long as its sound does.
-  const speed = new Tween(0, { duration: 500 })
+  const speed = new Tween(0, { duration: SLOW * 1000 })
   $effect(() => void speed.set(on && music.on ? 1 : 0))
   let motion: Animation
   function turning(node: Element) {
@@ -79,7 +79,7 @@
     stroke-width: 1.8;
     transform-origin: 68.75% 18.75%; /* the pin it turns on */
     transform: rotate(-14deg);
-    transition: transform 420ms var(--ease-out);
+    transition: transform 280ms var(--ease-out);
   }
 
   .on .reach {

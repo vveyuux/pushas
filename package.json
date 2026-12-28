@@ -1,13 +1,14 @@
 {
   "name": "pushas",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "node --experimental-strip-types --test src/*.test.mjs",
+    "screens": "node --experimental-strip-types screens/run.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {

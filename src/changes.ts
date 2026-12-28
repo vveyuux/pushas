@@ -1,10 +1,73 @@
 import type { Language } from './i18n.svelte'
 
 type Line = Record<Language, string>
-export type Version = { version: string; day: string; new?: Line[]; better?: Line[]; fixed?: Line[] }
+/** `brief` is the one thing to tell when it opens for the first time. */
+export type Version = { version: string; day: string; brief?: Line; new?: Line[]; better?: Line[]; fixed?: Line[] }
 
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
+  {
+    version: '0.8.0',
+    day: '2026-12-28',
+    brief: { en: 'Repos open in tabs. Sign your commits, tidy them up before you push, and find anything with one shortcut.', th: 'เปิด repo เป็นแท็บได้ เซ็น commit ได้ จัด commit ก่อน push ได้ และหาทุกอย่างได้ด้วยคีย์ลัดเดียว' },
+    new: [
+      { en: 'Open many repos at once, each in its own tab. Branches are on the left, and in History the commit you choose is below the others, with its files and lines. Drag the line between them for more room.', th: 'เปิดหลาย repo พร้อมกันได้ แต่ละตัวเป็นแท็บของตัวเอง branch อยู่ทางซ้าย และใน History commit ที่เลือกจะอยู่ใต้รายการ พร้อมไฟล์และบรรทัดที่แก้ ลากเส้นตรงกลางเพื่อปรับขนาดได้' },
+      { en: 'Sign your commits. Click an account, press Signature and turn it on: every commit of that account gets a signature made with the SSH key it already has, or with your GPG key. PushAs tries the key first and helps your host to know it.', th: 'เซ็น commit ได้แล้ว กดที่ account แล้วกดลายเซ็น เปิดสวิตช์ แล้วทุก commit ของ account นั้นจะมีลายเซ็นจาก SSH key เดิมที่ใช้อยู่ หรือจะใช้ GPG key ของคุณก็ได้ PushAs จะลองเซ็นให้ดูก่อน และพาไปบอก host ให้รู้จัก key' },
+      { en: 'See who signed a commit: a seal in History says whose key it is, and if it is the key of another account. The box you commit in shows the seal your commit will get.', th: 'ดูได้ว่าใครเซ็น commit ไหน ใน History มีตราบอกว่าเป็น key ของใคร และถ้าเป็น key ของ account อื่นก็จะเตือน ส่วนช่อง commit มีตราบอกว่า commit นี้จะเซ็นด้วย key ของใคร' },
+      { en: 'If git signs the commits of a repo with the key of another account, PushAs tells you and shows the way out.', th: 'ถ้า git เซ็น commit ของ repo ไหนด้วย key ของ account อื่น PushAs จะเตือนและพาไปแก้' },
+      { en: 'Tidy up commits before you push. In History each one becomes a card: drag it to another place, put two in one, change a message, or leave one out. Undo brings back how it was.', th: 'จัด commit ก่อน push ได้ ใน History แต่ละอันจะเป็นการ์ด ลากสลับที่ รวมสองอันเป็นอันเดียว แก้ข้อความ หรือตัดออกก็ได้ เปลี่ยนใจก็กดเอากลับมาได้' },
+      { en: 'Merge the way you want: fast-forward, with a merge commit, or squashed into one. You see how both lines end up before you do it, and Undo takes it back.', th: 'เลือกได้ว่าจะ merge แบบไหน ทั้ง fast-forward, merge commit หรือ squash เป็นอันเดียว เห็นก่อนว่ารวมแล้วเป็นยังไง และกดเอากลับมาได้' },
+      { en: 'Add what you forgot to an older commit. The commits that changed the same files are on top of the list, and your other files stay as they are.', th: 'ลืมอะไรไว้ก็ใส่เพิ่มใน commit เก่าได้ อันที่แก้ไฟล์เดียวกันจะอยู่บนสุดให้เลือก และไฟล์อื่นของคุณไม่ถูกแตะ' },
+      { en: 'Force push, for after you tidied up what was pushed already. You see every commit that would go away on the host and say that you know. If somebody pushed in the meantime, it stops.', th: 'Force push ได้ ไว้ใช้หลังจัด commit ที่ push ไปแล้ว จะเห็นก่อนว่า commit ไหนบน host จะหายไป และต้องกดว่ารู้แล้ว ถ้าระหว่างนั้นมีคน push เพิ่มก็จะหยุดให้' },
+      { en: 'Stage, unstage or discard single lines: click their numbers or drag over them. Choose many files with Ctrl, Cmd or Shift, and stage or stash just those. A right click puts a file, a folder or a kind of file in .gitignore.', th: 'Stage, unstage หรือทิ้งทีละบรรทัดได้ กดที่เลขบรรทัดหรือลากคลุม เลือกหลายไฟล์ด้วย Ctrl, Cmd หรือ Shift แล้ว stage หรือ stash เฉพาะพวกนั้นก็ได้ คลิกขวาเพื่อใส่ไฟล์, folder หรือไฟล์นามสกุลนั้นใน .gitignore ได้ด้วย' },
+      { en: 'See who wrote each line and why, and how the file was before that. Search inside the code for the commit where something came in or went out, and get an old version of one file back.', th: 'ดูได้ว่าใครเขียนแต่ละบรรทัด เขียนเพราะอะไร และก่อนหน้านั้นไฟล์เป็นยังไง ค้นในตัวโค้ดได้ว่าอะไรเข้ามาหรือหายไปใน commit ไหน และเอาไฟล์เวอร์ชันเก่ากลับมาทีละไฟล์ได้' },
+      { en: 'See all files of a commit, a branch or a tag without switching to it. Find one by name, read or copy it, or get that version back.', th: 'ดูไฟล์ทั้งหมดของ commit, branch หรือ tag ได้โดยไม่ต้อง switch ไป ค้นชื่อ อ่าน copy หรือเอาเวอร์ชันนั้นกลับมาก็ได้' },
+      { en: 'A reset asks what becomes of the changes: soft, mixed or hard, with a picture of where they end up. Undo brings all of it back, also what was in no commit yet.', th: 'ตอน reset เลือกได้ว่าจะเอา soft, mixed หรือ hard พร้อมภาพให้เห็นว่าที่แก้ไว้จะไปอยู่ตรงไหน กดเอากลับมาได้ครบ แม้แต่ที่ยังไม่ได้ commit' },
+      { en: 'Find what broke it, with git bisect. Say which commit still worked, and PushAs takes you to one halfway, again and again, until only the one that broke it is left.', th: 'หาตัวที่ทำพังได้ด้วย git bisect บอกว่า commit ไหนยังใช้ได้ แล้ว PushAs จะพาไปลองตรงกลางไปเรื่อยๆ จนเหลืออันเดียวที่ทำพัง' },
+      { en: 'Get lost commits back. Where you were lists every place a repo was at, also after a reset or a deleted branch.', th: 'เอา commit ที่หายกลับมาได้ หน้า “ที่ที่เคยอยู่” มีทุกจุดที่ repo เคยไป ถึงจะ reset หรือลบ branch ไปแล้วก็ยังอยู่' },
+      { en: 'Compare two branches or two commits, and cherry-pick many commits in one go.', th: 'เทียบสอง branch หรือสอง commit ได้ และ cherry-pick หลาย commit ทีเดียวได้' },
+      { en: 'Worktrees: open another branch in a folder next to this one and work on both. Submodules are in the window of their repo too, with a button that gets their files.', th: 'ใช้ worktree ได้ เปิดอีก branch ใน folder ข้างกันแล้วทำงานสองอันพร้อมกัน ส่วน submodule ก็อยู่ในหน้าต่างของ repo แล้ว พร้อมปุ่มโหลดไฟล์มา' },
+      { en: 'Clone a big repo without its old files, or only the newest commit, and keep only the folders you work in on this computer.', th: 'Clone repo ใหญ่แบบไม่เอาไฟล์เก่า หรือเอาแค่ commit ล่าสุดก็ได้ และเลือกเก็บในเครื่องเฉพาะ folder ที่ทำอยู่ได้' },
+      { en: 'Put big files in Git LFS with a right click, and lock one while you work on it. Everyone who uses Git LFS sees that it is yours.', th: 'คลิกขวาเพื่อเก็บไฟล์ใหญ่ใน Git LFS ได้ และล็อกไฟล์ไว้ตอนที่ทำอยู่ได้ ทุกคนที่ใช้ Git LFS จะเห็นว่าคุณทำอยู่' },
+      { en: 'Save commits or changes as a patch, and take one in. Files in Git LFS show their real size.', th: 'บันทึก commit หรือของที่แก้เป็น patch ได้ และรับ patch จากคนอื่นได้ ส่วนไฟล์ใน Git LFS จะเห็นขนาดจริง' },
+      { en: 'Press Ctrl or Cmd with K to find a repo, a branch, a setting or anything you can do. With / you see every shortcut there is.', th: 'กด Ctrl หรือ Cmd กับ K เพื่อหา repo, branch, หน้าตั้งค่า หรือคำสั่งอะไรก็ได้ ถ้ากดกับ / จะเห็นคีย์ลัดทั้งหมด' },
+      { en: 'Put the people who wrote it with you on the commit. A commit template of the repo is filled in by itself.', th: 'ใส่ชื่อคนที่เขียนด้วยกันใน commit ได้ และถ้า repo มี commit template ก็จะเติมให้เอง' },
+      { en: 'PushAs can fetch by itself every few minutes. It is off until you turn it on with the small arrow next to Fetch, and it never pulls by itself.', th: 'ให้ PushAs fetch เองทุกไม่กี่นาทีได้ เปิดที่ลูกศรเล็กข้างปุ่ม Fetch ถ้าไม่เปิดก็ไม่ทำ และจะไม่ pull ให้เอง' },
+      { en: 'Type pushas . in a terminal, and the repo of that folder opens here. Turn it on in the settings. The other way around, a repo opens in your terminal from its three dots.', th: 'พิมพ์ pushas . ใน terminal แล้ว repo ของ folder นั้นจะเปิดในแอป เปิดใช้ได้ในตั้งค่า ส่วนจุดสามจุดของ repo ก็เปิด terminal ใน folder นั้นให้ได้' },
+      { en: 'Take your accounts and their folders to another computer in one file. SSH keys never go along: each account gets a new one there.', th: 'ย้าย account กับ folder ไปอีกเครื่องด้วยไฟล์เดียวได้ แต่ SSH key ไม่ไปด้วย แต่ละ account จะได้ key ใหม่ที่เครื่องนั้น' },
+      { en: 'Report a problem from the settings, or from an error. You see everything that goes along first, without your names, emails, repos and folders.', th: 'แจ้งปัญหาได้จากตั้งค่า หรือจากข้อความ error เห็นก่อนว่าจะส่งอะไรบ้าง โดยเอาชื่อ, อีเมล, repo และ folder ออกให้แล้ว' },
+      { en: "No git on this computer yet? PushAs says so as soon as it opens, helps you install it, and goes on by itself when it's there.", th: 'เครื่องไหนยังไม่มี git PushAs จะบอกตั้งแต่เปิด พาไปติดตั้ง แล้วไปต่อให้เองเมื่อลงเสร็จ' },
+      { en: 'After an update, a cat dances out of the new version number.', th: 'หลังอัปเดต จะมีแมวเต้นออกมาจากเลขเวอร์ชันใหม่' },
+    ],
+    better: [
+      { en: 'Click anywhere on a repo to open it: what you changed if there is something, else its history. A right click opens it in your editor, a terminal or its folder.', th: 'กดตรงไหนของ repo ก็เปิดได้ มีของที่แก้ค้างไว้ก็ไปหน้านั้น ไม่มีก็ไปหน้าประวัติ ส่วนคลิกขวาเปิดใน editor, terminal หรือ folder ของมันได้' },
+      { en: 'What PushAs has to ask or tell you comes up right where you clicked, no longer in the far corner.', th: 'อะไรที่ PushAs ต้องถามหรือเตือน จะขึ้นตรงที่กดเลย ไม่ไปอยู่ไกลถึงมุมจอแล้ว' },
+      { en: 'What you began stays. A message you typed is still there after PushAs was closed, and so are your choices in a conflict and your cards when you come back from another tab or file.', th: 'ของที่ทำค้างไว้ไม่หาย ข้อความ commit ที่พิมพ์ไว้ยังอยู่แม้ปิดแอปไปแล้ว ส่วนที่เลือกไว้ใน conflict กับการ์ดที่จัดค้างไว้ก็ยังอยู่เมื่อสลับแท็บหรือดูไฟล์อื่นแล้วกลับมา' },
+      { en: 'Things come and go softly everywhere, also while the computer is busy, and buttons stay where they are when something next to them changes.', th: 'ทุกอย่างโผล่มาและหายไปอย่างนุ่มนวลทั้งแอป แม้ตอนเครื่องทำงานหนัก และปุ่มไม่ขยับหนีเมื่อของข้างๆ เปลี่ยน' },
+      { en: 'When a branch follows one with another name on the host, PushAs asks which of the two a push goes to.', th: 'ถ้า branch ตามอันบน host ที่ชื่อไม่เหมือนกัน PushAs จะถามก่อนว่าให้ push ไปอันไหน' },
+      { en: 'Take all of ours or theirs asks before it drops what you chose, and what you changed in that file yourself goes to the trash of your computer.', th: 'กดใช้ ours หรือ theirs ทั้งไฟล์ จะถามก่อนทิ้งที่เลือกไว้ และถ้าคุณแก้ไฟล์นั้นเองไว้ด้วย ของเดิมจะอยู่ในถังขยะของเครื่อง' },
+      { en: 'In History, the logo of your host in the label of a branch says that it is at the same commit there.', th: 'ใน History ถ้าป้ายชื่อ branch มีโลโก้ของ host แปลว่าบน host ก็อยู่ที่ commit เดียวกัน' },
+      { en: 'Music starts, stops and changes much sooner after you press.', th: 'เพลงเริ่ม หยุด และเปลี่ยนแผ่นได้ไวขึ้นมากหลังกด' },
+      { en: 'Commits you fix are signed again when their account signs. They used to lose their signature.', th: 'Commit ที่กดแก้ account จะเซ็นใหม่ให้ถ้า account นั้นเปิดลายเซ็นไว้ เมื่อก่อนลายเซ็นหายไป' },
+      { en: 'Changing the background, theme, icon or language is quicker and smoother. What you choose lights up in place, in every switch, in the dock and in How it works.', th: 'เปลี่ยนพื้นหลัง ธีม ไอคอน หรือภาษาได้ไวและลื่นขึ้น ตัวที่เลือกจะผุดขึ้นมาตรงนั้นเลย ทั้งในสวิตช์ ใน dock และในหน้าวิธีทำงาน' },
+      { en: 'Code has colors, and in a changed line the words that differ stand out. Show old and new side by side, hide changes that are only spaces, or show the files by folder.', th: 'โค้ดมีสีแล้ว และในบรรทัดที่แก้จะเห็นชัดว่าต่างกันตรงคำไหน เลือกดูแบบซ้ายขวา ซ่อนที่ต่างแค่ช่องว่าง หรือแสดงไฟล์ตาม folder ก็ได้' },
+      { en: 'In a conflict you can write what should be there yourself, next to Ours, Theirs, Both and Neither.', th: 'ตอนเจอ conflict พิมพ์เองได้แล้วว่าตรงนั้นควรเป็นอะไร นอกจากเลือก Ours, Theirs, ทั้งสอง หรือไม่เอาเลย' },
+      { en: 'When a check of the repo stops a commit, you see why, and can commit without it that one time.', th: 'ถ้าตัวตรวจของ repo ไม่ให้ commit จะเห็นว่าเพราะอะไร และข้ามไปได้เฉพาะครั้งนั้น' },
+      { en: 'Double-click a branch or a commit in History to switch to it, and open the menu of anything with a right click. Branches that are gone on the host go from the list with a fetch.', th: 'ดับเบิลคลิกที่ branch หรือ commit ใน History เพื่อ switch ไปได้ และคลิกขวาที่อะไรก็เปิดเมนูของมัน ส่วน branch ที่หายจาก host แล้ว พอ fetch ก็หายจากรายการด้วย' },
+      { en: 'Choose if a pull merges or rebases, and delete all branches that are merged or gone on the host in one go.', th: 'เลือกได้ว่า pull แล้วจะ merge หรือ rebase และลบ branch ที่ merge แล้วหรือหายจาก host ไปแล้วได้ทีเดียวทั้งหมด' },
+      { en: "The window to clone shows any git host until your link says which one. It always took them all, but looked as if it only knew GitHub.", th: 'หน้าต่าง clone ไม่ขึ้นว่า GitHub ไว้ก่อนแล้ว จะเปลี่ยนตามลิงก์ที่วาง จริงๆ clone ได้จากทุก git host มาตลอด แค่หน้าตาชวนให้เข้าใจผิด' },
+      { en: 'The ring around what has the focus is in the color of your theme everywhere.', th: 'กรอบของช่องหรือปุ่มที่เลือกอยู่ เป็นสีเดียวกับธีมทุกที่แล้ว' },
+      { en: 'How it works has 19 new topics, each with its own animation.', th: 'หน้าวิธีทำงานมีหัวข้อใหม่ 19 เรื่อง พร้อมภาพเคลื่อนไหวของแต่ละเรื่อง' },
+    ],
+    fixed: [
+      { en: 'In a narrow window, a long repo name no longer runs under its account.', th: 'หน้าต่างแคบๆ ชื่อ repo ยาวๆ จะไม่ชนป้าย account แล้ว' },
+      { en: 'The buttons on an account card all look the same in the dark theme.', th: 'ปุ่มบนการ์ด account หน้าตาเหมือนกันทุกปุ่มในธีมมืดแล้ว' },
+      { en: 'The message of a merge with conflicts no longer ends in a list of those conflicts.', th: 'ข้อความของ merge ที่เคยชนกัน ไม่มีรายชื่อไฟล์ที่ชนติดมาท้ายข้อความแล้ว' },
+      { en: 'When somebody or something made a new commit while you were changing the last one, Amend could go to the new one with the old message.', th: 'ถ้ามี commit ใหม่เข้ามาระหว่างที่กำลังแก้ commit ล่าสุด การกด Amend อาจไปทับอันใหม่ด้วยข้อความเก่า' },
+      { en: 'Commit and push made the commit but no push while a fetch was still going. Now it waits for the fetch.', th: 'กด commit พร้อม push ระหว่างที่ยัง fetch อยู่ จะได้แค่ commit แต่ไม่ push ตอนนี้รอ fetch เสร็จแล้ว push ให้' },
+      { en: 'In a file with the same lines in more than one place, staging one part could put it at the wrong one.', th: 'ในไฟล์ที่มีบรรทัดซ้ำกันหลายที่ การ stage บางส่วนอาจไปลงผิดที่' },
+    ],
+  },
   {
     version: '0.7.0',
     day: '2026-12-27',

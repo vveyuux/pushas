@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type Option = { value: string; label: string; note?: string }
+  export type Option = { value: string; label: string; note?: string; /** A line above it: here begins another group. */ gap?: boolean; /** It takes something away. */ bad?: boolean }
 </script>
 
 <script lang="ts">
@@ -14,6 +14,7 @@
     disabled = false,
     wide = 190,
     rows = 7.5,
+    unseen = false,
     onpick,
     mark,
     children,
@@ -27,14 +28,20 @@
     wide?: number
     /** How many it shows at once. The half one shows there is more. */
     rows?: number
+    /** Only a right click somewhere else opens it. It stays there when what is below it moves by itself. */
+    unseen?: boolean
     onpick: (value: string) => void
     mark: Snippet<[Option]>
     children: Snippet
   } = $props()
 
   const ROW = 38
+  const GAP = 11 // the room around a line between two groups
   const id = $props.id()
   const chosen = $derived(options.findIndex((o) => o.value === value))
+
+  /** Where each row begins, and where the last one ends. */
+  const tops = $derived(options.reduce((all, o) => [...all.slice(0, -1), all.at(-1)! + (o.gap ? GAP : 0), all.at(-1)! + (o.gap ? GAP : 0) + ROW], [0]))
 
   let button: HTMLElement
   let list = $state<HTMLElement>()
@@ -42,9 +49,12 @@
   let open = $state(false)
   let active = $state(0)
   let away: ReturnType<typeof setTimeout>
+  let from: Element | null = null // what had the focus before a right click
 
-  async function show() {
+  /** Under the button, or where a right click was. */
+  async function show(click?: MouseEvent) {
     clearTimeout(away)
+    if (click) from = document.activeElement
     button.focus({ preventScroll: true }) // WebKit doesn't on a click, and without it Escape closes the window behind
     play.tap()
     active = Math.max(0, chosen)
@@ -53,7 +63,7 @@
     if (!list) return
     // A popover sits above everything, so no scroll box can cut it off.
     if (!list.matches(':popover-open')) list.showPopover()
-    place(list)
+    place(list, click ? new DOMRect(click.clientX, click.clientY) : button.getBoundingClientRect())
     void list.offsetHeight // start the transition from the closed look
     open = true
     reveal()
@@ -62,24 +72,27 @@
   function hide() {
     if (!open) return
     open = false
+    if (from instanceof HTMLElement) from.focus({ preventScroll: true })
+    from = null
     away = setTimeout(() => (shown = false), 200)
   }
 
-  function place(list: HTMLElement) {
-    const at = button.getBoundingClientRect()
-    const tall = Math.min(options.length, rows) * ROW + 12
-    const below = innerHeight - at.bottom - 14
+  function place(list: HTMLElement, at: DOMRect) {
+    const gap = at.width ? 8 : 2
+    const tall = (options.length > rows ? tops[Math.floor(rows)] + ROW / 2 : tops[options.length]) + 12
+    const below = innerHeight - at.bottom - gap - 6
     const up = below < tall && at.top > below
     list.style.minWidth = `${Math.min(innerWidth - 16, Math.max(at.width, options.some((o) => o.note) ? 270 : wide))}px`
-    list.style.top = up ? 'auto' : `${at.bottom + 8}px`
-    list.style.bottom = up ? `${innerHeight - at.top + 8}px` : 'auto'
-    list.style.maxHeight = `${Math.min(tall, up ? at.top - 14 : below)}px`
+    list.style.top = up ? 'auto' : `${at.bottom + gap}px`
+    list.style.bottom = up ? `${innerHeight - at.top + gap}px` : 'auto'
+    list.style.maxHeight = `${Math.min(tall, up ? at.top - gap - 6 : below)}px`
     list.style.width = ''
     const bar = list.offsetWidth - list.clientWidth // it takes its room from the labels
     if (bar) list.style.width = `${list.offsetWidth + bar}px`
-    list.style.left = `${Math.min(innerWidth - list.offsetWidth - 8, Math.max(8, at.left))}px`
+    const left = Math.min(innerWidth - list.offsetWidth - 8, Math.max(8, at.left))
+    list.style.left = `${left}px`
     list.style.setProperty('--from', up ? '8px' : '-8px')
-    list.style.transformOrigin = `24px ${up ? '100%' : '0'}`
+    list.style.transformOrigin = `${at.width ? 24 : at.left - left}px ${up ? '100%' : '0'}`
   }
 
   const reveal = () => list?.children[active + 1]?.scrollIntoView({ block: 'nearest' })
@@ -124,12 +137,13 @@
   onDestroy(() => clearTimeout(away))
 </script>
 
-<svelte:window onpointerdowncapture={outside} onscrollcapture={outside} onresize={hide} onblur={hide} />
+<svelte:window onpointerdowncapture={outside} onwheelcapture={outside} onscrollcapture={(e) => unseen || outside(e)} onresize={hide} onblur={hide} />
 
 <button
   bind:this={button}
   type="button"
   {disabled}
+  tabindex={unseen ? -1 : undefined}
   class={['trigger', style]}
   role="combobox"
   aria-label={label}
@@ -137,7 +151,7 @@
   aria-controls="{id}-list"
   aria-expanded={open}
   aria-activedescendant={open ? `${id}-${active}` : undefined}
-  onclick={() => (open ? hide() : show())}
+  onclick={(e) => (open ? hide() : show(e.button === 2 ? e : undefined))}
   onkeydown={key}
 >
   {@render children()}
@@ -145,12 +159,13 @@
 
 {#if shown}
   <div bind:this={list} class={['list', { open }]} id="{id}-list" role="listbox" aria-label={label} popover="manual" inert={!open}>
-    <span class="glow" style:transform="translateY({active * ROW}px)"></span>
+    <span class="glow" style:transform="translateY({tops[active]}px)"></span>
     {#each options as option, i (option.value)}
       <!-- The button keeps the focus and handles the keys. -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div
         id="{id}-{i}"
+        class={{ gap: option.gap, bad: option.bad }}
         role="option"
         tabindex="-1"
         aria-selected={i === chosen}
@@ -231,6 +246,24 @@
     opacity: 1;
     transform: none;
     transition-delay: calc(var(--n) * 14ms);
+  }
+
+  /* A line that is pressed into the plate. */
+  .gap {
+    margin-top: 11px;
+  }
+
+  .gap::before {
+    content: '';
+    position: absolute;
+    inset: -6px 8px auto;
+    height: 1px;
+    background: var(--rim);
+    box-shadow: 0 1px 0 var(--hi);
+  }
+
+  .bad {
+    color: var(--alert-text);
   }
 
   .mark {

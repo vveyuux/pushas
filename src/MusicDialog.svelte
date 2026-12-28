@@ -4,14 +4,15 @@
   import { bead } from './gloss'
   import { short, spell } from './glyphs'
   import { t } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import { records } from './records'
-  import { hear, music, place, seek, setOrder, skip, spin } from './sound.svelte'
+  import { hear, music, place, prepare, seek, setOrder, skip, spin } from './sound.svelte'
   import Vinyl from './Vinyl.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
   const now = $derived(records.find((r) => r.id === music.track)!)
+  setTimeout(prepare, 300) // once the window is there
 
   let at = $state(place()) // seconds into the song
   let cue = $state<number>() // where a hand is winding it to
@@ -92,7 +93,7 @@
 {/snippet}
 
 <dialog
-  {@attach (node) => (node.showModal(), node.querySelector<HTMLElement>('.go')!.focus())}
+  {@attach (node) => (show(node), node.querySelector<HTMLElement>('.go')!.focus())}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}

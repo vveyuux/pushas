@@ -1,3 +1,4 @@
+mod around;
 #[cfg(target_os = "macos")]
 mod bar;
 mod begin;
@@ -9,7 +10,14 @@ mod fix;
 #[cfg(target_os = "macos")]
 mod glide;
 mod hosts;
+mod hunt;
+mod lfs;
 mod lost;
+mod pack;
+mod parcel;
+mod past;
+mod shim;
+mod sign;
 mod store;
 mod sync;
 mod trash;
@@ -17,16 +25,22 @@ mod work;
 #[cfg(target_os = "macos")]
 mod zoom;
 
+use around::Finished;
 use begin::Fresh;
 use clash::Clash;
 use fix::Fixable;
+use lfs::Lock;
 use lost::{Losing, Moved};
+use pack::Offer;
+use past::{Blame, Compared, Content, Files, Person, Place as Been, Trace};
+use shim::Shim;
+use sign::{Gpg, Signed};
 use store::{Account, Commit, Commits, Detail, Past, Place, Size, Snapshot, Store, Text};
 use std::collections::BTreeMap;
-use sync::Joined;
+use sync::{Forced, Joined, Much};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
-use work::{Act, Diff, Done, Of, Refs, Work};
+use work::{Act, Coming, Diff, Done, Draft, Of, Refs, Template, Work};
 
 type Reply<T> = Result<T, String>;
 
@@ -34,6 +48,11 @@ type Reply<T> = Result<T, String>;
 #[tauri::command(async)]
 fn load(store: State<Store>) -> Reply<Snapshot> {
     store.snapshot()
+}
+
+#[tauri::command(async)]
+fn get_git() -> Reply<()> {
+    store::get_git()
 }
 
 #[tauri::command(async)]
@@ -74,6 +93,11 @@ fn texts(store: State<Store>, path: String, skip: u32) -> Reply<BTreeMap<String,
 #[tauri::command(async)]
 fn detail(store: State<Store>, path: String, id: String) -> Reply<Detail> {
     store.detail(&path, &id)
+}
+
+#[tauri::command(async)]
+fn signed(store: State<Store>, path: String, id: String) -> Reply<Option<Signed>> {
+    store.signed(&path, &id)
 }
 
 #[tauri::command(async)]
@@ -123,8 +147,8 @@ fn join(store: State<Store>, path: String, account: String, link: String) -> Rep
 
 /// Tells how far it is with `clone` events.
 #[tauri::command(async)]
-fn clone_repo(app: AppHandle, store: State<Store>, link: String, account: String, to: String) -> Reply<bool> {
-    store.clone_repo(&link, &account, &to, |progress| drop(app.emit("clone", progress)))
+fn clone_repo(app: AppHandle, store: State<Store>, link: String, account: String, to: String, much: Much) -> Reply<bool> {
+    store.clone_repo(&link, &account, &to, much, |progress| drop(app.emit("clone", progress)))
 }
 
 #[tauri::command(async)]
@@ -133,8 +157,23 @@ fn stop_clone(store: State<Store>) {
 }
 
 #[tauri::command(async)]
-fn push(store: State<Store>, path: String) -> Reply<()> {
-    store.push(&path)
+fn push(store: State<Store>, path: String, to: Option<String>) -> Reply<()> {
+    store.push(&path, to.as_deref())
+}
+
+#[tauri::command(async)]
+fn forced(store: State<Store>, path: String) -> Reply<Forced> {
+    store.forced(&path)
+}
+
+#[tauri::command(async)]
+fn replace(store: State<Store>, path: String, there: String, back: Option<String>) -> Reply<()> {
+    store.replace(&path, &there, back.as_deref())
+}
+
+#[tauri::command(async)]
+fn drafts(store: State<Store>, path: String) -> Reply<Vec<Draft>> {
+    store.drafts(&path)
 }
 
 #[tauri::command(async)]
@@ -172,6 +211,36 @@ fn diff(store: State<Store>, path: String, of: Of) -> Reply<Diff> {
     store.diff(&path, &of)
 }
 
+#[tauri::command(async)]
+fn files(store: State<Store>, path: String, name: String) -> Reply<Files> {
+    store.files(&path, &name)
+}
+
+#[tauri::command(async)]
+fn content(store: State<Store>, path: String, id: String, file: String) -> Reply<Content> {
+    store.content(&path, &id, &file)
+}
+
+#[tauri::command(async)]
+fn blame(store: State<Store>, path: String, file: String, commit: Option<String>) -> Reply<Blame> {
+    store.blame(&path, &file, commit.as_deref())
+}
+
+#[tauri::command(async)]
+fn compare(store: State<Store>, path: String, from: String, to: String, since: bool) -> Reply<Compared> {
+    store.compare(&path, &from, &to, since)
+}
+
+#[tauri::command(async)]
+fn trail(store: State<Store>, path: String, file: String, commit: Option<String>) -> Reply<Vec<(String, String)>> {
+    store.trail(&path, &file, commit.as_deref())
+}
+
+#[tauri::command(async)]
+fn code(store: State<Store>, path: String, text: String) -> Reply<Vec<Trace>> {
+    store.code(&path, &text)
+}
+
 /// The bytes as they are, without turning them into text on the way.
 #[tauri::command(async)]
 fn picture(store: State<Store>, path: String, of: Of, after: bool) -> Reply<tauri::ipc::Response> {
@@ -181,6 +250,16 @@ fn picture(store: State<Store>, path: String, of: Of, after: bool) -> Reply<taur
 #[tauri::command(async)]
 fn clash(store: State<Store>, path: String, file: String) -> Reply<Clash> {
     store.clash(&path, &file)
+}
+
+#[tauri::command(async)]
+fn coming(store: State<Store>, path: String, name: String) -> Reply<Coming> {
+    store.coming(&path, &name)
+}
+
+#[tauri::command(async)]
+fn after(store: State<Store>, path: String, id: String) -> Reply<(usize, usize)> {
+    store.after(&path, &id)
 }
 
 #[tauri::command(async)]
@@ -216,6 +295,48 @@ fn set_editor(store: State<Store>, app: String) -> Reply<()> {
 #[tauri::command(async)]
 fn act(store: State<Store>, path: String, act: Act) -> Reply<Done> {
     store.act(&path, act)
+}
+
+#[tauri::command(async)]
+fn finished(store: State<Store>, path: String) -> Reply<Vec<Finished>> {
+    store.finished(&path)
+}
+
+#[tauri::command(async)]
+fn terminal(store: State<Store>, path: String) -> Reply<()> {
+    store.terminal(&path)
+}
+
+#[tauri::command(async)]
+fn places(store: State<Store>, path: String) -> Reply<Vec<Been>> {
+    store.places(&path)
+}
+
+/// Who wrote the last commits.
+#[tauri::command(async)]
+fn people(store: State<Store>, path: String) -> Reply<Vec<Person>> {
+    store.people(&path)
+}
+
+#[tauri::command(async)]
+fn template(store: State<Store>, path: String) -> Reply<Template> {
+    store.template(&path)
+}
+
+/// Writes commits, or without any what changed in these files, to a file you chose.
+#[tauri::command(async)]
+fn save_patch(store: State<Store>, path: String, ids: Vec<String>, files: Vec<String>, to: String) -> Reply<()> {
+    store.save_patch(&path, &ids, &files, &to)
+}
+
+#[tauri::command(async)]
+fn patch_name(store: State<Store>, path: String, id: String) -> Reply<String> {
+    store.patch_name(&path, &id)
+}
+
+#[tauri::command(async)]
+fn modules(store: State<Store>, path: String, only: Option<String>) -> Reply<()> {
+    store.modules(&path, only.as_deref())
 }
 
 #[tauri::command(async)]
@@ -294,6 +415,36 @@ fn set_folder(store: State<Store>, path: String, account: Option<String>) -> Rep
 }
 
 #[tauri::command(async)]
+fn set_sign(store: State<Store>, id: String, on: bool, gpg: Option<String>) -> Reply<()> {
+    store.set_sign(&id, on, gpg)
+}
+
+#[tauri::command(async)]
+fn locks(store: State<Store>, path: String) -> Reply<Vec<Lock>> {
+    store.locks(&path)
+}
+
+#[tauri::command(async)]
+fn lock_file(store: State<Store>, path: String, file: String) -> Reply<()> {
+    store.lock_file(&path, &file)
+}
+
+#[tauri::command(async)]
+fn unlock_file(store: State<Store>, path: String, id: String, file: String, force: bool) -> Reply<()> {
+    store.unlock_file(&path, &id, &file, force)
+}
+
+#[tauri::command(async)]
+fn gpg_keys() -> Reply<Vec<Gpg>> {
+    Ok(sign::keys())
+}
+
+#[tauri::command(async)]
+fn gpg_public(id: String) -> Reply<String> {
+    sign::public_half(&id)
+}
+
+#[tauri::command(async)]
 fn set_guard(store: State<Store>, on: bool) -> Reply<()> {
     store.set_guard(on)
 }
@@ -306,6 +457,52 @@ fn fixable(store: State<Store>, path: String) -> Reply<Fixable> {
 #[tauri::command(async)]
 fn fix(store: State<Store>, path: String) -> Reply<usize> {
     store.fix(&path)
+}
+
+#[tauri::command(async)]
+fn save_accounts(store: State<Store>, to: String) -> Reply<()> {
+    store.save_accounts(&to)
+}
+
+#[tauri::command(async)]
+fn read_accounts(store: State<Store>, file: String) -> Reply<Vec<Offer>> {
+    store.read_accounts(&file)
+}
+
+#[tauri::command(async)]
+fn take_accounts(store: State<Store>, file: String, chosen: Vec<usize>) -> Reply<usize> {
+    store.take_accounts(&file, &chosen)
+}
+
+#[tauri::command(async)]
+fn shim(store: State<Store>) -> Shim {
+    store.shim()
+}
+
+#[tauri::command(async)]
+fn set_shim(store: State<Store>, on: bool) -> Reply<Shim> {
+    store.set_shim(on)
+}
+
+#[tauri::command(async)]
+fn visit(store: State<Store>) -> Option<String> {
+    store.visit()
+}
+
+/// The system and the git here, for somebody who reports a problem.
+#[tauri::command(async)]
+fn about() -> [String; 2] {
+    let said = |program: &str, args: &[&str]| store::output(store::command(program).args(args)).unwrap_or_default().trim().to_string();
+    let system = if cfg!(target_os = "macos") {
+        format!("macOS {}", said("sw_vers", &["-productVersion"]))
+    } else if cfg!(windows) {
+        said("cmd", &["/C", "ver"])
+    } else {
+        let all = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+        let name = all.lines().find_map(|line| line.strip_prefix("PRETTY_NAME=")).unwrap_or("Linux").trim_matches('"').to_string();
+        [name, std::env::var("XDG_SESSION_TYPE").unwrap_or_default()].join(" ").trim().into()
+    };
+    [format!("{system}, {}", std::env::consts::ARCH), said("git", &["version"])]
 }
 
 async fn newer(app: &AppHandle) -> Reply<Option<Update>> {
@@ -386,6 +583,10 @@ fn set_bar(app: AppHandle, items: serde_json::Value, alert: bool, song: serde_js
 }
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    if shim::called(&context.config().identifier) {
+        return;
+    }
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder.on_window_event(bar::closing);
@@ -400,10 +601,25 @@ pub fn run() {
             if let Some(main) = objc2::MainThreadMarker::new() {
                 glide::start(main);
             }
+            // Elsewhere nobody brings this one to the front when the command starts another.
+            #[cfg(not(target_os = "macos"))]
+            {
+                let (app, dir) = (app.handle().clone(), path.app_config_dir()?);
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    let Some(folder) = shim::take(&dir) else { continue };
+                    *shim::ASKED.lock().unwrap_or_else(|e| e.into_inner()) = Some(folder);
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = (window.unminimize(), window.show(), window.set_focus());
+                    }
+                    let _ = app.emit("visit", ());
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             load,
+            get_git,
             stamp,
             commits,
             commits_on,
@@ -412,6 +628,7 @@ pub fn run() {
             graph,
             texts,
             detail,
+            signed,
             save_account,
             delete_account,
             check_account,
@@ -425,6 +642,9 @@ pub fn run() {
             clone_repo,
             stop_clone,
             push,
+            forced,
+            replace,
+            drafts,
             pull,
             fetch,
             send,
@@ -432,8 +652,16 @@ pub fn run() {
             work,
             refs,
             diff,
+            blame,
+            files,
+            content,
+            compare,
+            trail,
+            code,
             picture,
             clash,
+            after,
+            coming,
             alone,
             edit,
             editors,
@@ -441,6 +669,14 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             zoom,
             act,
+            finished,
+            places,
+            people,
+            template,
+            terminal,
+            save_patch,
+            patch_name,
+            modules,
             unshallow,
             able,
             use_ssh,
@@ -457,18 +693,34 @@ pub fn run() {
             discard,
             assign,
             set_folder,
+            set_sign,
+            locks,
+            lock_file,
+            unlock_file,
+            gpg_keys,
+            gpg_public,
             set_guard,
             fixable,
             fix,
+            save_accounts,
+            read_accounts,
+            take_accounts,
+            shim,
+            set_shim,
+            visit,
+            about,
             find_update,
             install_update
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("PushAs failed to start")
         .run(|_app, _event| {
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = _event {
-                bar::show(_app);
+            if let tauri::RunEvent::Reopen { has_visible_windows, .. } = _event {
+                if !has_visible_windows {
+                    bar::show(_app);
+                }
+                let _ = _app.emit("visit", ());
             }
         });
 }

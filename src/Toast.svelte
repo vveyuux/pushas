@@ -1,15 +1,17 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
+  import { cubicOut } from 'svelte/easing'
   import { fly } from 'svelte/transition'
   import type { Act } from './api'
   import { t } from './i18n.svelte'
 
-  /** A short message in the corner, with the same seal as the account cards. */
+  /** A short message, in the corner or beside what you pressed, with the same seal as the account cards. */
   let {
     text,
     about,
     kind,
+    here = false,
     lasts,
     act,
     onclose,
@@ -18,7 +20,9 @@
     text: string
     /** Whose answer it is, as there can be a few at the same time. */
     about?: { label: string; color: string }
-    kind: 'good' | 'bad' | 'update' | 'busy'
+    kind: 'good' | 'bad' | 'ask' | 'update' | 'busy'
+    /** Beside what you pressed. It grows from there, at `--from`. */
+    here?: boolean
     /** Milliseconds until it goes. The dots around the seal count them down. */
     lasts?: number
     /** What to do about it. */
@@ -28,14 +32,18 @@
   } = $props()
 
   const id = $props.id()
-  const marks = { good: 'M3.5 8.5l3 3 6-7', bad: 'M8 3v6M8 12.6v.01', update: 'M8 13V3.5M4 7l4-4 4 4', busy: 'M8 13V3.5M4 7l4-4 4 4' }
+  const marks = { good: 'M3.5 8.5l3 3 6-7', bad: 'M8 3v6M8 12.6v.01', ask: 'M5.7 5.8a2.4 2.4 0 1 1 3.6 2.1c-.8.5-1.3.9-1.3 1.8M8 12.8v.01', update: 'M8 13V3.5M4 7l4-4 4 4', busy: 'M8 13V3.5M4 7l4-4 4 4' }
+  const show = (node: HTMLElement) => {
+    if (!here) return fly(node, { y: prefersReducedMotion.current ? 0 : 16, duration: 200 })
+    return { duration: 180, easing: cubicOut, css: (t: number) => `opacity: ${t}; transform: scale(${prefersReducedMotion.current ? 1 : 0.9 + t * 0.1})` }
+  }
 </script>
 
 <div
   class={['toast', kind]}
   style:--color={kind === 'good' ? about?.color : undefined}
   role={kind === 'bad' ? 'alert' : 'status'}
-  transition:fly={{ y: prefersReducedMotion.current ? 0 : 16, duration: 200 }}
+  transition:show
 >
   {#key text}
     <span class="seal" aria-hidden="true">
@@ -47,7 +55,7 @@
       </svg>
       <svg class="icon" viewBox="0 0 16 16" width="15" height="15"><path d={marks[kind]} pathLength="1" /></svg>
     </span>
-    <span class="text">{#if about}<b>{about.label}</b>{/if}{text}{#if act}<button class="button" onclick={act.run}>{act.label}</button>{/if}</span>
+    <span class="text">{#if about}<b>{about.label}</b>{/if}{text}{#if act}<span class="ways"><button class="button" onclick={act.run}>{act.label}</button>{#if act.or}<button class="button" onclick={act.or.run}>{act.or.label}</button>{/if}</span>{/if}</span>
   {/key}
   {@render children?.()}
   {#if onclose}
@@ -68,12 +76,14 @@
     border-radius: 32px;
     background: var(--card) var(--sheen);
     box-shadow: var(--float);
+    transform-origin: var(--from);
   }
 
   .bad {
     --color: var(--alert);
   }
 
+  .ask,
   .update,
   .busy {
     --color: var(--tint);
@@ -149,8 +159,10 @@
     -webkit-user-select: text;
   }
 
-  .text .button {
-    display: block;
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
     margin: 7px 0 3px;
   }
 

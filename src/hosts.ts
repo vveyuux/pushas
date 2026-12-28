@@ -45,6 +45,9 @@ export const emailPage = (host: string) => (host === 'github.com' ? 'https://git
 export const keyPage = (host: string, runs?: string | null) =>
   find(host)?.keys ?? `https://${host}${runs === 'gitlab' ? '/-/user_settings/ssh_keys' : runs === 'gitea' ? '/user/settings/keys' : ''}`
 
+/** The host to begin with, before there is a link or an account that says it. */
+export const usual = (accounts: { host: string }[]) => (accounts.some((a) => a.host === 'github.com') ? 'github.com' : (accounts[0]?.host ?? 'github.com'))
+
 export const hostName = (host: string) => find(host)?.name ?? host
 
 /** The page of a repo. For some hosts it isn't where git finds it. */
@@ -134,11 +137,24 @@ export function place(remote: string | null) {
   return { host, owner: !host || host === 'github.com' ? owner : aws(host) ? hostName(host) : `${host}/${owner}`, name }
 }
 
+/** `runs` is the program behind a server with a name of its own. */
+const isLab = (host: string, runs?: string | null) => ['gitlab.com', 'framagit.org', 'salsa.debian.org'].includes(host) || /(^|\.)gitlab\./.test(host) || runs === 'gitlab'
+
+/**
+ * What a host needs before it trusts what is signed with the key you push with. GitHub wants it a second time, as a signing key.
+ * Gitea and Forgejo want you to press Verify beside it. GitLab and Bitbucket take it as it is. Of the others not every one shows signatures.
+ */
+export const signing = (host: string, runs?: string | null) =>
+  host === 'github.com' ? 'twice' : host === 'codeberg.org' || host === 'gitea.com' || runs === 'gitea' ? 'proof' : host === 'bitbucket.org' || isLab(host, runs) ? 'same' : 'none'
+
+/** Where a host takes a GPG key. Others don't show signatures, as far as we know. */
+export const gpgPage = (host: string, runs?: string | null) =>
+  ({ twice: 'https://github.com/settings/gpg/new', proof: keyPage(host, runs), same: host === 'bitbucket.org' ? 'https://bitbucket.org/account/settings/gpg-keys/' : `https://${host}/-/user_settings/gpg_keys`, none: undefined })[signing(host, runs)]
+
 /** The page of a commit or branch of a remote like github.com/acme/shop, or the one to ask for a pull request. */
 export function page(remote: string, what: 'commit' | 'branch' | 'request', name: string, runs?: string | null) {
   const [host] = remote.split('/')
   const id = name.split('/').map(encodeURIComponent).join('/')
-  const lab = ['gitlab.com', 'framagit.org', 'salsa.debian.org'].includes(host) || /(^|\.)gitlab\./.test(host) || runs === 'gitlab'
   const base = web(remote)
   const q = encodeURIComponent(name)
   if (host === 'dev.azure.com') return { commit: `${base}/commit/${id}`, branch: `${base}?version=GB${q}`, request: `${base}/pullrequestcreate?sourceRef=${q}` }[what]
@@ -147,7 +163,7 @@ export function page(remote: string, what: 'commit' | 'branch' | 'request', name
   if (host === 'git.code.sf.net') return { commit: `${base}/ci/${id}`, branch: `${base}/ci/${id}/tree`, request: base }[what]
   if (aws(host)) return { commit: `${base}/commit/${id}`, branch: `${base}/browse/refs/heads/${id}`, request: `${base}/pull-requests` }[what]
   if (host === 'bitbucket.org') return { commit: `${base}/commits/${id}`, branch: `${base}/branch/${id}`, request: `${base}/pull-requests/new?source=${q}` }[what]
-  if (lab) return { commit: `${base}/-/commit/${id}`, branch: `${base}/-/tree/${id}`, request: `${base}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${q}` }[what]
+  if (isLab(host, runs)) return { commit: `${base}/-/commit/${id}`, branch: `${base}/-/tree/${id}`, request: `${base}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${q}` }[what]
   if (host === 'git.sr.ht') return { commit: `${base}/commit/${id}`, branch: `${base}/tree/${id}`, request: base }[what]
   const tree = host === 'github.com' || host === 'gitee.com' || host === 'gitcode.com' ? 'tree' : 'src/branch'
   return { commit: `${base}/commit/${id}`, branch: `${base}/${tree}/${id}`, request: host === 'github.com' ? `${base}/compare/${id}?expand=1` : host === 'gitee.com' || host === 'gitcode.com' ? `${base}/pulls/new` : `${base}/compare/${id}` }[what]

@@ -325,7 +325,7 @@
   .swing {
     transform-origin: 22px 24px;
     transform: rotate(13deg); /* off the record, clear of the volume */
-    transition: transform 420ms var(--ease-out);
+    transition: transform 280ms var(--ease-out);
   }
 
   /* From the first groove to the last. */

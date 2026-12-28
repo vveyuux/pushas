@@ -13,7 +13,7 @@
   import { api, type Repo } from './api'
   import Folder, { shades } from './Folder.svelte'
   import { bytes, t } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import { play } from './sound.svelte'
 
   let { repos, onclose }: { repos: Repo[]; onclose: () => void } = $props()
@@ -230,7 +230,7 @@
 </script>
 
 <dialog
-  {@attach (node) => node.showModal()}
+  {@attach show}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}

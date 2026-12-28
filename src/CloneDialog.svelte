@@ -2,14 +2,16 @@
   import { listen } from '@tauri-apps/api/event'
   import { open } from '@tauri-apps/plugin-dialog'
   import { onDestroy, untrack } from 'svelte'
-  import { api, type Account, type Act, type Progress } from './api'
-  import { hostName, readLink, reposPage } from './hosts'
+  import { api, type Account, type Act, type Much, type Progress } from './api'
+  import { hostName, readLink, reposPage, usual } from './hosts'
   import { answer, kindOf, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
+  import Picker from './Picker.svelte'
   import { logos } from './logos'
   import Route from './Route.svelte'
   import Sheet from './Sheet.svelte'
   import { play } from './sound.svelte'
+  import Stroke from './Stroke.svelte'
   import Tag from './Tag.svelte'
 
   /** Gets a repo from its host with the right account. The lights run from there to the new folder. */
@@ -50,13 +52,20 @@
   let stage = $state<'ask' | 'done'>('ask')
   let progress = $state<Progress>()
   let whole = $state(true)
+  let much = $state<Much>('all')
+  const amounts: { value: Much; label: string; text: string }[] = $derived([
+    { value: 'all', label: t('Everything'), text: t('Every commit, with every file as it was then.') },
+    { value: 'lean', label: t('Without old files'), text: t('Every commit. Git gets an old file once you look at it.') },
+    { value: 'new', label: t('Only the newest'), text: t('One commit of each branch. You can get the rest later.') },
+  ])
   let busy = $state(false)
   let error = $state('')
   let act = $state<Act>()
 
   const account = $derived(accounts.find((a) => a.id === id))
-  const read = $derived(readLink(text, account?.host ?? 'github.com'))
-  const host = $derived(read?.host ?? account?.host ?? 'github.com')
+  const likely = $derived(account?.host ?? usual(accounts))
+  const read = $derived(readLink(text, likely))
+  const host = $derived(read?.host ?? likely)
   const name = $derived(read?.path.split('/').pop() ?? '')
   const join = (folder: string, name: string) => `${folder}${folder.includes('\\') ? '\\' : '/'}${name}`
   const target = $derived(into && name ? join(into, name) : '')
@@ -107,7 +116,7 @@
     act = undefined
     progress = undefined
     try {
-      whole = await api.clone(link, account.id, target)
+      whole = await api.clone(link, account.id, target, much)
       stage = 'done'
       play.success()
       await onchange()
@@ -139,13 +148,14 @@
       color={account?.color ?? '#74747e'}
       open={stage === 'done'}
       git={stage === 'done' ? 'commit' : busy ? 'on' : 'off'}
-      end={hostName(host)}
+      end={read ? hostName(host) : t('Any host')}
       lit={!!read || busy || stage === 'done'}
       back
       way={[stage === 'done', busy || stage === 'done']}
       share={busy ? (progress?.share ?? 0) : undefined}
     >
-      {#if logos[host]}<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d={logos[host].path} /></svg>
+      {#if !read}<Stroke name="remote" size={26} />
+      {:else if logos[host]}<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d={logos[host].path} /></svg>
       {:else}<Letter label={host} color="currentColor" size={26} />{/if}
     </Route>
   {/snippet}
@@ -155,7 +165,8 @@
     <div class="row">
       <label class="text">
         <strong>{t('Link of the repo')}</strong>
-        <input class="field" bind:value={text} oninput={guess} {@attach (node) => node.focus()} disabled={busy} placeholder="{host}/name/repo" required autocapitalize="off" autocomplete="off" spellcheck="false" />
+        <span>{t('From GitHub, GitLab, Bitbucket or any other git host.')}</span>
+        <input class="field" bind:value={text} oninput={guess} {@attach (node) => node.focus()} disabled={busy} required autocapitalize="off" autocomplete="off" spellcheck="false" />
       </label>
       <button type="button" class="button low" onclick={() => (play.tap(), onopen(reposPage(host, account?.username)))}>{t('Open {host}', { host: hostName(host) })}</button>
     </div>
@@ -172,6 +183,16 @@
         <span class="path" title={target || into}>{target || into || t('Choose a folder first')}</span>
       </div>
       <button type="button" class="button" disabled={busy} onclick={move}>{into ? t('Change') : t('Choose')}</button>
+    </div>
+    <div class="row">
+      <div class="text">
+        <strong>{t('What comes along')}</strong>
+        <span>{amounts.find((one) => one.value === much)!.text}</span>
+      </div>
+      <Picker options={amounts} value={much} label={t('What comes along')} class="button choice" wide={220} disabled={busy} onpick={(next) => ((much = next as Much), play.tap())}>
+        {#snippet mark(option)}<Stroke name={option.value === 'all' ? 'storage' : option.value === 'lean' ? 'history' : 'commit'} size={18} />{/snippet}
+        {amounts.find((one) => one.value === much)!.label}
+      </Picker>
     </div>
   {:else}
     <h2 id="sheet-title">{t('{name} is here', { name })}</h2>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { api, type Account, type Act, type Fresh, type Joined, type Repo } from './api'
-  import { createPage, hostName, readLink, reposPage, slug, web } from './hosts'
+  import { createPage, hostName, readLink, reposPage, slug, usual, web } from './hosts'
   import { answer, bytes, commitCount, kindOf, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
   import { logos } from './logos'
@@ -9,6 +9,7 @@
   import Segments from './Segments.svelte'
   import Sheet from './Sheet.svelte'
   import { play } from './sound.svelte'
+  import Stroke from './Stroke.svelte'
   import Tag from './Tag.svelte'
 
   /** From a folder without git to a repo on its host, a new one or one that is there already. The lights on the screen show how far it got. */
@@ -58,7 +59,9 @@
 
   const name = $derived(path.split(/[\\/]/).pop() || path)
   const account = $derived(accounts.find((a) => a.id === id))
-  const host = $derived(account?.host ?? 'github.com')
+  const host = $derived(account?.host ?? usual(accounts))
+  /** Before you chose an account it could be any. */
+  const place = $derived(account ? hostName(host) : t('any git host'))
   const user = $derived(account?.username ?? account?.label ?? '')
   const color = $derived(account?.color ?? '#74747e')
   const started = $derived(stage !== 'fresh')
@@ -193,7 +196,7 @@
       label={t('Where it goes')}
       options={[
         { name: t('New repository'), value: 'new' },
-        { name: t('Already on {host}', { host: hostName(host) }), value: 'there' },
+        { name: t('Already on {host}', { host: place }), value: 'there' },
       ]}
       value={from}
       onpick={turn}
@@ -222,19 +225,20 @@
       {color}
       open={!started && !!account}
       git={stage === 'joined' || stage === 'done' || (stage === 'push' && !first) ? 'commit' : started ? 'on' : 'off'}
-      end={hostName(host)}
+      end={account ? hostName(host) : t('Any host')}
       lit={stage === 'done' || stage === 'joined' || joining}
       back={stage === 'joined' || joining}
       way={joining ? [false, false] : undefined}
     >
-      {#if logos[host]}<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d={logos[host].path} /></svg>
+      {#if !account}<Stroke name="remote" size={26} />
+      {:else if logos[host]}<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d={logos[host].path} /></svg>
       {:else}<Letter label={host} color="currentColor" size={26} />{/if}
     </Route>
   {/snippet}
 
   {#if joining}
     <h2 id="sheet-title">{t('Connect {name} to a remote', { name })}</h2>
-    <p>{note || t('For a repo that has files on {host} already. What you miss comes in, and your files stay as they are.', { host: hostName(host) })}</p>
+    <p>{note || t('For a repo that has files on {host} already. What you miss comes in, and your files stay as they are.', { host: place })}</p>
     {@render choose()}
     {#if fresh && !started}
       <div class="row">

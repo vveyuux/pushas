@@ -208,7 +208,7 @@ label:has([type='radio']) {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--lamp);
   outline-offset: 2px;
 }
 
@@ -278,6 +278,108 @@ label:has([type='radio']) {
 
 .field:focus-visible {
   outline-offset: 0;
+}
+
+/* One key in two parts: what it does, and how it does that. */
+.duo {
+  display: inline-flex;
+  gap: 1px;
+}
+
+/* Straight where they meet, so it is one key with a line in it. With :root, as the styles of the two parts come later and would win. */
+:root .duo > .key {
+  border-radius: 11px 0 0 11px;
+}
+
+:root .duo > .trigger:not(.field) {
+  border-radius: 0 11px 11px 0;
+}
+
+.how {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 36px;
+  border-radius: inherit;
+  background: var(--tile) var(--sheen);
+  box-shadow: var(--key);
+  color: var(--quiet);
+  transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+
+.how:hover {
+  background-color: var(--tile-hover);
+  color: var(--ink);
+}
+
+.duo > .main + .trigger > .how {
+  background: var(--ink) var(--gloss);
+  box-shadow: var(--inked);
+  color: var(--on-ink);
+}
+
+.duo > .main + .trigger > .how:hover {
+  background-color: color-mix(in srgb, var(--ink) 85%, var(--card));
+}
+
+.duo > .trigger:disabled {
+  opacity: 0.4;
+}
+
+.how:active,
+.duo > .trigger[aria-expanded='true'] > .how {
+  box-shadow: var(--pressed);
+}
+
+.how path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+/* A light that says it works by itself. */
+.how::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: var(--led), 0 0 6px var(--tint);
+  opacity: 0;
+  transform: scale(0.2);
+  transition: opacity 140ms ease, transform 280ms cubic-bezier(0.34, 1.8, 0.5, 1);
+}
+
+.how.lit::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* A key of the keyboard. */
+.cap {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--tile) var(--sheen);
+  box-shadow: var(--key);
+  color: var(--ink);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1;
+}
+
+button.cap:active {
+  box-shadow: var(--pressed);
 }
 
 /* Buttons that open a Picker. */
@@ -406,6 +508,31 @@ label:has([type='radio']) {
   pointer-events: none;
 }
 
+/* Code on it, see syntax.ts. */
+.glass .note {
+  color: #92929e;
+}
+
+.glass .text {
+  color: #f2c879;
+}
+
+.glass .number {
+  color: #ffa98a;
+}
+
+.glass .word {
+  color: #c9a6ff;
+}
+
+.glass .call {
+  color: #8fc3ff;
+}
+
+.glass .type {
+  color: #7fe0d2;
+}
+
 /* The new choice rises into place. */
 .swap {
   display: flex;
@@ -415,6 +542,23 @@ label:has([type='radio']) {
   overflow: hidden;
   white-space: nowrap;
   animation: swap 220ms var(--ease-out);
+}
+
+/* For what comes into a place that is there already, as a count beside a field. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.appears {
+  animation: appear 160ms ease;
+}
+
+/* A key that has nothing to do right now, and keeps its place so the others stay where they are. */
+.idle {
+  opacity: 0;
+  pointer-events: none;
 }
 
 @keyframes swap {
@@ -453,13 +597,43 @@ dialog[data-leaving]::backdrop {
 
 @starting-style {
   dialog[open] {
-    opacity: 0;
+    opacity: 0.01; /* at 0 nothing gets drawn yet, see `hold` */
     transform: scale(0.96);
   }
 
   dialog[open]::backdrop {
     opacity: 0;
   }
+}
+
+/* What lies under the chosen one of a few. It comes up in place, while the one before goes out. */
+.pops {
+  position: relative;
+  isolation: isolate;
+}
+
+.pops::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  transform: scale(var(--from, 0.7));
+  transition: transform 0s 120ms, opacity 120ms ease;
+}
+
+.pops.on::after {
+  opacity: 1;
+  transform: none;
+  transition: transform 220ms var(--ease-out), opacity 100ms ease;
+}
+
+/* The new colors come in as one picture, so nothing in it changes by itself. */
+:root[data-still] *,
+:root[data-still] *::before,
+:root[data-still] *::after {
+  transition: none !important;
 }
 
 /* A new theme or background grows out of the control that was pressed, see spread(). */
@@ -473,7 +647,7 @@ dialog[data-leaving]::backdrop {
   }
 
   ::view-transition-new(root) {
-    animation: spread 620ms cubic-bezier(0.45, 0, 0.2, 1);
+    animation: spread 260ms cubic-bezier(0.3, 0.4, 0.6, 0.9);
   }
 }
 
@@ -483,7 +657,7 @@ dialog[data-leaving]::backdrop {
   }
 
   to {
-    clip-path: circle(150vmax at var(--x) var(--y));
+    clip-path: circle(var(--far) at var(--x) var(--y));
   }
 }
 
@@ -492,6 +666,8 @@ dialog[data-leaving]::backdrop {
     animation: none;
   }
 
+  .pops::after,
+  .pops.on::after,
   .toggle::before,
   .toggle::after {
     transition: none;

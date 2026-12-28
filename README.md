@@ -23,7 +23,7 @@ Git uses one name and email everywhere, unless you set up each repo by hand.<br>
 
 </div>
 
-**Is it safe to try?** PushAs works through normal git settings, and *No account* takes them out of a repo again. It never forces a push, and never changes a commit that is on a host already. Your SSH keys stay where they are. What you discard or delete goes to the trash, or comes back with **Undo**. There is no server, and it saves no passwords or tokens. [What it changes, exactly](#how-it-works)
+**Is it safe to try?** PushAs works through normal git settings, and *No account* takes them out of a repo again. It writes over nothing on your host without showing you first: a force push lists every commit that would go away, and waits until you say so. Your SSH keys stay where they are. What you discard or delete goes to the trash, or comes back with **Undo**. There is no server, and it saves no passwords or tokens. [What it changes, exactly](#how-it-works)
 
 ## Download
 
@@ -39,7 +39,7 @@ Open **Assets** on that page and take the file for your computer.
 | **Fedora** | 64-bit (x64) | `.x86_64.rpm` |
 | **Other Linux** | 64-bit (x64) | `_amd64.AppImage` |
 
-It works with [GitHub, GitLab, Bitbucket, Azure DevOps and any other git host](#git-hosts) that takes SSH keys. You also need `git` 2.30 or newer and `ssh`. The `.deb` and `.rpm` packages install them if they are missing.
+It works with [GitHub, GitLab, Bitbucket, Azure DevOps and any other git host](#git-hosts) that takes SSH keys. You also need `git` 2.30 or newer and `ssh`. The `.deb` and `.rpm` packages install them if they are missing. Without git, PushAs opens with a button to get it, and goes on by itself when it's there.
 
 ### The first time you open it
 
@@ -58,7 +58,7 @@ After that PushAs tells you when there is a new version, and installs it when yo
 3. **Add repos.** Choose the folder you keep code in and pick from what is inside, drag folders onto the window, or [clone from your git host](#clone-a-repo-or-connect-a-folder). [No git yet?](#start-a-new-project) PushAs starts it for you.
 4. **Choose an account** on each repo's tag.
 
-That's all. It works in any terminal, editor or AI agent, also while PushAs is closed. Click the name of a repo to work in it right here.
+That's all. It works in any terminal, editor or AI agent, also while PushAs is closed. Click a repo to work in it right here.
 
 ## What it does
 
@@ -72,7 +72,7 @@ The first time, PushAs looks through every commit you ever made and tells you ho
 
 ### Work in a repo
 
-Click the name of a repo. **Changes** shows what is different since the last commit, and follows along while you work in your editor. Stage whole files or single parts, write what you did, and commit. The account and email the commit gets are right above the message. **< >** opens the repo or a file in your editor; with more than one, PushAs asks once which one you use.
+Click a repo, and it opens in a tab. **Changes** shows what is different since the last commit, and follows along while you work in your editor. Stage whole files, parts or single lines, write what you did, and commit. The account and email the commit gets are right above the message, and people who wrote it with you can go on it too. A message you didn't finish is still there tomorrow. **< >** opens the repo or a file in your editor; with more than one, PushAs asks once which one you use. Did you forget something that belongs in an older commit? The small arrow next to **Change the last commit** puts it there.
 
 <div align="center">
 
@@ -83,7 +83,7 @@ Click the name of a repo. **Changes** shows what is different since the last com
 
 </div>
 
-**History** has one color per branch. Search it by message, person, day, branch, commit ID or file name, and click a commit for its files and lines. From there you can cherry-pick, revert or reset, or make a branch or tag.
+**History** has one color per branch. Search it by message, person, day, branch, commit ID or file name, and click a commit for its files and lines, which come below the others. From there you can cherry-pick, revert or reset (soft, mixed or hard), or make a branch or tag. Choose two commits to compare them, or see all files as they were at one of them, without switching to it.
 
 <div align="center">
 
@@ -94,17 +94,69 @@ Click the name of a repo. **Changes** shows what is different since the last com
 
 </div>
 
-Branches, remotes, tags and stashes are on the left of both. Double-click a branch to switch to it. The rest is in the menu next to each name: merge, rebase, rename, delete, or open a pull request on your host.
+Branches, remotes, tags and stashes are on the left of both. Double-click a branch to switch to it. The rest is a right click away: merge, rebase, compare, rename, delete, or open a pull request on your host. A merge shows how both lines end up first, and you choose fast-forward, a merge commit or squash. Worktrees and submodules are there too, so you can work on two branches at once in two folders.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/merge-dark.webp">
+  <img src="docs/merge-light.webp" alt="The window that merges a branch: a drawing of both lines and the commit that brings them together, with three ways to choose from">
+</picture>
+
+</div>
+
+**Ctrl or Cmd with K** finds everything by name: a repo, a branch, a setting, or something to do.
+
+### Tidy up commits before you push
+
+**Tidy up commits** in the history turns each commit into a card. Drag it to another place, put it in the one below, change its message, or leave it out. Nothing changes until you press **Tidy up**, and **Undo** brings back how it was.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/tidy-dark.webp">
+  <img src="docs/tidy-light.webp" alt="Commits as cards that can be moved, renamed or left out. One is put into another, so four become three. The two at the bottom are on the host already and are locked">
+</picture>
+
+</div>
+
+Commits that are on your host already are locked. If you change those, a force push has to follow. PushAs then shows which commits would go away there, and only replaces what it showed you: if somebody pushed in the meantime, it stops.
+
+### Look back
+
+- **Who wrote each line** shows the person and the commit next to the code, and how the file was before that.
+- **Search inside the code** finds the commits where a word came in or went out.
+- **Find what broke it** takes you to a commit halfway between one that worked and now. Say if it works there, and after a few tries only the one that broke it is left.
+- **Where you were** lists every place the repo was at, so a commit you lost with a reset or a deleted branch comes back.
+- **All files** of a commit, a branch or a tag open without switching to it. Find one by name, read it, or get that version back.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/blame-dark.webp">
+  <img src="docs/blame-light.webp" alt="A file with a colored line for each person who wrote a part of it, their name and the date next to the code">
+</picture>
+
+</div>
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/files-dark.webp">
+  <img src="docs/files-light.webp" alt="All files of a branch on the left with a field to find one by name, and the code of the chosen file on the right">
+</picture>
+
+</div>
 
 ### Fetch, pull and push
 
-Each repo in the list has a button with the number of commits that wait to be pulled or pushed, and one button fetches all repos at once. Each goes with the account of that repo. If some commits have the wrong account, you fix those first, because after a push they stay that way.
+Each repo in the list has a button with the number of commits that wait to be pulled or pushed, and one button fetches all repos at once, by itself every few minutes if you like. Each goes with the account of that repo. If some commits have the wrong account, you fix those first, because after a push they stay that way.
 
 When something is in the way, the message has a button for the way out: a remote that still uses HTTPS, settings of the repo itself, a key your host doesn't know yet, or another account of yours that can push there.
 
 ### Resolve conflicts
 
-When both sides changed the same lines, PushAs shows them one above the other. Choose **Ours**, **Theirs**, **Both** or **Neither** for each place, then **Continue**. **Abort** takes you back to how it was. It works for a pull, merge, rebase, cherry-pick, revert and stash.
+When both sides changed the same lines, PushAs shows them one above the other. Choose **Ours**, **Theirs**, **Both** or **Neither** for each place, or write what should be there, then **Continue**. **Abort** takes you back to how it was. It works for a pull, merge, rebase, cherry-pick, revert and stash.
 
 <div align="center">
 
@@ -117,7 +169,7 @@ When both sides changed the same lines, PushAs shows them one above the other. C
 
 ### Clone a repo, or connect a folder
 
-**Add repos → Clone a repo** takes a link, or the whole `git clone` line, and gets the repo with the account you choose. Commits and pushes there use that account from then on.
+**Add repos → Clone a repo** takes a link, or the whole `git clone` line, and gets the repo with the account you choose. Commits and pushes there use that account from then on. A big repo can come without its old files, or with only its newest commits, and you can keep only the folders you work in on this computer.
 
 <div align="center">
 
@@ -154,6 +206,30 @@ Then publish it: PushAs opens the page on your git host where you make an empty 
 
 Some do things their own way, and PushAs knows how: it creates RSA keys for Azure DevOps and AWS, which take no others, and asks for the SSH user where a host needs one. Pull requests and new repos open on the website of your host, so PushAs needs no token.
 
+### Sign your commits
+
+Anyone can write your name and email on a commit. A signature is made with your key, so nobody else can make it, and your git host can show that the commit is really yours.
+
+Click an account, press **Signature** and turn it on. Git then signs every new commit of that account with the SSH key it already has, in any terminal, editor or AI agent. If you have a GPG key, choose **GPG** there instead. PushAs tries the key first, so a key that can't sign never gets in the way of a commit.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/sign-dark.webp">
+  <img src="docs/sign-light.webp" alt="The Signature window: a commit on paper with the seal of the Work account on it, and the switch to sign every commit" width="560">
+</picture>
+
+</div>
+
+| | |
+|---|---|
+| **GitHub** | Wants the same key a second time, as a *Signing Key*. PushAs copies it, opens the page, and checks when you are done. |
+| **GitLab, Bitbucket** | Use the key they have. |
+| **Codeberg, Gitea, Forgejo** | Want you to press *Verify* next to the key once. |
+| **With a GPG key** | All of them want its public half once. PushAs copies it and opens the page. |
+
+A seal in the history shows whose key a commit was signed with, and warns when it belongs to another account. You also hear about it when git signs the commits of a repo with the wrong key, which happens when you set up one key for the whole computer.
+
 ### One account for a whole folder
 
 Give a folder an account, and every repo in it uses that account, also the ones you clone later. A repo with its own account keeps it. You can also make git refuse commits in repos that have no account yet.
@@ -183,10 +259,15 @@ Your repos as rows, as cards, or grouped by owner. Light or dark, six background
 ### And also
 
 - **The menu bar** of a Mac shows when a commit can still be fixed, and changes the account of a repo right there.
+- **In the terminal**, `pushas .` opens the repo of that folder here. Turn it on in **Settings**. **Terminal** at the top of a repo opens yours in its folder.
+- **Another computer** gets your accounts and their folders from one file. Your SSH keys never go along: each account gets a new one there.
+- **Patches** save a change in a file to send, and take one in from somebody else.
+- **Big files** go into Git LFS with a right click, and you can lock one while you work on it, so everyone sees that it's yours. This needs Git LFS on your computer.
 - **Storage** shows how much disk space each project takes, and how much of that is git history, dependencies and builds. It only reads sizes and never deletes anything.
 - **Moved or renamed** repos, folders and SSH keys are found again by themselves. What PushAs can't find is counted at the top, and you show it the new place.
 - **Removing a repo** is up to you: only the row in the list, its git too, or the whole folder. Before the last two it tells you what is pushed nowhere, and asks again.
 - **Submodules** have their own account. If one isn't in the list yet, PushAs tells you and adds it with one click.
+- **Something wrong?** *Report a problem* in Settings opens a page on GitHub with the error, without your names, emails, repos and folders. You see all of it first.
 - **How it works**, in Settings, answers the common questions, each with a short animation. Press a command there to copy it. Its examples are made up, so your emails and keys are never on screen there.
 
 ## Questions
@@ -195,7 +276,15 @@ Your repos as rows, as cards, or grouped by owner. Light or dark, six background
 <summary><b>Do my accounts leave my computer?</b></summary>
 <br>
 
-No. PushAs has no server and saves no passwords or tokens. It remembers where an SSH key is and never copies it. When it opens, and once an hour after that, it asks GitHub which version is the latest. It connects to your git host with your key only for what you press: check, clone, fetch, pull or push.
+No. PushAs has no server and saves no passwords or tokens. It remembers where an SSH key is and never copies it. When it opens, and once an hour after that, it asks GitHub which version is the latest. It connects to your git host with your key only for what you press: check, clone, fetch, pull or push. If you turn on fetching by itself, that goes on while PushAs is open. In a repo with Git LFS it also asks who locked a file, and in one you cloned without its old files, git gets those when you look at them. When you ask if GitHub has your signing key, it looks at the public list of your GitHub user, without logging in.
+
+</details>
+
+<details>
+<summary><b>Do I have to sign my commits?</b></summary>
+<br>
+
+No. Commits and pushes work the same without it, except in repos that only take signed commits. A key you added to push with, or that `gh` added for you, doesn't sign anything by itself: it opens the door to a repo, and a signature is on each commit.
 
 </details>
 
@@ -244,11 +333,14 @@ First set your repos to **No account** and turn off automatic accounts, then rem
 PushAs only writes normal git settings, so git does the work itself.
 
 - **An account** is a small gitconfig file in the PushAs settings folder. It sets `user.name`, `user.email` and `core.sshCommand`, and sends `https://` remotes on that host over SSH.
+- **An account that signs** also has `gpg.format`, `gpg.ssh.program`, `user.signingkey`, `commit.gpgsign` and `tag.forceSignAnnotated` in that file. Turned off, PushAs writes nothing about signatures, so what you set up yourself still counts. With a GPG key, `gpg.format` is `openpgp` and git uses the GnuPG on your computer. Signing with SSH needs git 2.34 or newer.
 - **A repo with an account** gets one `include.path` line in its `.git/config`. *No account* removes that line and leaves the rest of the file as it was. Worktrees use the account of the repo they belong to.
 - **Automatic accounts** are `includeIf` rules in one file in that same folder. Your global `.gitconfig` gets a single `include.path` line for it, which goes away when you turn everything off.
 - **Initialize** in a folder runs `git init`, sets the account, and writes a `.gitignore`, or adds what is missing to the one you have. If a step fails, the folder is as it was.
 - **Fetch, pull, push and clone** run the same git commands you would, with the key of the account. A push goes to the remote git itself would pick, such as your fork. A pull merges, unless you told git to rebase. If both sides changed the same lines, your files are as they were until you choose to resolve it. Git would write over files it ignores, such as `.env`, so PushAs looks for those first and stops.
-- **In the window of a repo**, everything is plain git too, so you can go on in a terminal at any time. Amend, rebase and reset only work on commits that no host has yet. Discarding a file moves it to the trash first.
+- **In the window of a repo**, everything is plain git too, so you can go on in a terminal at any time. Tidying up is an interactive rebase, folders you leave out are `git sparse-checkout`, and big files and locks are `git lfs`. Before anything changes a commit that a host has, PushAs asks, and a force push is always `--force-with-lease` for the exact commit you saw. Discarding a file moves it to the trash first.
+- **Finding what broke it** is `git bisect`, and **Where you were** is the reflog of git, which keeps lost commits for 30 days or more.
+- **`pushas`** in the terminal is a small file in a folder of your own, such as `~/.local/bin`. PushAs never changes the settings of your shell, and turned off, the file is gone.
 - **Connecting a folder** adds the remote and fetches it. Without commits of your own, the folder takes over its history and only gets the files it misses. With commits, both histories are merged, and where they have nothing in common, your version of a file stays.
 - **Networks that block SSH:** if port 22 is closed, PushAs uses port 443, which GitHub, GitLab and Bitbucket offer for this. That goes in the file of the account too.
 - **Finding things again** works by the time a `.git`, folder or key was made, which stays the same when you move or rename it. PushAs looks around the old place and in the folders of your other repos, never through your whole disk.
@@ -263,7 +355,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-Before a pull request, run `pnpm check`, `pnpm test` and `cargo test` in `src-tauri`.
+Before a pull request, run `pnpm check`, `pnpm test` and `cargo test` in `src-tauri`. On a Mac, `pnpm screens` opens every window in three sizes and both languages, with a mock in the place of Rust, and checks what is in it. `pnpm screens tidy` runs only one of them.
 
 ## Credits
 

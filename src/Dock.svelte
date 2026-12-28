@@ -4,6 +4,7 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { changes } from './changes'
   import { t } from './i18n.svelte'
+  import { cmd } from './keys'
   import Picker, { type Option } from './Picker.svelte'
   import { records } from './records'
   import Ring from './Ring.svelte'
@@ -30,6 +31,11 @@
     onappearance,
     onhelp,
     onchanges,
+    onfind,
+    onkeys,
+    onreport,
+    onmove,
+    onshim,
   }: {
     view: string
     empty: boolean
@@ -50,6 +56,11 @@
     onappearance: () => void
     onhelp: () => void
     onchanges: () => void
+    onfind: () => void
+    onkeys: () => void
+    onreport: () => void
+    onmove: () => void
+    onshim: () => void
   } = $props()
 
   const settings = $derived<Option[]>([
@@ -57,12 +68,16 @@
     { value: 'appearance', label: t('Appearance') },
     ...(empty ? [] : [{ value: 'storage', label: t('Storage per project') }]),
     ...(empty ? [] : [{ value: 'editor', label: t('Editor') }]),
+    { value: 'shim', label: t('PushAs in the terminal') },
+    { value: 'move', label: t('Accounts on another computer') },
     { value: 'sound', label: t('Sound'), note: sound.volume ? `${sound.volume}` : t('Off') },
+    { value: 'keys', label: t('Keyboard shortcuts'), note: `${cmd} /` },
     { value: 'help', label: t('How it works') },
     { value: 'changes', label: t("What's new"), note: changes[0].version },
+    { value: 'report', label: t('Report a problem') },
     { value: 'home', label: t('Opening screen') },
   ])
-  const open: Record<string, () => void> = $derived({ auto: onauto, editor: oneditor, appearance: onappearance, storage: onstorage, sound: tune, help: onhelp, changes: onchanges, home: onhome })
+  const open: Record<string, () => void> = $derived({ auto: onauto, editor: oneditor, appearance: onappearance, storage: onstorage, sound: tune, help: onhelp, changes: onchanges, home: onhome, keys: onkeys, report: onreport, move: onmove, shim: onshim })
 
   let wheel: HTMLElement
   let tuning = $state(false) // the volume
@@ -91,14 +106,6 @@
   }
 
   let nav: HTMLElement
-  let marker: HTMLElement
-
-  // The orange mark slides to the view you are in.
-  $effect(() => {
-    const tile = nav.querySelector<HTMLElement>(`[data-view='${view === 'none' ? 'none' : 'all'}']`)!
-    marker.style.transform = `translateX(${tile.offsetLeft + tile.offsetWidth / 2 - 6}px)`
-    marker.style.opacity = view === 'all' || view === 'none' ? '1' : '0'
-  })
 </script>
 
 <svelte:window {onkeydown} onpointerdown={(e) => !wheel.contains(e.target as Node) && (tuning = false)} />
@@ -141,23 +148,28 @@
     </span>
   </Picker>
   <button class="tile wide plus person" aria-label={t('Add account')} onclick={onaccount}>
-    {@render icon('M8 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 16.5c0-3 2.3-4.5 5.5-4.5s5.500 1.500 5.500 4.500', 'M15.500 6v5M13 8.500h5')}<span class="text">{t('Add account')}</span>
+    {@render icon(strokes.person[0], strokes.person[1])}<span class="text">{t('Add account')}</span>
     <span class="tip short">{t('Add account')}</span>
   </button>
   <button class={['tile deck', { on: music.on }]} aria-label={t('Music')} onclick={onmusic}>
     <Vinyl size={30} record={records.find((r) => r.id === music.track)!} on arm />
     <span class="tip">{t('Music')}</span>
   </button>
-  <Picker options={settings} value="" label={t('Settings')} rows={8.5} onpick={(name) => open[name]()}>
+  <button class="tile find" aria-label={t('Find a command')} onclick={onfind}>
+    {@render icon('', strokes.find[1])}<span class="tip">{t('Find a command')} <i class="cap">{cmd}</i><i class="cap">K</i></span>
+  </button>
+  <Picker options={settings} value="" label={t('Settings')} rows={13} onpick={(name) => open[name]()}>
     {#snippet mark({ value })}
       <span class={['item', value]}>
-        {#if value === 'auto'}{@render icon('M2.5 15.5v-11h5l2 2.5h8v8.5z', 'M7.5 11.2l2 2 3.500-3.700')}
+        {#if value === 'auto'}{@render icon(strokes.auto[0], strokes.auto[1])}
         {:else if value === 'appearance'}<Ring size={20} />
-        {:else if value === 'storage'}{@render icon('M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0z', 'M10 3v7l5 5')}
+        {:else if value === 'storage'}{@render icon(strokes.storage[0], strokes.storage[1])}
         {:else if value === 'editor'}{@render icon('', strokes.edit[1])}
+        {:else if value === 'shim'}{@render icon(strokes.terminal[0], strokes.terminal[1])}
+        {:else if value === 'move' || value === 'keys' || value === 'report'}{@render icon(strokes[value][0], strokes[value][1])}
         {:else if value === 'sound'}{@render icon('M3 8v4h3l4 3.500v-11L6 8z', sound.volume ? 'M13 7.500a3.500 3.500 0 0 1 0 5M15 5a7 7 0 0 1 0 10' : 'M13 8l4 4M17 8l-4 4')}
-        {:else if value === 'help'}{@render icon('M10 15.200v.01', 'M7.300 7.600a2.700 2.700 0 1 1 4.100 2.300c-.9.600-1.400 1-1.400 2.100')}
-        {:else if value === 'changes'}{@render icon('', 'M10 3.500c.700 4 2.500 5.800 6.500 6.500-4 .700-5.800 2.500-6.500 6.500-.700-4-2.500-5.800-6.500-6.500 4-.700 5.800-2.500 6.500-6.500z')}
+        {:else if value === 'help'}{@render icon(strokes.help[0], strokes.help[1])}
+        {:else if value === 'changes'}{@render icon(strokes.news[0], strokes.news[1])}
         {:else}{@render icon('', 'M6 3.4v.01M6 6.7v.01M6 10v.01M6 13.3v.01M6 16.6v.01M10 3.4v.01M10 10v.01M13.8 3.4v.01M13.8 6.7v.01M13.8 10v.01')}{/if}
       </span>
     {/snippet}
@@ -172,7 +184,6 @@
     </span>
   </Picker>
   <div class="wheel-spot" bind:this={wheel}><Wheel open={tuning} value={sound.volume} label={t('Volume')} onchange={setVolume} /></div>
-  <span class="marker" bind:this={marker}></span>
 </nav>
 
 <style>
@@ -357,16 +368,26 @@
     display: contents;
   }
 
-  .marker {
+  /* The light under the view you are in. It comes up under the key, and goes out under the one before. */
+  [data-view]::after {
+    content: '';
     position: absolute;
-    bottom: 2px;
-    left: 0;
+    bottom: -6px;
+    left: calc(50% - 6px);
     width: 12px;
     height: 4px;
     border-radius: 2px;
     background: var(--tint);
     box-shadow: var(--led), 0 0 8px var(--tint);
-    transition: transform 320ms var(--ease-out), opacity 160ms ease;
+    opacity: 0;
+    transform: scale(0.3, 0.6);
+    transition: transform 160ms var(--ease-out), opacity 120ms ease;
+  }
+
+  [data-view][aria-current='true']::after {
+    opacity: 1;
+    transform: none;
+    transition: transform 320ms cubic-bezier(0.34, 1.8, 0.5, 1), opacity 120ms ease;
   }
 
   .tip {
@@ -447,7 +468,7 @@
       transform: rotate(360deg);
     }
 
-    :global([role='option']:hover) :is(.auto, .sound, .help, .changes, .home, .editor) .moves {
+    :global([role='option']:hover) :is(.auto, .sound, .help, .changes, .home, .editor, .shim, .move, .keys, .report) .moves {
       transform: scale(1.18);
     }
   }
@@ -474,10 +495,10 @@
       transform: none;
     }
 
-    .marker,
+    [data-view]::after,
     .tip,
     .knob {
-      transition: opacity 140ms ease;
+      transition: opacity 140ms ease !important;
     }
 
     .rail {

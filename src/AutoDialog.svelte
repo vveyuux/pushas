@@ -6,7 +6,7 @@
   import { slide } from 'svelte/transition'
   import { api, type Account } from './api'
   import { answer, t } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import { play } from './sound.svelte'
   import Tag from './Tag.svelte'
 
@@ -60,7 +60,7 @@
 </script>
 
 <dialog
-  {@attach (node) => node.showModal()}
+  {@attach show}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}

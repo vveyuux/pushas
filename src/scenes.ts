@@ -2,8 +2,11 @@ import { changes } from './changes'
 import { bead, tile } from './gloss'
 import { spell } from './glyphs'
 import { commitCount, fileCount, t } from './i18n.svelte'
+import { cmd } from './keys'
 import { logos } from './logos'
 import { records } from './records'
+import { edge } from './Seal.svelte'
+import { strokes } from './strokes'
 
 /** Made up. Your own accounts would be in every screenshot and shared screen of How it works. */
 export const cast = {
@@ -948,4 +951,718 @@ const data: Scene = {
   },
 }
 
-export const scenes: Record<string, Scene> = { start, begin, clone, join, hosts: places, changes: changed, branch: branched, stash: stashed, clash: clashed, push, auto, agents, submodules, remove, orange, fix, graph, email, lost, trouble, gh, look, storage, update, data }
+/** The wax of Seal, with a check in it. */
+function wax(pen: Pen, who: typeof first, x: number, y: number, r: number, alpha: number) {
+  const outline = new Path2D(edge(who.label))
+  const under = pen.createLinearGradient(0, 35, 0, 100)
+  under.addColorStop(0, 'rgb(0 0 0 / 0)')
+  under.addColorStop(1, 'rgb(0 0 0 / 0.36)')
+  const light = pen.createRadialGradient(34, 20, 0, 34, 20, 52)
+  light.addColorStop(0, 'rgb(255 255 255 / 0.62)')
+  light.addColorStop(1, 'rgb(255 255 255 / 0)')
+  pen.save()
+  pen.globalAlpha = alpha
+  pen.translate(x, y)
+  pen.rotate(-0.14)
+  pen.scale(r / 50, r / 50)
+  pen.translate(-50, -50)
+  for (const fill of [who.color, under, light]) {
+    pen.fillStyle = fill
+    pen.fill(outline)
+  }
+  pen.fillStyle = 'rgb(0 0 0 / 0.24)'
+  pen.beginPath()
+  pen.arc(50, 50, 30.5, 0, WHOLE)
+  pen.fill()
+  pen.strokeStyle = '#fff'
+  pen.lineWidth = 8.5
+  pen.lineCap = pen.lineJoin = 'round'
+  pen.stroke(new Path2D('M36 51l10 10 19-22'))
+  pen.restore()
+}
+
+/** Two commits with the same name and email. Only one gets the wax, and the host sees the difference. */
+const sign: Scene = {
+  lasts: 3.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 32, 500)
+    const card = (wide - 20) / 2
+    const [left, y] = [(w - wide) / 2, h / 2]
+    const high = 86
+    const hit = 1.5
+    const shake = time > hit ? Math.sin((time - hit) * 34) * 3 * (1 - part(time, hit, 0.3)) : 0
+    for (const mine of [true, false]) {
+      const come = out(time, mine ? 0.15 : 0.3, 0.5)
+      const x = left + (mine ? 0 : card + 20)
+      const down = y + (1 - come) * 14 + (mine ? shake : 0)
+      write(pen, mine ? t('Your commit') : t('Someone else, as you'), x + card / 2, down - high / 2 - 17, { size: 13, weight: 500, color: QUIET, align: 'center', alpha: come, max: card })
+      pen.globalAlpha = come
+      box(pen, x, down - high / 2, card, high, 13, '#3a3a40')
+      pen.globalAlpha = 1
+      const typed = out(time, 0.6, 0.4)
+      write(pen, first.user, x + 16, down - 21, { alpha: typed, max: card - 32 })
+      write(pen, first.email, x + 16, down, { size: 13, weight: 500, color: QUIET, alpha: typed, max: card - 32 })
+      const seen = out(time, mine ? 2.2 : 2.45, 0.4)
+      write(pen, mine ? 'Verified' : t('Not signed'), x + card / 2, down + high / 2 + 20 - (1 - seen) * 6, { size: 13, color: mine ? '#56d364' : QUIET, weight: mine ? 600 : 500, align: 'center', alpha: seen, max: card })
+    }
+    if (time < 1.1) return
+    const near = part(time, 1.1, hit - 1.1) ** 2
+    wax(pen, first, left + card - 27, y + 33 + shake - (1 - near) * 70, 23 * (1.35 - 0.35 * near), Math.min(1, near * 2))
+  },
+}
+
+const GREEN = '#4fd69c'
+
+/** One end of a wire: a name, and the commits it has. */
+function shelf(pen: Pen, name: string, x: number, y: number, slots: number) {
+  const wide = slots * 24 + 14
+  box(pen, x, y - 24, wide, 48, 24, PANEL)
+  write(pen, name, x + wide / 2, y + 42, { size: 13, weight: 500, color: QUIET, align: 'center', max: wide + 10 })
+  for (let slot = 0; slot < slots; slot++) unlit(pen, x + 19 + slot * 24, y)
+}
+
+/** You drag over two lines of a file, and only those are staged. */
+const pieces: Scene = {
+  lasts: 4.2,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 40, 460)
+    const [left, top, code] = [(w - wide) / 2, h / 2 - 78, wide * 0.58]
+    const right = left + code + 16
+    const room = wide - code - 16
+    box(pen, left, top, code, 118, 13, PANEL)
+    box(pen, right, top, room, 118, 13, 'rgb(255 255 255 / 0.03)')
+    write(pen, t('Staged'), right + room / 2, top + 100, { size: 13, weight: 500, color: QUIET, align: 'center', max: room - 16 })
+    const over = glide(time, 2.6, 0.7)
+    const lines = [0.62, 0.8, 0.5, 0.7, 0.44]
+    for (const [n, long] of lines.entries()) {
+      const y = top + 19 + n * 20
+      const mine = n === 1 || n === 2
+      const chosen = mine ? out(time, 0.9 + (n - 1) * 0.35, 0.2) : 0
+      if (n && n < 4) box(pen, left + 8, y - 10, code - 16, 20, 6, 'rgb(79 214 156 / 0.13)')
+      box(pen, left + 14, y - 8, 24, 16, 5, `rgb(79 214 156 / ${0.55 * chosen})`)
+      write(pen, `${n + 7}`, left + 26, y + 1, { size: 13, weight: 500, color: chosen > 0.5 ? INK : QUIET, align: 'center', mono: true })
+      const [x, line] = [left + 50, (code - 70) * long]
+      box(pen, x, y - 4, line, 8, 4, n && n < 4 ? GREEN : 'rgb(255 255 255 / 0.2)')
+      if (!mine || !over) continue
+      const [toX, toY] = [right + 14, top + 30 + (n - 1) * 20]
+      box(pen, x + (toX - x) * over, y - 4 + (toY - y) * over - Math.sin(over * Math.PI) * 18, line + (Math.min(line, room - 28) - line) * over, 8, 4, GREEN)
+    }
+    // The pointer, from the first line to the second.
+    const drag = glide(time, 0.8, 0.55)
+    const seen = out(time, 0.3) * (1 - part(time, 1.7, 0.3))
+    dot(pen, left + 26, top + 43 + drag * 20, 7, INK, seen * 0.9)
+    if (time < 1.25) return
+    pen.globalAlpha = 1
+    key(pen, t('Stage {lines}', { lines: t('{n} lines', { n: 2 }) }), '', left + code / 2, top + 140 + (1 - out(time, 1.25, 0.3)) * 8, time, 2)
+  },
+}
+
+/** The old commits go off the host only when you have seen them, and yours take their place. */
+const force: Scene = {
+  lasts: 5,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 60, 420)
+    const [left, right, y] = [(w - wide) / 2, (w + wide) / 2, h / 2 + 14]
+    shelf(pen, t('This computer'), left, y, 4)
+    shelf(pen, 'GitHub', right - 110, y, 4)
+    for (let slot = 0; slot < 3; slot++) dot(pen, left + 19 + slot * 24, y, 8.5, first.color)
+    dot(pen, right - 91, y, 8.5, first.color)
+    for (const [n, slot] of [1, 2, 3].entries()) {
+      const falls = part(time, 2.6 + n * 0.1, 0.45)
+      const x = right - 91 + slot * 24
+      dot(pen, x, y + falls ** 2 * 60, 8.5, ORANGE, 1 - falls)
+      const near = part(time, 0.6 + n * 0.25, 0.7)
+      if (near && near < 1) {
+        pen.strokeStyle = ORANGE
+        pen.lineWidth = 2
+        pen.globalAlpha = (1 - near) ** 2
+        pen.beginPath()
+        pen.arc(x, y, 8 + 12 * out(near, 0, 1), 0, WHOLE)
+        pen.stroke()
+        pen.globalAlpha = 1
+      }
+    }
+    for (const slot of [1, 2]) {
+      const over = glide(time, 3.1 + (2 - slot) * 0.14, 0.8)
+      if (over) dot(pen, left + 19 + slot * 24 + (right - 110 - left) * over, y - Math.sin(over * Math.PI) * 20, 8.5, first.color)
+    }
+    write(pen, t('Commits that go'), right - 55, y - 44, { size: 13, weight: 500, color: ORANGE, align: 'center', alpha: out(time, 0.7) * (1 - part(time, 2.4, 0.25)), max: 150 })
+    key(pen, t('Force push'), t('Up to date'), w / 2, y - 66, time, 2.2)
+  },
+}
+
+/** Four cards. One goes into the card below it, and the last two change places. */
+const tidy: Scene = {
+  lasts: 4.6,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 48, 360)
+    const [left, top] = [(w - wide) / 2, h / 2 - 80]
+    const into = glide(time, 0.9, 0.6)
+    const swap = glide(time, 2.2, 0.7)
+    const cards = [
+      ['Fix a typo', 1 * into, first.color],
+      ['Add invoices', 1, first.color],
+      ['Test refunds', 2 + swap, second.color],
+      ['Round the total', 3 - swap, second.color],
+    ] as const
+    // From the back to the front: the one that moves is on top.
+    for (const n of [3, 1, 0, 2]) {
+      const [text, row, color] = cards[n]
+      const lift = n === 0 ? Math.sin(into * Math.PI) : n === 2 ? Math.sin(swap * Math.PI) : 0
+      const gone = n === 0 ? part(time, 1.4, 0.2) : 0
+      if (gone === 1) continue
+      const y = top + row * 41 - glide(time, 1.7, 0.4) * 32
+      pen.save()
+      pen.globalAlpha = 1 - gone
+      pen.shadowColor = 'rgb(0 0 0 / 0.5)'
+      pen.shadowBlur = 16 * lift
+      pen.shadowOffsetY = 6 * lift
+      box(pen, left - lift * 4, y - lift * 2, wide + lift * 8, 36, 10, '#3a3a40')
+      pen.restore()
+      dot(pen, left + 19, y + 18, 6, color, 1 - gone)
+      write(pen, text, left + 36, y + 19, { size: 13, alpha: 1 - gone, max: wide - 90 })
+      if (n === 1) write(pen, '+1', left + wide - 32, y + 19, { size: 13, color: QUIET, alpha: out(time, 1.55) })
+    }
+    write(pen, t('{was} become {now}', { was: commitCount(4), now: '3' }), w / 2, top + 149, { size: 13, weight: 500, color: QUIET, align: 'center', alpha: out(time, 3.2), max: wide })
+  },
+}
+
+/** Two commits come off, and what they changed ends up in another place each time. */
+const reset: Scene = {
+  lasts: 6.4,
+  draw(pen, time, w, h) {
+    const gap = Math.min(22, (w - 24 - 258) / 2)
+    const left = (w - 258 - gap * 2) / 2
+    const y = h / 2 + 12
+    const names = [t('Commits'), t('Staged'), t('Changes')]
+    for (const [n, name] of names.entries()) shelf(pen, name, left + n * (86 + gap), y, 3)
+    const at = (tray: number, slot: number) => left + tray * (86 + gap) + 19 + slot * 24
+    dot(pen, at(0, 0), y, 8.5, first.color)
+    const off = time >= 0.9
+    for (const slot of [1, 2]) {
+      if (!off) dot(pen, at(0, slot), y, 8.5 * out(time, 0.1 + slot * 0.12, 0.3), first.color)
+      else {
+        pen.strokeStyle = time > 4.4 ? ORANGE : first.color
+        pen.lineWidth = 1.5
+        pen.beginPath()
+        pen.arc(at(0, slot), y, 6.5, 0, WHOLE)
+        pen.stroke()
+      }
+    }
+    // They come up where they are, one way after the other. With hard there is nothing left.
+    for (const [n, from] of [0.9, 2.7].entries())
+      for (const slot of [0, 1]) {
+        const alpha = 1 - part(time, from + 1.6, 0.2)
+        const grown = out(time, from + 0.15 + slot * 0.08, 0.3)
+        if (grown > 0 && alpha > 0) dot(pen, at(n + 1, slot), y, 8.5 * grown, first.color, alpha)
+      }
+    for (const [n, name] of ['Soft', 'Mixed', 'Hard'].entries()) {
+      const from = 0.9 + n * 1.8
+      const alpha = out(time, from, 0.25) * (n < 2 ? 1 - part(time, from + 1.6, 0.2) : 1)
+      if (alpha) write(pen, name, w / 2, y - 60, { size: 17, color: n === 2 ? ORANGE : INK, align: 'center', alpha })
+    }
+  },
+}
+
+/** Every line has the color of the person who wrote it, and one tells more. */
+const blame: Scene = {
+  lasts: 3.8,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 40, 440)
+    const [left, top] = [(w - wide) / 2, h / 2 - 74]
+    box(pen, left, top, wide, 148, 13, PANEL)
+    const who = Math.min(124, wide * 0.34)
+    const stretches = [[2, first.color, 'Ann'], [1, second.color, 'Bo'], [3, first.color, 'Ann']] as const
+    const found = out(time, 2, 0.35)
+    let row = 0
+    for (const [n, [lines, color, name]] of stretches.entries()) {
+      const y = top + 14 + row * 20.5
+      const come = out(time, 0.4 + n * 0.45, 0.4)
+      if (n === 1) box(pen, left + 6, y - 1, wide - 12, lines * 20.5, 6, `rgb(31 163 122 / ${0.3 * found})`)
+      box(pen, left + 12, y + 2, 4, (lines * 20.5 - 5) * come, 2, color)
+      write(pen, name, left + 25, y + 10, { size: 13, weight: 500, alpha: come, max: who - 20 })
+      for (let line = 0; line < lines; line++) box(pen, left + who, y + 6 + line * 20.5, (wide - who - 24) * [0.5, 0.86, 0.66, 0.4, 0.74, 0.56][row + line], 8, 4, 'rgb(255 255 255 / 0.2)')
+      row += lines
+    }
+    // The commit of that line comes out from under it.
+    if (!found) return
+    pen.save()
+    pen.shadowColor = 'rgb(0 0 0 / 0.5)'
+    pen.shadowBlur = 18
+    pen.globalAlpha = found
+    const [x, y] = [left + who - 10, top + 78 + (1 - found) * -10]
+    box(pen, x, y, wide - who - 4, 46, 10, '#46464d')
+    pen.restore()
+    dot(pen, x + 18, y + 23, 6, second.color, found)
+    write(pen, 'Round the total', x + 34, y + 24, { size: 13, alpha: found, max: wide - who - 50 })
+  },
+}
+
+/** Half of the commits go with every answer, until one is left. */
+const hunt: Scene = {
+  lasts: 5.2,
+  draw(pen, time, w, h) {
+    const count = 9
+    const pitch = Math.min(46, (w - 48) / (count - 1))
+    const [left, y] = [w / 2 - (pitch * (count - 1)) / 2, h / 2 - 8]
+    const tries = [[4, true, 0.9], [6, false, 2.1], [5, false, 3.3]] as const
+    // What is known: everything up to a commit that works, everything from one that is broken.
+    const at = (n: number) => Math.min(...tries.filter(([spot, works]) => (works ? n <= spot : n > spot)).map(([, , when]) => when + 0.35), 99)
+    pen.strokeStyle = OFF
+    pen.lineWidth = 3
+    pen.beginPath()
+    pen.moveTo(left, y)
+    pen.lineTo(left + pitch * (count - 1), y)
+    pen.stroke()
+    for (let n = 0; n < count; n++) {
+      const works = n <= 4
+      const turn = flip(time, at(n) + Math.abs(n - 5) * 0.04, NONE, works ? GREEN : NONE)
+      const dim = works ? 1 : 1 - 0.65 * out(time, at(n))
+      const it = n === 5 ? flip(time, 3.7, NONE, ORANGE) : turn
+      dot(pen, left + n * pitch, y - it.hop * 6, (n === 5 && time > 3.7 ? 12 : 9) * it.size, it.color, n === 5 ? 1 : dim)
+    }
+    const spots = tries.map(([spot]) => spot)
+    const place = spots[0] + (spots[1] - spots[0]) * glide(time, 1.5, 0.5) + (spots[2] - spots[1]) * glide(time, 2.7, 0.5)
+    pen.strokeStyle = INK
+    pen.lineWidth = 2.5
+    pen.globalAlpha = out(time, 0.3)
+    pen.beginPath()
+    pen.arc(left + place * pitch, y, 17, 0, WHOLE)
+    pen.stroke()
+    pen.globalAlpha = 1
+    const over = out(time, 3.8, 0.3)
+    for (const works of [true, false]) {
+      const press = tries.reduce((sum, [, say, when]) => sum + (say === works ? part(time, when, 0.12) - part(time, when + 0.2, 0.2) : 0), 0)
+      pen.save()
+      pen.translate(w / 2 + (works ? -52 : 52), y + 60)
+      pen.scale(1 - press * 0.06, 1 - press * 0.06)
+      pen.globalAlpha = 1 - over
+      box(pen, -44, -14, 88, 28, 14, press > 0.5 ? '#cfcfd4' : INK)
+      write(pen, works ? t('Works') : t('Broken'), 0, 1, { size: 13, color: '#1c1c1e', align: 'center', alpha: 1 - over, max: 76 })
+      pen.restore()
+    }
+    write(pen, t('This commit broke it'), w / 2, y + 65 - 5 * out(time, 4), { size: 13, align: 'center', alpha: out(time, 4), max: w - 40 })
+  },
+}
+
+/** The branch went back, and the commits it left are still there to get. */
+const found: Scene = {
+  lasts: 4.4,
+  draw(pen, time, w, h) {
+    const pitch = Math.min(64, (w - 70) / 5)
+    const [left, y] = [w / 2 - pitch * 2.5, h / 2 - 6]
+    const x = (n: number) => left + n * pitch
+    const back = glide(time, 0.5, 0.7)
+    const got = out(time, 2.6, 0.4)
+    pen.lineWidth = 3
+    pen.strokeStyle = OFF
+    pen.beginPath()
+    pen.moveTo(x(0), y)
+    pen.lineTo(x(5), y)
+    pen.stroke()
+    for (let n = 0; n < 6; n++) {
+      const lost = n > 2
+      const turn = lost && time > 2.5 ? flip(time, 2.6 + (n - 3) * 0.12, NONE, second.color) : { color: first.color, size: 1, hop: 0 }
+      dot(pen, x(n), y - turn.hop * 6, 9 * turn.size, lost && back > (5 - n) / 3 + 0.1 && time < 2.6 ? NONE : turn.color, lost ? 1 - 0.55 * back * (1 - got) : 1)
+    }
+    const flag = (name: string, at: number, color: string, alpha: number, side = -1) => {
+      pen.font = '600 13px Anuphan, system-ui, sans-serif'
+      const wide = Math.min(110, pen.measureText(name).width) + 22
+      pen.globalAlpha = alpha
+      box(pen, at - wide / 2, y + side * 34 - 12, wide, 24, 12, color)
+      pen.globalAlpha = 1
+      write(pen, name, at, y + side * 34 + 1, { size: 13, align: 'center', alpha, max: 110 })
+    }
+    flag('main', x(5 - 3 * back), first.color, 1)
+    flag('found', x(5), second.color, got)
+    key(pen, t('New branch here'), t('It is back.'), w / 2, y + 62, time, 1.9)
+  },
+}
+
+/** A second folder comes out of the first, with another branch in it. */
+const trees: Scene = {
+  lasts: 4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 380)
+    const [left, y, size] = [(w - wide) / 2, h / 2 - 2, Math.min(160, wide * 0.44)]
+    const over = glide(time, 0.7, 0.8)
+    const x = left + (wide - size) * over
+    if (over) folder(pen, over > 0.6 ? 'shop-fix' : repos[0], x, y - Math.sin(over * Math.PI) * 18, size)
+    folder(pen, repos[0], left, y, size)
+    for (const [n, name] of ['main', 'fix'].entries()) {
+      const at = n ? x : left
+      const alpha = n ? out(time, 1.5) : 1
+      write(pen, name, at + size / 2, y + 60, { size: 13, weight: 500, color: QUIET, align: 'center', alpha, max: size })
+      const slots = Math.floor((size - 28) / 22)
+      for (let slot = 0; slot < slots; slot++) {
+        const [mx, my, falls] = [at + 24 + slot * 22, y - 6, n ? 1.8 + slot * 0.22 : 2.1 + slot * 0.3]
+        if (alpha < 1 && n) continue
+        unlit(pen, mx, my)
+        if (time > falls && (n || slot < slots - 1)) dot(pen, mx, my - fall(time, falls, 40), 6.5, n ? second.color : first.color, part(time, falls, 0.12))
+      }
+    }
+  },
+}
+
+/** A commit travels as a file, past the host, and is a commit again on the other side. */
+const patch: Scene = {
+  lasts: 4.2,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 60, 420)
+    const [left, right, y] = [(w - wide) / 2, (w + wide) / 2, h / 2 + 8]
+    shelf(pen, t('This computer'), left, y, 4)
+    shelf(pen, t('Another computer'), right - 110, y, 4)
+    for (let slot = 0; slot < 3; slot++) dot(pen, left + 19 + slot * 24, y, 8.5, first.color)
+    for (let slot = 0; slot < 2; slot++) dot(pen, right - 91 + slot * 24, y, 8.5, first.color)
+    const [out1, over, down] = [out(time, 0.6, 0.5), glide(time, 1.3, 1), part(time, 2.5, 0.25)]
+    const x = left + 67 + (right - 91 + 48 - left - 67) * over
+    const top = y - 58 * out1 - Math.sin(over * Math.PI) * 16
+    if (out1 && down < 1) {
+      pen.globalAlpha = out1 * (1 - down)
+      box(pen, x - 48, top - 18 + down * 30, 96, 36, 8, '#e8e8ec')
+      dot(pen, x - 32, top + down * 30, 6, first.color, out1 * (1 - down))
+      write(pen, 'fix.patch', x - 20, top + 1 + down * 30, { size: 13, color: '#1c1c1e', alpha: out1 * (1 - down), max: 64 })
+      pen.globalAlpha = 1
+    }
+    if (time > 2.6) dot(pen, right - 43, y - fall(time, 2.6, 44), 8.5, first.color, part(time, 2.6, 0.12))
+  },
+}
+
+/** A key of a keyboard. `down` is how far it is pressed. */
+function cap(pen: Pen, text: string, x: number, y: number, size: number, down: number) {
+  box(pen, x - size / 2, y - size / 2 + 5, size, size, 11, '#141416')
+  box(pen, x - size / 2, y - size / 2 + down * 4, size, size, 11, down > 0.5 ? '#55555d' : '#46464d')
+  box(pen, x - size / 2 + 1, y - size / 2 + down * 4 + 1, size - 2, 2, 1, 'rgb(255 255 255 / 0.16)')
+  write(pen, text, x, y + 1 + down * 4, { size: size * 0.38, align: 'center', max: size - 10 })
+}
+
+/** Two keys, a word, and what you wanted is there. */
+const keys: Scene = {
+  lasts: 4.2,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 40, 360)
+    const [left, y] = [(w - wide) / 2, h / 2]
+    const down = (at: number) => part(time, at, 0.1) - part(time, at + 0.45, 0.15)
+    const up = out(time, 1.1, 0.4)
+    cap(pen, cmd, w / 2 - 29, y + 50 * up, 48, down(0.5))
+    cap(pen, 'K', w / 2 + 29, y + 50 * up, 48, down(0.62))
+    if (!up) return
+    const top = y - 78
+    pen.globalAlpha = up
+    box(pen, left, top + (1 - up) * 16, wide, 38, 12, '#2c2c31')
+    pen.globalAlpha = 1
+    const word = 'stash'.slice(0, Math.round(part(time, 1.6, 0.7) * 5))
+    write(pen, word, left + 18, top + 20 + (1 - up) * 16, { alpha: up, max: wide - 36 })
+    if (up === 1) box(pen, left + 20 + pen.measureText(word).width, top + 11, 1.5, 17, 1, INK)
+    const found = out(time, 2.4, 0.3)
+    const done = part(time, 3.1, 0.1) - part(time, 3.3, 0.2)
+    pen.globalAlpha = found
+    box(pen, left + 4, top + 46, wide - 8, 36, 10, done > 0.5 ? '#2f5cb4' : first.color)
+    pen.globalAlpha = 1
+    write(pen, t('Stash changes'), left + 18, top + 65, { alpha: found, max: wide - 40 })
+  },
+}
+
+/** You type two words in a terminal, and the repo opens. */
+const shim: Scene = {
+  lasts: 3.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 40, 420)
+    const [left, top] = [(w - wide) / 2, h / 2 - 66]
+    const come = out(time, 1.9, 0.5)
+    const room = wide * 0.62
+    box(pen, left, top - 8, room, 112, 13, '#101012')
+    for (const n of [0, 1, 2]) dot(pen, left + 16 + n * 13, top + 8, 4, ['#ff6058', '#ffbd2e', '#28c840'][n])
+    write(pen, '~/code/shop', left + 16, top + 34, { size: 13, weight: 500, color: QUIET, mono: true, max: room - 30 })
+    write(pen, `$ ${'pushas .'.slice(0, Math.round(part(time, 0.5, 0.8) * 8))}`, left + 16, top + 58, { size: 13, weight: 500, mono: true, max: room - 30 })
+    if (!come) return
+    const [x, y, size] = [left + wide * 0.36, top + 48 + (1 - come) * 18, wide * 0.64]
+    pen.save()
+    pen.shadowColor = 'rgb(0 0 0 / 0.55)'
+    pen.shadowBlur = 22
+    pen.shadowOffsetY = 8
+    pen.globalAlpha = come
+    box(pen, x, y, size, 88, 13, '#3a3a40')
+    pen.restore()
+    write(pen, repos[0], x + 18, y + 24, { alpha: come, max: size - 36 })
+    tag(pen, first, x + 18, y + 47, 9, 0, size - 36, come)
+    const slots = Math.floor((size - 36) / 20)
+    for (let slot = 0; slot < slots; slot++) if (come === 1) (unlit(pen, x + 24 + slot * 20, y + 70), time > 2.4 + slot * 0.06 && dot(pen, x + 24 + slot * 20, y + 70, 5.5, first.color, part(time, 2.4 + slot * 0.06, 0.15)))
+  },
+}
+
+/** The accounts go along in a file. The keys stay, and the other computer makes its own. */
+const move: Scene = {
+  lasts: 4.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 460)
+    const size = Math.min(170, wide * 0.43)
+    const [left, right, top] = [(w - wide) / 2, (w + wide) / 2 - size, h / 2 - 62]
+    const over = glide(time, 1.1, 0.9)
+    for (const [n, x] of [left, right].entries()) {
+      box(pen, x, top, size, 100, 13, PANEL)
+      write(pen, n ? t('Another computer') : t('This computer'), x + size / 2, top + 120, { size: 13, weight: 500, color: QUIET, align: 'center', max: size + 10 })
+      for (const [row, who] of [first, second].entries()) {
+        const y = top + 30 + row * 40
+        const alpha = n ? out(time, 2.1 + row * 0.2) : 1
+        dot(pen, x + 22, y, 7, who.color, alpha)
+        write(pen, who.label, x + 38, y + 1, { size: 13, alpha, max: size - 78 })
+        if (n) unlit(pen, x + size - 24, y)
+        teeth(pen, x + size - 24, y, n ? out(time, 2.9 + row * 0.25, 0.4) : 1, n ? GREEN : who.color)
+      }
+    }
+    const seen = out(time, 0.5) * (1 - part(time, 2, 0.25))
+    if (!seen) return
+    const [from, to] = [left + size / 2, right + size / 2]
+    const [x, y] = [from + (to - from) * over, top + 48 - Math.sin(over * Math.PI) * 30]
+    pen.save()
+    pen.shadowColor = 'rgb(0 0 0 / 0.45)'
+    pen.shadowBlur = 14
+    pen.globalAlpha = seen
+    box(pen, x - 26, y - 32, 52, 64, 8, '#e8e8ec')
+    pen.restore()
+    for (const [row, who] of [first, second].entries()) {
+      dot(pen, x - 12, y - 10 + row * 20, 5, who.color, seen)
+      pen.globalAlpha = seen
+      box(pen, x - 2, y - 13 + row * 20, 20, 6, 3, 'rgb(0 0 0 / 0.22)')
+      pen.globalAlpha = 1
+    }
+  },
+}
+
+/** A small key. */
+function teeth(pen: Pen, x: number, y: number, size: number, color: string) {
+  if (!size) return
+  pen.save()
+  pen.translate(x, y)
+  pen.scale(size, size)
+  pen.strokeStyle = color
+  pen.lineWidth = 2.6
+  pen.lineCap = 'round'
+  pen.beginPath()
+  pen.arc(-6, 0, 4, 0, WHOLE)
+  pen.moveTo(-2, 0)
+  pen.lineTo(9, 0)
+  pen.lineTo(9, 4)
+  pen.moveTo(5, 0)
+  pen.lineTo(5, 3)
+  pen.stroke()
+  pen.restore()
+}
+
+/** Repos open in tabs. In one of them you choose a commit, and what it changed comes up below. */
+const tour: Scene = {
+  lasts: 4.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 40, 440)
+    const [left, top, side] = [(w - wide) / 2, h / 2 - 84, wide * 0.3]
+    for (const [n, name] of [repos[0], repos[1]].entries()) {
+      const come = out(time, 0.2 + n * 0.7, 0.35)
+      const long = Math.min(112, wide * 0.3)
+      const x = left + 14 + n * (long + 6)
+      const on = n ? out(time, 0.9, 0.3) : 1 - out(time, 0.9, 0.3)
+      pen.globalAlpha = come
+      pen.fillStyle = `rgb(255 255 255 / ${0.03 + 0.07 * on})`
+      pen.beginPath()
+      pen.roundRect(x, top + (1 - come) * 8, long, 30 - (1 - come) * 8, [10, 10, 0, 0])
+      pen.fill()
+      pen.globalAlpha = 1
+      dot(pen, x + 15, top + 16, 4.5, n ? second.color : first.color, come)
+      write(pen, name, x + 27, top + 17, { size: 13, alpha: come, max: long - 34 })
+    }
+    box(pen, left, top + 30, wide, 142, 13, 'rgb(255 255 255 / 0.1)')
+    for (const [n, name] of ['main', 'fix', 'v1.4'].entries()) {
+      const y = top + 54 + n * 26
+      dot(pen, left + 19, y, n ? 2.5 : 4, n ? NONE : ORANGE)
+      write(pen, name, left + 32, y + 1, { size: 13, weight: n ? 500 : 600, color: n ? QUIET : INK, max: side - 36 })
+    }
+    const [x, room, chosen] = [left + side + 8, wide - side - 20, out(time, 2, 0.3)]
+    for (let n = 0; n < 5; n++) {
+      const y = top + 52 + n * 26
+      if (n > 2 && chosen > 0.5) continue
+      if (n === 1) box(pen, x, y - 12, room, 24, 7, `rgb(240 131 76 / ${0.32 * chosen})`)
+      const alpha = n > 2 ? 1 - chosen * 2 : 1
+      dot(pen, x + 14, y, 5.5, n === 2 ? first.color : second.color, alpha)
+      pen.globalAlpha = alpha
+      box(pen, x + 30, y - 4, (room - 48) * [0.7, 0.52, 0.82, 0.6, 0.74][n], 8, 4, 'rgb(255 255 255 / 0.24)')
+      pen.globalAlpha = 1
+    }
+    const up = out(time, 2.15, 0.45)
+    if (!up) return
+    pen.globalAlpha = up
+    box(pen, x, top + 122 + (1 - up) * 16, room, 42, 8, '#141416')
+    for (const [n, color] of [GREEN, GREEN].entries()) box(pen, x + 12, top + 134 + n * 14 + (1 - up) * 16, (room - 24) * [0.62, 0.8][n] * out(time, 2.4 + n * 0.15, 0.4), 7, 3.5, color)
+    pen.globalAlpha = 1
+  },
+}
+
+/** The same two lines, brought together in each of the three ways. */
+const merge: Scene = {
+  lasts: 7,
+  draw(pen, time, w, h) {
+    const gap = Math.min(52, (w - 80) / 5)
+    const [left, y] = [w / 2 - gap * 2, h / 2 + 22]
+    const at = (n: number) => left + n * gap
+    const line = (from: [number, number], to: [number, number], color: string, alpha = 1) => {
+      pen.strokeStyle = color
+      pen.lineWidth = 2.5
+      pen.globalAlpha = alpha
+      pen.beginPath()
+      pen.moveTo(...from)
+      const middle = (from[0] + to[0]) / 2
+      pen.bezierCurveTo(middle, from[1], middle, to[1], ...to)
+      pen.stroke()
+      pen.globalAlpha = 1
+    }
+    const high = y - 46
+    const way = Math.min(2, Math.floor(Math.max(0, time - 0.7) / 2.1))
+    const from = 0.7 + way * 2.1
+    const alpha = way < 2 ? 1 - part(time, from + 1.9, 0.2) : 1
+    const done = time < 0.7 ? 0 : out(time, from + 0.35, 0.5) * alpha
+    const down = way ? 0 : done // with a fast-forward the branch and yours are one line
+    line([at(0), y], [at(1), y], first.color)
+    line([at(1), y], [at(2), high + down * 46], second.color)
+    line([at(2), high + down * 46], [at(3), high + down * 46], second.color)
+    for (const n of [0, 1]) dot(pen, at(n), y, 8, first.color)
+    for (const n of [2, 3]) dot(pen, at(n), high + down * 46, 8, second.color, way === 2 ? 1 - done * 0.55 : 1)
+    if (way && done) {
+      line([at(1), y], [at(4), y], first.color, done)
+      if (way === 1) line([at(3), high], [at(4), y], second.color, done)
+      dot(pen, at(4), y, 9.5 * done, first.color)
+    }
+    if (time >= 0.7) write(pen, ['Fast-forward', 'Merge commit', 'Squash'][way], w / 2, y + 44, { size: 17, align: 'center', alpha: out(time, from, 0.25) * alpha })
+    write(pen, 'main', at(0), y + 22, { size: 13, weight: 500, color: QUIET, align: 'center' })
+  },
+}
+
+/** What you forgot goes into a commit from before, and the ones after it come again. */
+const into: Scene = {
+  lasts: 4,
+  draw(pen, time, w, h) {
+    const gap = Math.min(64, (w - 72) / 4)
+    const [left, y] = [w / 2 - gap * 1.5, h / 2 + 34]
+    box(pen, w / 2 - 74, y - 104, 148, 38, 11, PANEL)
+    write(pen, t('Changes'), w / 2 - 34, y - 84, { size: 13, weight: 500, color: QUIET, max: 100 })
+    box(pen, left - 8, y - 1.5, gap * 3 + 16, 3, 1.5, 'rgb(255 255 255 / 0.14)')
+    const over = glide(time, 0.9, 0.7)
+    const grown = Math.sin(part(time, 1.55, 0.35) * Math.PI)
+    for (let n = 0; n < 4; n++) {
+      const again = n > 1 ? part(time, 1.9 + (n - 2) * 0.22, 0.4) : 0
+      dot(pen, left + n * gap, y - Math.sin(again * Math.PI) * 14, 11 + (n === 1 ? grown * 4 : 0), first.color)
+      if (n === 1 && time > 1.6) dot(pen, left + n * gap, y, 4.5 * out(time, 1.6, 0.3), GREEN)
+      write(pen, ['4f2a', '9c1e', '71bd', 'e05a'][n], left + n * gap, y + 27, { size: 13, weight: 500, color: QUIET, align: 'center', mono: true, alpha: 1 - part(again, 0.3, 0.2) })
+      if (n > 1) write(pen, ['', '', 'a83c', '52f7'][n], left + n * gap, y + 27, { size: 13, weight: 500, align: 'center', mono: true, alpha: part(again, 0.5, 0.3) })
+    }
+    const from = [w / 2 - 54, y - 85]
+    if (over < 1) dot(pen, from[0] + (left + gap - from[0]) * over, from[1] + (y - from[1]) * over - Math.sin(over * Math.PI) * 14, 7, GREEN)
+  },
+}
+
+/** Back at an older commit you see the files of then, and yours stay where they are. */
+const files: Scene = {
+  lasts: 4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 48, 400)
+    const [left, y] = [(w - wide) / 2, h / 2 - 62]
+    const gap = (wide - 40) / 5
+    const back = glide(time, 0.7, 0.9)
+    box(pen, left + 12, y - 1.5, wide - 24, 3, 1.5, 'rgb(255 255 255 / 0.14)')
+    for (let n = 0; n < 6; n++) dot(pen, left + 20 + n * gap, y, 7, first.color)
+    const x = left + 20 + gap * (5 - 3 * back)
+    pen.strokeStyle = INK
+    pen.lineWidth = 2.5
+    pen.beginPath()
+    pen.arc(x, y, 13, 0, WHOLE)
+    pen.stroke()
+    box(pen, left, y + 30, wide, 116, 13, PANEL)
+    for (const [n, name] of ['docs', 'src', 'logo.png', 'README.md'].entries()) {
+      const seen = out(time, 1.6 + n * 0.16, 0.35)
+      const line = y + 47 + n * 27
+      pen.globalAlpha = seen
+      if (n < 2) box(pen, left + 18, line - 7 + (1 - seen) * 8, 17, 14, 4, '#3b74e0')
+      else box(pen, left + 20, line - 8 + (1 - seen) * 8, 13, 16, 3, 'rgb(255 255 255 / 0.4)')
+      pen.globalAlpha = 1
+      write(pen, name, left + 46, line + 1 + (1 - seen) * 8, { size: 13, alpha: seen, max: wide - 70 })
+    }
+  },
+}
+
+/** The big file goes next to git, which only keeps a small note. Then somebody locks it. */
+const big: Scene = {
+  lasts: 4.6,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 400)
+    const [left, y, size] = [(w - wide) / 2, h / 2 - 4, Math.min(150, wide * 0.42)]
+    const right = left + wide - size
+    for (const [x, name] of [[left, 'Git'], [right, 'Git LFS']] as const) {
+      box(pen, x, y - 44, size, 88, 15, PANEL)
+      write(pen, name, x + size / 2, y + 64, { size: 13, weight: 500, color: QUIET, align: 'center', max: size })
+    }
+    for (let n = 0; n < 3; n++) dot(pen, left + 24 + n * 24, y - 20, 7, first.color)
+    const come = out(time, 0.2, 0.4)
+    const over = glide(time, 1, 0.8)
+    const [fw, fh] = [size - 30, 48]
+    const x = left + 15 + (right - left) * over
+    const top = y - 6 - over * 18 - Math.sin(over * Math.PI) * 24 + (1 - come) * 10
+    // What stays behind in git.
+    if (over > 0.3) box(pen, left + 17, y + 14, 46 * out(time, 1.4, 0.4), 9, 4.5, second.color)
+    pen.save()
+    pen.globalAlpha = come
+    pen.shadowColor = 'rgb(0 0 0 / 0.5)'
+    pen.shadowBlur = 18 * Math.sin(over * Math.PI)
+    box(pen, x, top, fw, fh, 10, second.color)
+    pen.restore()
+    write(pen, 'film.mp4', x + 13, top + fh / 2 + 1, { size: 13, color: '#fff', alpha: come, max: fw - 22 })
+    const shut = out(time, 2.7, 0.3)
+    if (!shut) return
+    pen.save()
+    pen.translate(x + fw - 3, top + 2)
+    pen.scale(shut, shut)
+    dot(pen, 0, 0, 15, INK)
+    pen.translate(-10, -10.5)
+    pen.strokeStyle = '#1c1c1e'
+    pen.lineWidth = 1.7
+    pen.lineCap = pen.lineJoin = 'round'
+    pen.stroke(new Path2D(strokes.lock.join('')))
+    pen.restore()
+    write(pen, t('{who} locked this file', { who: 'Ann' }), w / 2, y - 68, { size: 13, align: 'center', alpha: out(time, 2.9), max: wide })
+  },
+}
+
+/** Of everything on the host only the newest comes along. An older one comes when you look at it. */
+const some: Scene = {
+  lasts: 4.6,
+  draw(pen, time, w, h) {
+    const slots = 5
+    const step = Math.min(24, (w - 110) / (slots * 2))
+    const [size, y] = [slots * step + 14, h / 2 - 8]
+    const gap = Math.min(80, w - 40 - size * 2)
+    const [left, right] = [(w - gap) / 2 - size, (w + gap) / 2]
+    for (const [x, name] of [[left, 'GitHub'], [right, t('This computer')]] as const) {
+      box(pen, x, y - 46, size, 92, 16, PANEL)
+      write(pen, name, x + size / 2, y + 66, { size: 13, weight: 500, color: QUIET, align: 'center', max: size + 24 })
+    }
+    for (let row = 0; row < 3; row++)
+      for (let slot = 0; slot < slots; slot++) {
+        const [x, place] = [7 + step * (slot + 0.5), y + (row - 1) * 26]
+        dot(pen, left + x, place, step * 0.32, first.color)
+        unlit(pen, right + x, place)
+        const asked = slot === 1 && row === 1
+        if (slot < slots - 1 && !asked) continue
+        const over = glide(time, asked ? 3.1 : 0.7 + row * 0.16, 0.8)
+        if (over) dot(pen, left + x + (right - left) * over, place - Math.sin(over * Math.PI) * 16, step * 0.32, first.color)
+      }
+    // You look at an old one.
+    const seen = out(time, 2.3, 0.4) * (1 - part(time, 4.1, 0.3))
+    if (!seen) return
+    pen.strokeStyle = INK
+    pen.lineWidth = 2.5
+    pen.globalAlpha = seen
+    pen.beginPath()
+    pen.arc(right + 7 + step * 1.5, y, step * 0.32 + 5 + (1 - seen) * 8, 0, WHOLE)
+    pen.stroke()
+    pen.globalAlpha = 1
+  },
+}
+
+export const scenes: Record<string, Scene> = { tour, merge, into, files, big, part: some, start, begin, clone, join, hosts: places, changes: changed, branch: branched, stash: stashed, clash: clashed, push, auto, agents, submodules, remove, orange, fix, graph, email, sign, lost, trouble, gh, look, storage, update, data, pieces, force, tidy, reset, blame, hunt, places: found, trees, patch, keys, shim, move }

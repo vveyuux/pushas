@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Asked } from './ask.svelte'
   import { t } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import Letter from './Letter.svelte'
   import { play } from './sound.svelte'
 
@@ -14,7 +14,7 @@
   play.tap()
 </script>
 
-<dialog class="ask" {@attach (node) => node.showModal()} out:leave|global onclose={() => answer(false)} oncancel={(e) => (e.preventDefault(), e.stopPropagation(), answer(false))} aria-labelledby="ask-title" aria-describedby="ask-text">
+<dialog class="ask" {@attach show} out:leave|global onclose={() => answer(false)} oncancel={(e) => (e.preventDefault(), e.stopPropagation(), answer(false))} aria-labelledby="ask-title" aria-describedby="ask-text">
   <span class="sign"><Letter label={risky ? '!' : '?'} color={risky ? 'var(--alert)' : 'var(--ink)'} size={42} /></span>
   <h2 id="ask-title">{title}</h2>
   <p id="ask-text">{text}</p>

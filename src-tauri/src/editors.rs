@@ -141,6 +141,43 @@ pub fn open(path: &Path, chosen: Option<&str>, git: &str) -> Res<()> {
     command(&program.to_string_lossy()).arg(path).spawn().map(drop).map_err(|_| cant())
 }
 
+/// The app that runs scripts when you open one, which is the terminal you chose for this Mac.
+#[cfg(target_os = "macos")]
+fn terminals() -> Vec<Vec<String>> {
+    use objc2_foundation::{NSString, NSURL};
+    let script = std::env::temp_dir().join(format!("pushas-{}.command", std::process::id()));
+    let _ = std::fs::write(&script, "");
+    let url = NSURL::fileURLWithPath(&NSString::from_str(&script.to_string_lossy()));
+    let app = objc2_app_kit::NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&url).and_then(|app| app.path());
+    let _ = std::fs::remove_file(script);
+    let open = |app: String| vec!["open".into(), "-a".into(), app];
+    app.map(|app| open(app.to_string())).into_iter().chain([open("Terminal".into())]).collect()
+}
+
+/// The first one there is.
+#[cfg(not(target_os = "macos"))]
+fn terminals() -> Vec<Vec<String>> {
+    let all: &[&[&str]] = if cfg!(windows) {
+        &[&["wt", "-d", "."], &["cmd", "/C", "start", "powershell"]]
+    } else {
+        &[&["x-terminal-emulator"], &["gnome-terminal"], &["ptyxis", "--new-window"], &["konsole"], &["xfce4-terminal"], &["kitty"], &["alacritty"], &["xterm"]]
+    };
+    all.iter().map(|one| one.iter().map(|part| part.to_string()).collect()).collect()
+}
+
+/// Opens a folder in the terminal.
+pub fn terminal(folder: &Path) -> Res<()> {
+    for one in terminals() {
+        let mut run = std::process::Command::new(&one[0]);
+        run.args(&one[1..]).current_dir(folder);
+        let there = if cfg!(target_os = "macos") { run.arg(folder).output().is_ok_and(|out| out.status.success()) } else { run.spawn().is_ok() };
+        if there {
+            return Ok(());
+        }
+    }
+    Err("There is no terminal PushAs knows on this computer.".into())
+}
+
 /// Without any editor: what the system shows text and folders with.
 fn plain(path: &Path) -> Res<()> {
     let folder = path.is_dir();
@@ -184,6 +221,14 @@ mod tests {
         let Editors { list, now } = list(Some("/x/My Editor.app".into()));
         assert_eq!((list.last().unwrap().name.as_str(), now.as_deref()), ("My Editor", Some("/x/My Editor.app")));
         assert_eq!(list.len(), found().len() + 1);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_terminal_is_the_one_that_opens_scripts() {
+        let all = terminals();
+        assert_eq!(all.len(), 2, "{all:?}");
+        assert!(all[0][2].ends_with(".app") && Path::new(&all[0][2]).is_dir(), "{all:?}");
     }
 
     #[cfg(target_os = "macos")]

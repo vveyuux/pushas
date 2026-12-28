@@ -1,13 +1,13 @@
 //! Everything that talks to a host with the key of an account: the first push, push, get, clone, and connecting a folder.
-//! Nothing here forces a push, and a step that fails leaves the repo as it was.
+//! Only `replace` forces a push, and only over commits you saw before. A step that fails leaves the repo as it was.
 
 use crate::{
-    begin,
+    around, begin,
     fix::{self, feed, Right},
-    work::clashing,
+    work::{clashing, hex},
     store::{cant_run, command, finish_within, git, git_dirs, output, parse_remote, public_key, ssh_command, text, Account, Res},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashSet},
     fmt::Display,
@@ -118,7 +118,7 @@ pub fn denied(account: &Account) -> String {
 }
 
 /// What git or the host said, in words that tell what to do. `access` is for when this account can't get there.
-fn explain(e: String, account: &Account, access: String) -> String {
+pub fn explain(e: String, account: &Account, access: String) -> String {
     let low = e.to_lowercase();
     let says = |words: &[&str]| words.iter().any(|w| low.contains(w));
     let host = &account.host;
@@ -132,7 +132,7 @@ fn explain(e: String, account: &Account, access: String) -> String {
         stranger(host)
     } else if says(&["gh007"]) {
         tag("private", format!("{host} keeps your email private and refused these commits. Use your private address from its email page in this account, then fix the commits."))
-    } else if says(&["protected branch", "gh006", "gh013", "protected branches"]) {
+    } else if says(&["protected branch", "gh006", "gh013", "protected branches", "denying non-fast-forward"]) {
         tag("protected", format!("{host} has rules for this branch and refused the push:\n{}", remote()))
     } else if says(&[
         "repository not found",
@@ -156,7 +156,7 @@ fn explain(e: String, account: &Account, access: String) -> String {
 }
 
 /// Runs git with the key of an account. In English, because `explain` reads what it says.
-fn call(repo: Option<&str>, args: &[&str], account: &Account) -> Res<String> {
+pub fn call(repo: Option<&str>, args: &[&str], account: &Account) -> Res<String> {
     let mut git = command("git");
     if let Some(repo) = repo {
         git.args(["-C", repo]);
@@ -176,7 +176,7 @@ fn unseen(account: &Account, path: &str) -> String {
     format!("{} can't see {path} on {}. Check the link, or ask its owner to let {} in.", who(account), account.host, who(account))
 }
 
-fn shut(account: &Account) -> String {
+pub fn shut(account: &Account) -> String {
     format!("{} can't push to this repo. Ask its owner, or use another account.", who(account))
 }
 
@@ -303,6 +303,11 @@ pub fn covered(repo: &str, there: &str, base: Option<&str>) -> Result<(), Stoppe
         let changed: HashSet<String> = list(&[base, there])?.into_iter().collect();
         new.retain(|file| changed.contains(file));
     }
+    hidden(repo, &new)
+}
+
+/// Fails when one of these is here already and .gitignore keeps it out.
+pub fn hidden(repo: &str, new: &[String]) -> Result<(), Stopped> {
     let taken: BTreeSet<&str> = new.iter().filter_map(|file| taken(repo, file)).collect();
     if taken.is_empty() {
         return Ok(());
@@ -464,17 +469,24 @@ impl From<String> for Stopped {
 pub fn stopped(repo: &str, e: String) -> Stopped {
     let files = names(repo, &["diff", "--name-only", "--diff-filter=U", "-z"]).unwrap_or_default();
     let dir = git_dirs(repo).0;
-    if let Some((what @ ("merge" | "rebase" | "cherry-pick" | "revert"), _)) = fix::state(&dir) {
-        let _ = git(Some(repo), &[what, "--abort"]);
+    if let Some(what) = fix::state(&dir).filter(|what| *what != "bisect") {
+        let _ = git(Some(repo), &[if what == "patch" { "am" } else { what }, "--abort"]);
     }
     let low = e.to_lowercase();
     if !files.is_empty() {
         Stopped::Clash(files)
     } else if ["would be overwritten", "unstaged changes", "uncommitted changes"].iter().any(|words| low.contains(words)) {
         Stopped::Dirty(e.lines().filter_map(|line| line.strip_prefix('\t')).map(Into::into).collect())
+    } else if low.contains("unrelated histories") && short(repo) {
+        Stopped::Else(tag("shallow", "This clone has only the newest commits, and git needs the older ones for this."))
     } else {
         Stopped::Else(e)
     }
+}
+
+/// Whether older commits never came.
+pub fn short(repo: &str) -> bool {
+    git_dirs(repo).1.join("shallow").exists()
 }
 
 /// The last of `args` is what to merge.
@@ -495,12 +507,16 @@ pub struct Way {
     name: String,
     /// It follows no branch to get commits from.
     alone: bool,
+    /// The branch it follows, when that has another name and it isn't clear that a push should go there too.
+    other: String,
     pub ahead: u32,
     pub behind: u32,
 }
 
 /// Behind a link git keeps nothing about what is there, so the last commit that was goes in the settings of the branch.
 const THERE: &str = ".pushas-there";
+/// The branch with another name that this one is pushed to, because you said so.
+const TO: &str = ".pushas-to";
 
 /// The commit that was noted there for the branch you are on.
 pub fn noted(repo: &str) -> Option<String> {
@@ -524,11 +540,11 @@ pub fn way(repo: &str) -> Way {
     let head = fs::read_to_string(git_dirs(repo).0.join("HEAD")).unwrap_or_default();
     let read = head.trim().strip_prefix("ref: ").filter(|name| !name.ends_with(".invalid")).map(String::from);
     let Some(branch) = read.or_else(|| git(Some(repo), &["symbolic-ref", "-q", "HEAD"]).ok()) else { return Way::default() };
-    let format = "--format=%(push)%1f%(push:remotename)%1f%(push:track,nobracket)%1f%(upstream:track,nobracket)%1f%(upstream:remotename)";
+    let format = "--format=%(push)%1f%(push:remotename)%1f%(push:track,nobracket)%1f%(upstream:track,nobracket)%1f%(upstream:remotename)%1f%(upstream)";
     let Ok(line) = git(Some(repo), &["for-each-ref", format, branch.trim()]) else { return Way::default() };
     let mut parts = line.trim_end_matches(['\r', '\n']).split('\u{1f}');
     let mut next = || parts.next().unwrap_or_default();
-    let (push, remote, pushed, pulled, from) = (next(), next(), next(), next(), next());
+    let (push, remote, pushed, pulled, from, follows) = (next(), next(), next(), next(), next(), next());
     let remote = if remote == "." { "" } else { remote }; // it follows another branch of yours
     let count = |track: &str, word: &str| {
         track.split(", ").find_map(|part| part.strip_prefix(word)?.trim().parse().ok()).unwrap_or(0)
@@ -545,6 +561,11 @@ pub fn way(repo: &str) -> Way {
         None if !remote.is_empty() && !from.is_empty() && remote != from => branch.trim().into(),
         None => String::new(),
     };
+    let other = follows.strip_prefix(&format!("refs/remotes/{remote}/")).filter(|_| name.is_empty() && from == remote && pulled != "gone").unwrap_or_default();
+    // Git has no word for this that is only about one branch, so what you said goes in the settings of it.
+    if !other.is_empty() && own(TO) == other {
+        return Way { ahead: count(pulled, "ahead"), behind: count(pulled, "behind"), alone: false, other: String::new(), remote: remote.into(), name: format!("refs/heads/{other}") };
+    }
     let known = !push.is_empty() && !name.is_empty() && pushed != "gone";
     let new = || {
         let there = if remote.contains(':') { own(THERE) } else { String::new() };
@@ -556,19 +577,35 @@ pub fn way(repo: &str) -> Way {
         ahead: if known { count(pushed, "ahead") } else { new() },
         behind: if from == "." { 0 } else { count(pulled, "behind") },
         alone: from.is_empty(),
+        other: other.into(),
         remote: remote.into(),
         name,
     }
 }
 
-/// Pushes the branch you are on.
-pub fn push(repo: &str, right: &Right) -> Res<()> {
+/// The main branch of a remote. Git writes it down in a clone.
+fn main_there(repo: &str, remote: &str, branch: &str) -> bool {
+    let head = git(Some(repo), &["symbolic-ref", "-q", &format!("refs/remotes/{remote}/HEAD")]).unwrap_or_default();
+    if head.trim().is_empty() { ["main", "master"].contains(&branch) } else { head.trim() == format!("refs/remotes/{remote}/{branch}") }
+}
+
+/// Pushes the branch you are on. `to` is the name it has there, asked for with `aim` when it follows one with another name.
+pub fn push(repo: &str, right: &Right, to: Option<&str>) -> Res<()> {
     let account = right.account;
     if !has_commit(repo) {
         return Err("There's nothing to push yet. Make a commit in this repo first.".into());
     }
     let branch = on_branch(repo)?;
-    let way = way(repo);
+    let mut way = way(repo);
+    if !way.other.is_empty() {
+        let other = way.other.clone();
+        if to == Some(&other) {
+            git(Some(repo), &["config", &format!("branch.{branch}{TO}"), &other])?;
+            way.name = format!("refs/heads/{other}");
+        } else if to.is_none() && !main_there(repo, &way.remote, &other) {
+            return Err(tag("aim", format!("{branch} follows {other}, which has another name. Push to that one, or make {branch} on {}?", account.host)));
+        }
+    }
     let remotes = git(Some(repo), &["remote"])?;
     let origin = || remotes.lines().find(|r| *r == "origin").or(remotes.lines().next());
     let remote = Some(&*way.remote).filter(|r| !r.is_empty()).or_else(origin).ok_or("This repo has no remote yet.")?;
@@ -581,7 +618,7 @@ pub fn push(repo: &str, right: &Right) -> Res<()> {
     done.map(|_| note(repo, &branch, remote, head.trim())).map_err(|e| {
         if ["fetch first", "non-fast-forward"].iter().any(|words| e.contains(words)) {
             // So the list knows how many, and getting them works.
-            let _ = call(Some(repo), &["fetch", "-q", remote], account);
+            let _ = call(Some(repo), &[fetching(repo), &[remote]].concat(), account);
             if new {
                 let _ = git(Some(repo), &["branch", "-q", &format!("--set-upstream-to={remote}/{branch}")]);
             }
@@ -591,12 +628,104 @@ pub fn push(repo: &str, right: &Right) -> Res<()> {
     })
 }
 
+/// A commit on the host that a force push takes away.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Leaving {
+    pub id: String,
+    pub subject: String,
+    pub name: String,
+    pub email: String,
+    /// The same change is in a commit here, or a new version of it.
+    pub again: bool,
+}
+
+/// What a force push would do.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Forced {
+    /// The branch there, and the last commit it has now.
+    pub branch: String,
+    pub there: String,
+    /// It is the main one, so everybody has it.
+    pub main: bool,
+    pub leaving: Vec<Leaving>,
+    /// How many commits come in their place.
+    pub coming: usize,
+}
+
+/// Where a force push of the branch you are on goes: the remote, and the full name there.
+fn aim(repo: &str) -> Res<(String, String)> {
+    on_branch(repo)?;
+    let way = way(repo);
+    if way.remote.is_empty() || way.name.is_empty() { Err("This branch isn't on the host yet. Push it as usual.".into()) } else { Ok((way.remote, way.name)) }
+}
+
+/// Asks the host what is there now, and compares. Nothing changes.
+pub fn forced(repo: &str, account: &Account) -> Res<Forced> {
+    let (remote, name) = aim(repo)?;
+    call(Some(repo), &["fetch", "-q", &remote, &name], account).map_err(|e| {
+        if e.contains("find remote ref") { "This branch isn't on the host yet. Push it as usual.".into() } else { explain(e, account, lost_sight(account)) }
+    })?;
+    let there = git(Some(repo), &["rev-parse", "FETCH_HEAD"])?.trim().to_string();
+    let branch = name.trim_start_matches("refs/heads/").to_string();
+    let main = main_there(repo, &remote, &branch);
+    // Changes that are the same on both sides get a =, and a new version of a commit still has its author and when it was written.
+    let written = |range: &str, side: &str| git(Some(repo), &["log", "--cherry-mark", side, "--no-show-signature", "--no-color", "--format=%m%x1f%H%x1f%s%x1f%an%x1f%ae%x1f%at", range]);
+    let range = format!("HEAD...{there}");
+    let ours = written(&range, "--left-only")?;
+    let ours: Vec<Vec<&str>> = ours.lines().map(|line| line.split('\u{1f}').collect()).collect();
+    let theirs = written(&range, "--right-only")?;
+    let leaving = theirs.lines().filter_map(|line| {
+        let parts: Vec<&str> = line.split('\u{1f}').collect();
+        let [mark, id, subject, name, email, at] = parts[..] else { return None };
+        let again = mark == "=" || ours.iter().any(|own| own[4..] == [email, at]);
+        Some(Leaving { id: id.into(), subject: subject.into(), name: name.into(), email: email.into(), again })
+    });
+    Ok(Forced { leaving: leaving.collect(), coming: ours.len(), branch, there, main })
+}
+
+/// Puts the branch you are on in the place of the one on the host, when `there` is still the last commit it has.
+/// With `back` it is that commit instead, which was there before. Then nothing here changes.
+pub fn replace(repo: &str, right: &Right, there: &str, back: Option<&str>) -> Res<()> {
+    let account = right.account;
+    let (remote, name) = aim(repo)?;
+    let branch = on_branch(repo)?;
+    if back.is_none() {
+        no_wrong(repo, right, Some(&remote))?;
+    }
+    let head = git(Some(repo), &["rev-parse", "--verify", back.map(hex).transpose()?.unwrap_or("HEAD")])?;
+    let lease = format!("--force-with-lease={name}:{}", hex(there)?);
+    let moved = || tag("moved", format!("Someone pushed to {} in the meantime, so nothing was replaced. Look again at what is there.", account.host));
+    // Git asks one place after the other, so the first would be replaced already when the second says no.
+    let places = git(Some(repo), &["remote", "get-url", "--push", "--all", &remote]).unwrap_or_default();
+    for place in places.lines().filter(|_| places.lines().count() > 1) {
+        let last = call(Some(repo), &["ls-remote", place, &name], account).map_err(|e| explain(e, account, shut(account)))?;
+        if last.split_whitespace().next() != Some(there) {
+            return Err(moved());
+        }
+    }
+    let done = call(Some(repo), &["push", "-q", &lease, &remote, &format!("{}:{name}", head.trim())], account);
+    done.map(|_| note(repo, &branch, &remote, head.trim())).map_err(|e| {
+        if e.contains("stale info") {
+            return moved();
+        }
+        explain(e, account, shut(account))
+    })
+}
+
+/// Branches that are gone on the host go from the list here too, unless your git is set to keep them.
+/// Not in a repo that gets them as branches of its own, a mirror, where yours would go as well.
+fn fetching(repo: &str) -> &'static [&'static str] {
+    let set = git(Some(repo), &["config", "--get-regexp", r"^(fetch\.prune|remote\..*\.fetch)$"]).unwrap_or_default();
+    let own = |line: &str| line.starts_with("fetch.prune") || line.split_once(':').is_some_and(|(_, to)| !to.starts_with("refs/remotes/") && !to.starts_with("refs/tags/"));
+    if set.to_lowercase().lines().any(own) { &["fetch", "-q"] } else { &["-c", "fetch.prune=true", "fetch", "-q"] }
+}
+
 /// Asks the host what is new, for every remote that is on it. Nothing of yours changes.
 pub fn fetch(repo: &str, account: &Account) -> Res<()> {
     let all = git(Some(repo), &["remote", "-v"])?;
     let mut remotes: Vec<&str> = all
         .lines()
-        .filter_map(|line| line.strip_suffix(" (fetch)")?.split_once('\t'))
+        .filter_map(|line| line.split_once(" (fetch)")?.0.split_once('\t'))
         .filter(|(_, url)| parse_remote(url).is_none_or(|remote| !remote.host.contains('.') || remote.is_on(&account.host)))
         .map(|(name, _)| name)
         .collect();
@@ -604,7 +733,7 @@ pub fn fetch(repo: &str, account: &Account) -> Res<()> {
     if remotes.is_empty() {
         return Err(if all.is_empty() { "This repo has no remote yet.".into() } else { format!("No remote of this repo is on {}.", account.host) });
     }
-    call(Some(repo), &[&["fetch", "-q", "--multiple"], &remotes[..]].concat(), account).map(drop).map_err(|e| explain(e, account, lost_sight(account)))
+    call(Some(repo), &[fetching(repo), &["--multiple"], &remotes[..]].concat(), account).map(drop).map_err(|e| explain(e, account, lost_sight(account)))
 }
 
 fn lost_sight(account: &Account) -> String {
@@ -626,17 +755,71 @@ pub fn send(repo: &str, right: &Right, remote: &str, name: &str) -> Res<()> {
 
 /// Removes a branch or tag on the host, by its full name.
 pub fn unsend(repo: &str, account: &Account, remote: &str, name: &str) -> Res<()> {
-    call(Some(repo), &["push", "-q", remote, "--delete", name], account).map(drop).map_err(|e| {
-        if e.contains("remote ref does not exist") {
+    let known = name.replacen("refs/heads/", &format!("refs/remotes/{remote}/"), 1);
+    // Only when the last commit there is still the one you know. Else commits would go that you never saw.
+    let seen = git(Some(repo), &["rev-parse", "-q", "--verify", &known]).ok().filter(|_| known != name).map(|id| format!("--force-with-lease={name}:{}", id.trim()));
+    let to = format!(":{name}");
+    call(Some(repo), &[&["push", "-q"][..], &seen.as_deref().into_iter().collect::<Vec<_>>(), &[remote, &to]].concat(), account).map(drop).map_err(|e| {
+        let gone = || call(Some(repo), &["ls-remote", "--exit-code", remote, name], account).is_err_and(|e| !e.contains("fatal"));
+        if e.contains("remote ref does not exist") || e.contains("stale info") && gone() {
             // Someone else was faster, so what is known here goes too.
-            let known = name.replacen("refs/heads/", &format!("refs/remotes/{remote}/"), 1);
             let _ = git(Some(repo), &["update-ref", "-d", &known]);
             return "It was gone on the host already.".into();
+        }
+        if e.contains("stale info") {
+            let _ = call(Some(repo), &["fetch", "-q", remote], account);
+            return format!("Someone pushed to it on {} in the meantime, so it is still there. Look at the new commits first.", account.host);
         }
         if e.contains("refusing to delete the current branch") {
             return format!("This is the main branch on {}, so it stays.", account.host);
         }
         explain(e, account, shut(account))
+    })
+}
+
+/// What your git is set to do in a pull.
+struct Pulling {
+    rebase: Option<String>,
+    ff: bool,
+    recurse: bool,
+}
+
+impl Pulling {
+    fn read(repo: &str, branch: &str) -> Pulling {
+        let set = git(Some(repo), &["config", "--get-regexp", r"^(pull\.(rebase|ff)|branch\..*\.rebase|submodule\.recurse)$"]).unwrap_or_default();
+        let set: Vec<(&str, &str)> = set.lines().map(|line| line.split_once(' ').unwrap_or((line, "true"))).collect();
+        let value = |wanted: &str| set.iter().rev().find(|(key, _)| *key == wanted).map(|(_, value)| value.to_lowercase());
+        Pulling { rebase: value(&format!("branch.{branch}.rebase")).or(value("pull.rebase")), ff: value("pull.ff").is_some(), recurse: value("submodule.recurse").is_some() }
+    }
+
+    fn rebases(&self) -> bool {
+        self.rebase.as_ref().is_some_and(|how| !["false", "no", "off", "0"].contains(&&**how))
+    }
+}
+
+pub fn rebases(repo: &str) -> bool {
+    Pulling::read(repo, &on_branch(repo).unwrap_or_default()).rebases()
+}
+
+/// Goes in the settings of the repo, so a pull in a terminal does the same.
+pub fn set_rebases(repo: &str, on: bool) -> Res<()> {
+    let on = on.to_string();
+    git(Some(repo), &["config", "pull.rebase", &on])?;
+    // A branch can have its own, which counts more.
+    let own = on_branch(repo).map(|branch| format!("branch.{branch}.rebase")).ok().filter(|key| git(Some(repo), &["config", key]).is_ok());
+    own.map_or(Ok(()), |key| git(Some(repo), &["config", &key, &on]).map(drop))
+}
+
+/// Gets the submodules at the commits this repo wants, with those inside them. With `only` just that one.
+pub fn modules(repo: &str, account: &Account, only: Option<&str>) -> Res<()> {
+    around::movable(repo, only)?;
+    let args = ["submodule", "update", "-q", "--init", "--recursive", "--", only.unwrap_or_default()];
+    call(Some(repo), &args[..if only.is_some() { 7 } else { 5 }], account).map(drop).map_err(|e| {
+        if e.contains("would be overwritten by checkout") {
+            let name = e.split_once("in submodule path '").and_then(|(_, rest)| rest.split('\'').next()).unwrap_or("A submodule");
+            return format!("{name} has changes that would be written over. Commit or stash them there first.");
+        }
+        explain(e, account, format!("{} can't see a submodule of this repo. Ask its owner to let {0} in.", who(account)))
     })
 }
 
@@ -648,20 +831,19 @@ pub fn pull(repo: &str, account: &Account, stay: bool) -> Res<Option<usize>> {
     let branch = on_branch(repo)?;
     let before = git(Some(repo), &["rev-parse", "HEAD"])?;
     let told = |e| explain(e, account, lost_sight(account));
-    call(Some(repo), &["fetch", "-q"], account).map_err(told)?;
+    call(Some(repo), fetching(repo), account).map_err(told)?;
     // Git marks all but the branch this one follows.
     let fetched = fs::read_to_string(dir.join("FETCH_HEAD")).map_err(text)?;
-    let there = fetched.lines().find_map(|line| Some(line.split_once("\t\t")?.0)).ok_or("This branch doesn't follow one on the host yet, so there is nothing to pull. Push it first.")?;
+    let there = fetched.lines().find_map(|line| Some(line.split_once("\t\t")?.0)).ok_or_else(|| {
+        let follows = git(Some(repo), &["config", &format!("branch.{branch}.merge")]).is_ok();
+        if follows { "The branch this one follows is gone on the host, so there is nothing to pull." } else { "This branch doesn't follow one on the host yet, so there is nothing to pull. Push it first." }
+    })?;
 
-    let set = git(Some(repo), &["config", "--get-regexp", r"^(pull\.(rebase|ff)|branch\..*\.rebase|submodule\.recurse)$"]).unwrap_or_default();
-    let set: Vec<(&str, &str)> = set.lines().map(|line| line.split_once(' ').unwrap_or((line, "true"))).collect();
-    let value = |wanted: &str| set.iter().rev().find(|(key, _)| *key == wanted).map(|(_, value)| value.to_lowercase());
-    let rebase = value(&format!("branch.{branch}.rebase")).or(value("pull.rebase"));
-    let rebases = rebase.as_ref().is_some_and(|how| !["false", "no", "off", "0"].contains(&&**how));
-    covered(repo, there, base(repo, there).as_deref().filter(|_| !rebases))?;
-    let args: &[&str] = if rebase.is_some() || value("pull.ff").is_some() {
+    let set = Pulling::read(repo, &branch);
+    covered(repo, there, base(repo, there).as_deref().filter(|_| !set.rebases()))?;
+    let args: &[&str] = if set.rebase.is_some() || set.ff {
         &["pull", "-q", "--no-edit"]
-    } else if value("submodule.recurse").is_some() {
+    } else if set.recurse {
         &["pull", "-q", "--no-edit", "--no-rebase"]
     } else {
         &["merge", "-q", "--no-edit", "FETCH_HEAD"] // what a pull does next, without asking the host again
@@ -740,8 +922,20 @@ pub fn stop(cloning: &Mutex<Cloning>) {
     }
 }
 
+/// How much of a repo comes with a clone.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Much {
+    #[default]
+    All,
+    /// Every commit, but not what the files were before. Git gets that once you look at it.
+    Lean,
+    /// Only the newest commit of every branch.
+    New,
+}
+
 /// Clones into `to`, a folder that isn't there or is empty. False when some of its submodules didn't come.
-pub fn clone(account: &Account, include: &str, link: &str, to: &str, cloning: &Mutex<Cloning>, tell: impl Fn(Progress)) -> Res<bool> {
+pub fn clone(account: &Account, include: &str, link: &str, to: &str, much: Much, cloning: &Mutex<Cloning>, tell: impl Fn(Progress)) -> Res<bool> {
     let path = repo_path(link, account)?;
     let target = Path::new(to);
     let name = target.file_name().unwrap_or_default().to_string_lossy();
@@ -797,7 +991,12 @@ pub fn clone(account: &Account, include: &str, link: &str, to: &str, cloning: &M
         }
     };
     let (address, settings) = (account.address(&path), format!("include.path={include}"));
-    let done = run(&["-c", &settings, "clone", "--progress", "--", &address, to]).and_then(|_| {
+    let less: &[&str] = match much {
+        Much::All => &[],
+        Much::Lean => &["--filter=blob:none"],
+        Much::New => &["--depth=1", "--no-single-branch"],
+    };
+    let done = run(&[&["-c", &settings, "clone", "--progress"], less, &["--", &address, to]].concat()).and_then(|_| {
         if !target.join(".gitmodules").exists() {
             return Ok(true);
         }

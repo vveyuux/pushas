@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cut, excerpt, history, lay, readRefs } from './graph.ts'
+import { cut, excerpt, history, lay, readRefs, trunk } from './graph.ts'
 
 const c = (id, ...parents) => ({ id, parents })
 
@@ -41,10 +41,11 @@ test('lines never cross a commit of another branch', () => {
 
 test('refs keep their kind and drop the remote HEAD', () => {
   assert.deepEqual(readRefs('HEAD -> refs/heads/main, tag: refs/tags/v1, refs/remotes/origin/main, refs/remotes/origin/feat/main, refs/remotes/origin/HEAD'), [
-    { name: 'main', kind: 'branch' },
+    { name: 'main', kind: 'branch', on: ['origin'] },
     { name: 'v1', kind: 'tag' },
     { name: 'origin/feat/main', kind: 'remote' },
   ])
+  assert.deepEqual(readRefs('refs/heads/main, refs/remotes/origin/main, refs/remotes/fork/main'), [{ name: 'main', kind: 'branch', on: ['origin', 'fork'] }])
   assert.deepEqual(readRefs('HEAD'), [{ name: 'HEAD', kind: 'head' }])
   assert.deepEqual(readRefs(''), [])
 })
@@ -70,4 +71,25 @@ test('an excerpt shows the word with some text around it', () => {
   const long = `${'a'.repeat(50)} the TIMEOUT was ${'b'.repeat(90)}`
   assert.match(excerpt(long, 'timeout'), /^…a+ the TIMEOUT was b+…$/)
   assert.equal(excerpt('nothing', 'timeout'), '')
+})
+
+test('no line moves when you switch to another branch or commit', () => {
+  const at = (id, parent, refs = '') => ({ id, parents: parent ? [parent] : [], refs })
+  const log = (main, side, old) => [
+    at('c', 'b', main),
+    at('s', 'a', side),
+    at('b', 'a', 'refs/remotes/origin/main, refs/remotes/origin/HEAD'),
+    at('a', 'z', old),
+    at('z'),
+  ]
+  const [main, side] = ['refs/heads/main', 'refs/heads/side']
+  const views = [log(`HEAD -> ${main}`, side, ''), log(main, `HEAD -> ${side}`, ''), log(main, side, 'HEAD')]
+  const plans = views.map((commits) => lay(commits, trunk(commits)))
+  assert.deepEqual(plans[0].lanes, [0, 1, 0, 0, 0])
+  assert.deepEqual(plans[1], plans[0])
+  assert.deepEqual(plans[2], plans[0], 'also on a commit without a branch')
+  // Somebody pushed: theirs is the newer end of the same line. When both have new commits, yours stays the first.
+  assert.equal(trunk([at('n', 'c', 'refs/remotes/origin/main'), at('c', '', main)]), 'n')
+  assert.equal(trunk([at('n', 'a', 'refs/remotes/origin/main'), at('c', 'a', main), at('a')]), 'c')
+  assert.equal(trunk([at('a', '', 'refs/heads/feature/main')]), undefined)
 })

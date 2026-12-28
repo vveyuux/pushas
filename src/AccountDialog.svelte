@@ -7,7 +7,7 @@
   import HostPicker from './HostPicker.svelte'
   import Knob from './Knob.svelte'
   import { hostName, hosts, login } from './hosts'
-  import { leave, smooth } from './leave'
+  import { leave, show, smooth } from './leave'
   import Picker, { type Option } from './Picker.svelte'
   import { answer, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
@@ -77,7 +77,7 @@
 {/snippet}
 
 <dialog
-  {@attach (node) => node.showModal()}
+  {@attach show}
   out:leave|global
   {onclose}
   oncancel={(e) => {

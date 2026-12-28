@@ -3,7 +3,7 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import Above from './Above.svelte'
   import type { Act } from './api'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
 
   /** A window with a screen on top and one step at a time under it. It grows and shrinks to fit the step. */
   let {
@@ -44,7 +44,7 @@
 
 <dialog
   bind:this={dialog}
-  {@attach (node) => node.showModal()}
+  {@attach show}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), busy || onclose())}

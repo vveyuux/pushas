@@ -4,7 +4,7 @@
   import { open } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
-  import { setContext, tick } from 'svelte'
+  import { setContext, tick, untrack } from 'svelte'
   import { flip } from 'svelte/animate'
   import { prefersReducedMotion } from 'svelte/motion'
   import { fade, slide } from 'svelte/transition'
@@ -20,31 +20,43 @@
   import Dots from './Dots.svelte'
   import Folder from './Folder.svelte'
   import Key from './Key.svelte'
+  import KeysDialog from './KeysDialog.svelte'
   import EditorDialog from './EditorDialog.svelte'
   import FolderDialog from './FolderDialog.svelte'
   import Guide from './Guide.svelte'
   import HelpDialog from './HelpDialog.svelte'
+  import { letter } from './keys'
   import { smooth } from './leave'
   import LostDialog from './LostDialog.svelte'
   import RemoveDialog from './RemoveDialog.svelte'
-  import RepoDialog from './RepoDialog.svelte'
+  import RepoPage from './RepoPage.svelte'
+  import RepoWindow from './RepoWindow.svelte'
+  import ReportDialog from './ReportDialog.svelte'
+  import { scrub } from './scrub'
+  import ShimDialog from './ShimDialog.svelte'
+  import SignDialog from './SignDialog.svelte'
   import StartDialog from './StartDialog.svelte'
   import StorageDialog from './StorageDialog.svelte'
   import Letter from './Letter.svelte'
+  import Menu, { openAt, type Choice } from './Menu.svelte'
+  import MoveDialog from './MoveDialog.svelte'
   import MusicDialog from './MusicDialog.svelte'
   import Opening from './Opening.svelte'
+  import Party from './Party.svelte'
+  import Palette, { type Way } from './Palette.svelte'
   import Picker from './Picker.svelte'
   import Segments from './Segments.svelte'
+  import Stroke from './Stroke.svelte'
   import Tag from './Tag.svelte'
   import Tape from './Tape.svelte'
   import Title from './Title.svelte'
   import Toast from './Toast.svelte'
   import { sortCommits, strangers, tally } from './activity'
   import { changes } from './changes'
-  import { api, linked, type Account, type Act, type BarItem, type BarSong, type Commits, type Fresh, type Past, type Place, type Repo, type Snapshot } from './api'
+  import { api, linked, shares, type Account, type Act, type BarItem, type BarSong, type Commits, type Fresh, type Past, type Place, type Repo, type Snapshot, type Tone } from './api'
   import { hues, paint, read } from './color'
   import { fit, press, rgb } from './gloss'
-  import { short } from './glyphs'
+  import { short, writes } from './glyphs'
   import { emailPage, hostName, keyPage, place, proofPage, web } from './hosts'
   import { answer, commitCount, kindOf, language, repoCount, t } from './i18n.svelte'
   import { logos } from './logos'
@@ -67,7 +79,13 @@
   let reading = $state(false) // what's new
   let checks = $state(0) // how often the menu bar asked for an update meanwhile
   let automating = $state(false)
-  let equipping = $state(false) // choosing an editor
+  let equipping = $state.raw<{ why?: string; again?: () => void }>() // choosing an editor
+  let keying = $state(false) // the keys there are
+  let moving = $state(false) // accounts to or from another computer
+  let typing = $state(false) // the command for the terminal
+  let reporting = $state(false)
+  let trouble = $state.raw({ said: '', at: '' }) // what went wrong last
+  let signing = $state('') // the account whose signature is open
   let update = $state('') // the version that is ready
   let updating = $state(false)
   let later = $state(false) // it waits in the corner instead
@@ -78,12 +96,15 @@
   let syncing = $state<Record<string, Sync>>({})
   let fetching = $state(false) // all of them
   let removing = $state<Repo>()
+  let finding = $state.raw<Way[]>() // everything there is to do, to look for by name
+  const rooms = $state<Record<string, ReturnType<typeof RepoPage>>>({}) // the pages of the repos that are open
   let missed = $state(false) // the window with what is gone
   let starting = $state<{ path: string; fresh?: Fresh; there?: string; from?: Place }>() // a folder without git, or a repo without a remote
-  let messages = $state<{ id: number; text: string; bad: boolean; about?: Account; act?: Act; lasts: number }[]>([]) // the last one is the newest
+  let messages = $state<{ id: number; text: string; tone: Tone; about?: Account; act?: Act; lasts?: number; /** Beside what you pressed, else in the corner. */ at?: DOMRect }[]>([]) // the last one is the newest
   let checking = $state<string[]>([]) // the accounts being checked
   let scanning = $state(false)
-  let graphing = $state<{ repo: Repo; tab?: 'changes' | 'history'; day?: string; wrong?: number }>()
+  let graphing = $state.raw<{ repo: Repo; tab?: 'changes' | 'history'; day?: string; wrong?: number }>()
+  let tabs = $state.raw<string[]>(JSON.parse(localStorage.getItem('tabs') ?? '[]')) // paths of the repos with a tab
   let year = $state(localStorage.getItem('span') === 'year')
   let filterBox = $state<HTMLInputElement>()
   type Layout = 'rows' | 'cards' | 'owners'
@@ -146,7 +167,7 @@
   }
 
   const shownAccount = $derived(accounts.find((a) => a.id === view))
-  const title = $derived(view === 'none' ? t('Repos without an account') : view === 'wrong' ? t('Wrong account') : (shownAccount?.label ?? t('Repos')))
+  const title = $derived(view === 'none' ? t('No account') : view === 'wrong' ? t('Wrong account') : (shownAccount?.label ?? t('Repos')))
   const gone = $derived(data?.gone ?? [])
   const lost = $derived(new Map(gone.filter((g) => g.kind === 'repo').map((g) => [g.path, g.why])))
   const astray = $derived(gone.filter((g) => g.why !== 'drive').length)
@@ -163,11 +184,12 @@
     const turn = ++latest
     stamp = await api.stamp().catch(() => stamp) // first, so what comes in while reading is seen as new
     const count = () => api.commits(year ? 372 : 31)
-    const counting = now() === seen ? undefined : count()
+    const counting = data?.gitless || now() === seen ? undefined : count()
     counting?.catch(() => {}) // reported below, unless `load` fails first
     const next = await api.load()
     if (data && turn !== latest) return // but the first answer always counts, `launch` waits for it
     data = fresh(next, data)
+    if (next.gitless) return // the opening screen waits for it
     if (view === 'none' && !missing) view = 'all' // its button is gone
     trace()
     const key = now()
@@ -211,6 +233,7 @@
   $effect(() => {
     const timer = setInterval(async () => {
       if (document.hidden) return
+      if (data?.gitless) return void refresh().catch(() => {})
       const next = await api.stamp().catch(() => stamp)
       if (next !== stamp) refresh().catch(() => {})
     }, 1000)
@@ -220,7 +243,7 @@
   function setYear(next: boolean) {
     year = next
     localStorage.setItem('span', next ? 'year' : 'month')
-    if (next) refresh().catch((e) => say(String(e), true)) // the month is already in the year
+    if (next) refresh().catch((e) => say(String(e), 'bad')) // the month is already in the year
   }
 
   /** One line goes while another comes, and together they stay as tall. */
@@ -230,13 +253,45 @@
   const drop = (id: number) => (messages = messages.filter((m) => m.id !== id))
   /** Each account keeps its own message, and the rest share one. */
   const hush = (about?: Account) => (messages = messages.filter((m) => m.about?.id !== about?.id))
-  function say(text: string, bad = false, about?: Account, act?: Act) {
+  /** The message goes when you press its button. */
+  const closing = (id: number, { label, run, or }: Act): Act => ({ label, run: () => (drop(id), run()), or: or && closing(id, or) })
+  function say(text: string, tone: Tone = '', about?: Account, act?: Act) {
     hush(about)
+    settle()
     const id = ++said
-    messages.push({ id, text: answer(text), bad, about, act: act && { label: act.label, run: () => (drop(id), act.run()) }, lasts: act ? LASTS * 2 : LASTS })
-    if (bad) play.fail()
-    else setTimeout(() => drop(id), act ? LASTS * 2 : LASTS)
+    const at = tone ? spotted() : undefined
+    messages.push({ id, text: answer(text), tone, about, at, act: act && closing(id, act), lasts: tone === 'bad' || at ? undefined : act ? LASTS * 2 : LASTS })
+    if (tone === 'bad') play.fail()
+    else if (!at) setTimeout(() => drop(id), act ? LASTS * 2 : LASTS)
     return id
+  }
+
+  let pressed: { when: number; at: DOMRect | Element } | undefined // the last thing you did, with the mouse or a key
+  /** Where to answer that. Not when it took so long that you are somewhere else by now. */
+  function spotted() {
+    if (!pressed || performance.now() - pressed.when > 10_000) return
+    if (pressed.at instanceof DOMRect) return pressed.at
+    const box = pressed.at.getBoundingClientRect()
+    if (box.width && box.height < 150) return box
+  }
+  /** What needs an answer stands there until you do something else. Then it goes to the corner, or away if there was nothing to answer. */
+  function settle() {
+    if (!messages.some((m) => m.at)) return
+    messages = messages.filter((m) => !m.at || m.tone === 'bad' || m.act).map((m) => {
+      if (!m.at) return m
+      if (m.tone !== 'bad') setTimeout(() => drop(m.id), LASTS * 2)
+      return { ...m, at: undefined, lasts: m.tone === 'bad' ? undefined : LASTS * 2 }
+    })
+  }
+  const elsewhere = ({ target }: Event) => (target as Element).closest?.('.toast') || settle()
+  /** Under it, or above it when there is no room, and never on it: a second click there means what it meant before. */
+  const beside = (at?: DOMRect) => (node: HTMLElement) => {
+    if (!at) return
+    const up = innerHeight - at.bottom < node.offsetHeight + 80 && at.top > innerHeight - at.bottom
+    const left = Math.max(12, Math.min(at.left - 34, innerWidth - node.offsetWidth - 12))
+    node.style.left = `${left}px`
+    node.style[up ? 'bottom' : 'top'] = `${up ? innerHeight - at.top + 14 : at.bottom + 14}px`
+    node.style.setProperty('--from', `${at.left - left}px ${up ? '100%' : '0'}`)
   }
 
   /** What opens last is on top, so this waits for the window it is in. */
@@ -245,10 +300,11 @@
   type Where = { repo?: Repo; account?: Account; link?: string; again?: (account?: string) => void }
   /** Says what went wrong, with a button for what to do about it. */
   async function fail(e: unknown, where: Where = {}) {
-    const id = say(String(e), true, where.repo ? undefined : where.account)
+    trouble = { said: String(e), at: '' }
+    const id = say(String(e), 'bad', where.repo ? undefined : where.account)
     const act = await nextStep(e, where)
     const message = messages.find((m) => m.id === id)
-    if (message && act) message.act = { label: act.label, run: () => (drop(id), act.run()) }
+    if (message && act) message.act = closing(id, act)
   }
 
   const copy = async (text: string, said: string) => {
@@ -259,13 +315,17 @@
   const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`
   const reveal = (path: string) => run(() => revealItemInDir(path))
 
+  const getGit = () => run(() => api.getGit().catch(() => openUrl('https://git-scm.com/downloads')))
+
   /** What to press for an error from the Rust side, by its kind. */
   async function nextStep(e: unknown, { repo, account = accounts.find((a) => a.id === repo?.account), link = repo?.remote ?? '', again }: Where): Promise<Act | undefined> {
     const host = account?.host ?? 'github.com'
     const label = (text: Act['label'], run: Act['run']) => ({ label: text, run })
     switch (kindOf(e)) {
       case 'git':
-        return label(t('Get git'), () => run(() => openUrl('https://git-scm.com/downloads')))
+        return label(t('Get git'), getGit)
+      case 'lfs':
+        return label(t('Get Git LFS'), () => openUrl('https://git-lfs.com'))
       case 'network':
         return again && label(t('Try again'), again)
       case 'key':
@@ -303,12 +363,18 @@
             fail(e, { repo })
           }
         })
+      case 'aim': {
+        const [, branch, other] = String(e).match(/^\[aim\] (\S+) follows (\S+),/) ?? []
+        return repo && branch ? { ...label(t('Push to {name}', { name: other }), () => row(repo, 'push', false, other)), or: label(t('Make {name}', { name: branch }), () => row(repo, 'push', false, branch)) } : undefined
+      }
       case 'halfway':
         return repo && label(t('Show it'), () => (play.tap(), (graphing = { repo, tab: 'changes' })))
       case 'ignored':
         return repo && label(t('Show the folder'), () => reveal(repo.path))
-      case 'check':
       case 'sign':
+        if (account?.sign) return label(t('Signature'), () => sign(account!.id))
+      // falls through
+      case 'check':
         return label(t('Copy what it said'), () => copy(answer(String(e)), t('Copied.')))
       case 'shallow':
         return repo && again && label(t('Get the missing commits'), async () => {
@@ -329,13 +395,31 @@
         return other && label(t('Use {label}, it can', { label: other.label }), () => again!(other.id))
       }
     }
+    // Nobody wrote an answer for this one yet.
+    if (/^[\w-]+ failed: /.test(String(e))) return label(t('Report it'), report)
+  }
+
+  const report = () => (play.tap(), (reporting = true))
+  /** The last error, without what is only theirs. */
+  const told = () => {
+    const homes = data?.dir.match(/^(\/(Users|home)\/[^/]+|[A-Z]:\\Users\\[^\\]+)/)?.[0]
+    const places = repos.map((r) => place(r.remote))
+    const hosts = [...accounts.map((a) => a.host), ...places.map((p) => p.host)].filter((host) => !logos[host])
+    const own = {
+      path: [data?.dir, homes, ...repos.map((r) => r.path), ...accounts.map((a) => a.key)],
+      repo: [...repos.map((r) => r.name), ...places.map((p) => p.name)],
+      owner: places.map((p) => p.owner),
+      account: accounts.flatMap((a) => [a.label, a.name, a.username]),
+      host: hosts,
+    }
+    return [scrub(trouble.said, own), trouble.at].filter(Boolean).join('\n')
   }
 
   async function run(task: () => Promise<string | void>, about?: Account) {
     hush(about)
     try {
       const text = await task()
-      if (text) say(text, false, about)
+      if (text) say(text, '', about)
     } catch (e) {
       fail(e, { account: about })
     }
@@ -343,9 +427,11 @@
   }
 
   /** Asks a host for something, and shows it in the row meanwhile. With `stay` a pull stops where both sides changed the same lines. */
-  async function sync(repo: Repo, what: Sync, stay = false) {
+  async function sync(repo: Repo, what: Sync, stay = false, to?: string) {
     if (syncing[repo.path]) return ''
     syncing[repo.path] = what
+    if (quiet?.path === repo.path) await quiet.done // or git finds its own lock
+    refused.delete(repo.path)
     try {
       if (what === 'fetch') {
         const wrong = Object.values(await api.fetch([repo.path]))
@@ -360,7 +446,7 @@
         return n === null ? t('Both sides changed the same lines. Choose what stays.') : n ? t('Pulled {commits} into {name}.', { commits: commitCount(n), name: repo.name }) : t('{name} has everything already.', { name: repo.name })
       }
       const commits = commitCount(repo.ahead)
-      await api.push(repo.path)
+      await api.push(repo.path, to)
       return repo.ahead ? t('Pushed {commits} of {name}.', { commits, name: repo.name }) : t('Pushed {name}.', { name: repo.name })
     } finally {
       delete syncing[repo.path]
@@ -368,11 +454,11 @@
     }
   }
 
-  async function row(repo: Repo, what: Sync, stay = false) {
+  async function row(repo: Repo, what: Sync, stay = false, to?: string) {
     play.tap()
     hush()
     try {
-      const text = await sync(repo, what, stay)
+      const text = await sync(repo, what, stay, to)
       if (!text) return
       say(text)
       play.success()
@@ -381,20 +467,64 @@
         repo,
         again: async (other) => {
           if (other) await api.assign([repo.path], other)
-          row(repo, what)
+          row(repo, what, stay, to)
         },
       })
     }
   }
   const push = (repo: Repo) => row(repo, 'push')
 
+  // ---- Fetch by itself, one repo after the other, and only the numbers in the rows say so
+
+  const online = () => repos.filter((r) => r.account && r.remote && !r.problem && !lost.has(r.path))
+  let every = $state(localStorage.getItem('every') ?? '') // minutes, or never
+  let quiet: { path: string; done: Promise<unknown> } | undefined // what it asks for now
+  let fetched = 0 // when it asked them last
+  const refused = new Set<string>() // it doesn't knock again where the host said no, until you do
+
+  async function fetchQuietly() {
+    if (!every || Date.now() - fetched < +every * 60_000 || fetching || quiet) return
+    fetched = Date.now()
+    const away = new Set<string>() // hosts that don't answer
+    for (const { path, remote } of online()) {
+      const host = remote!.split('/')[0]
+      if (!every || fetching) break
+      if (syncing[path] || refused.has(path) || away.has(host)) continue
+      const done = api.fetch([path]).catch((e): Record<string, string> => ({ [path]: String(e) }))
+      quiet = { path, done }
+      const wrong = (await done)[path]
+      if (wrong) kindOf(wrong) === 'network' ? away.add(host) : refused.add(path)
+    }
+    quiet = undefined
+    await refresh().catch(() => {})
+  }
+  $effect(() => {
+    if (!ready) return
+    const timer = setInterval(fetchQuietly, 30_000)
+    untrack(fetchQuietly)
+    return () => clearInterval(timer)
+  })
+
+  function fetchEvery(minutes: string) {
+    every = minutes
+    localStorage.setItem('every', minutes)
+    play.flip(!!minutes)
+    hush()
+    say(minutes ? t('PushAs asks your hosts what is new every {n} minutes, as long as it is open. It never pulls by itself.', { n: minutes }) : t('PushAs only fetches when you press the key.'))
+    fetched = 0
+    fetchQuietly()
+  }
+
   /** Asks every host at once, and says it in one message. */
   async function fetchAll() {
-    const asked = repos.filter((r) => r.account && r.remote && !r.problem && !lost.has(r.path))
+    const asked = online()
     if (fetching || !asked.length) return
     play.tap()
     hush()
     fetching = true
+    await quiet?.done
+    fetched = Date.now()
+    refused.clear()
     const wrong = await api.fetch(asked.map((r) => r.path)).catch((e): Record<string, string> => ({ [asked[0].path]: String(e) }))
     await refresh().catch(() => {})
     fetching = false
@@ -402,7 +532,7 @@
     const news = repos.filter((r) => r.behind).length
     if (failed.length) {
       const text = failed.length === 1 ? `${failed[0].name}: ${answer(wrong[failed[0].path])}` : t('{repos} could not be fetched: {names}', { repos: repoCount(failed.length), names: failed.map((r) => r.name).join(', ') })
-      return void say(text, true, undefined, await nextStep(wrong[failed[0].path], { repo: failed[0], again: fetchAll }))
+      return void say(text, 'bad', undefined, await nextStep(wrong[failed[0].path], { repo: failed[0], again: fetchAll }))
     }
     play.success()
     say(news ? t('Fetched {repos}. {n} have something to pull.', { repos: repoCount(asked.length), n: news }) : t('Fetched {repos}. Nothing new.', { repos: repoCount(asked.length) }))
@@ -461,7 +591,7 @@
       const text = await api.checkAccount(account.id)
       waiting = ''
       play.success()
-      say(text, false, account)
+      say(text, '', account)
       refresh().catch(() => {})
     } catch {
       // not yet
@@ -472,6 +602,7 @@
   let scene = $state<'in' | 'welcome' | 'leaving' | 'gone'>('in')
   let ready = $state(false)
   const away = $derived(ready && scene === 'welcome') // back on the opening screen, the app waits behind it
+  let seeking = $state(false) // it can't start without git
   let skip = () => {}
 
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -481,20 +612,43 @@
     // The name needs about half a second to gather. A click or a key skips it.
     await Promise.race([wait(560), new Promise<void>((done) => (skip = done))])
     while (!data && !messages.length) await wait(16)
-    const updated = data && localStorage.getItem('version') !== changes[0].version
-    if (updated) localStorage.setItem('version', changes[0].version)
+    if (data?.gitless) {
+      seeking = true
+      scene = 'welcome'
+      while (data.gitless) await wait(100)
+      play.success()
+      await wait(1900) // time to see that it is there
+    }
+    const [old, { version }] = [localStorage.getItem('version'), changes[0]]
+    const updated = data && old !== version
+    if (updated) localStorage.setItem('version', version) // now, so it is only celebrated once
     if (data && (localStorage.getItem('setup') || (!accounts.length && !repos.length))) {
       localStorage.setItem('setup', 'on') // closed halfway, it goes on from what is there
       step = !accounts.length ? 1 : accounts.some((a) => !linked(a)) ? 2 : !repos.length ? 3 : 4
       scene = 'welcome'
     } else {
       unread = !!updated
+      // Only what they had before can be updated, and going back is no reason for a party.
+      if (updated && old && old.localeCompare(version, 'en', { numeric: true }) < 0 && writes(old)) {
+        scene = 'in'
+        unread = await new Promise<boolean>((done) => (partying = { from: old, done }))
+        if (!localStorage.getItem('checked')) await wait(480) // its beads fall first, something else comes after them
+      }
       if (!data || localStorage.getItem('checked') || !(await review())) await enter()
     }
+    seeking = false
   }
 
   let unread = false // an update brought news
+  let partying = $state<{ from: string; left?: boolean; done: (news: boolean) => void }>() // the first start of a new version
+  function leaveParty(news: boolean) {
+    if (!partying || partying.left) return
+    play.press()
+    partying.left = true
+    partying.done(news)
+  }
   let reviewing = $state(false) // the opening screen shows what is wrong in all your commits
+  const git = $derived(!seeking || reviewing ? '' : data?.gitless ? 'none' : 'here')
   const verdict = $derived(!reviewing ? '' : asking.length ? 'ask' : all.fix + all.pushed ? 'wrong' : 'clean')
 
   /** Once after the setup, and when they ask for it. False when there is nothing to tell yet. */
@@ -623,8 +777,39 @@
   function openGraph(repo: Repo) {
     play.tap()
     const { fix, pushed } = (view === 'wrong' && all.wrong[repo.path]) || { fix: 0, pushed: 0 }
-    graphing = { repo, wrong: fix + pushed }
+    graphing = { repo, tab: 'history', wrong: fix + pushed }
   }
+
+  let aimed = $state.raw<Repo>() // the row that was right-clicked
+  let spot = $state<HTMLElement>() // its menu
+  const openRepo = (repo: Repo) => (play.tap(), (graphing = { repo }))
+  /** All of a row opens its repo, except its buttons, and text you selected. */
+  function pressRow({ target }: MouseEvent, repo: Repo) {
+    if (!lost.has(repo.path) && !(target as Element).closest('button, .tag') && !getSelection()?.toString()) openRepo(repo)
+  }
+  async function menuRow(event: MouseEvent, repo: Repo) {
+    event.preventDefault()
+    if (lost.has(repo.path) || (event.target as Element).closest('.tag')) return
+    aimed = repo
+    await tick()
+    openAt(event, spot)
+  }
+  async function editRepo(repo: Repo) {
+    try {
+      await api.edit(repo.path)
+    } catch (e) {
+      if (kindOf(e) === 'editor') equipping = { why: answer(String(e)), again: () => editRepo(repo) }
+      else fail(e, { repo, again: () => editRepo(repo) })
+    }
+  }
+  const terminal = (repo: Repo): Promise<void> => api.terminal(repo.path).catch((e) => fail(e, { repo, again: () => terminal(repo) }))
+  const rowChoices = (repo: Repo): Choice[] => [
+    { icon: 'compare', label: t('Changes'), run: () => (graphing = { repo, tab: 'changes' }) },
+    { icon: 'history', label: t('History'), run: () => (graphing = { repo, tab: 'history' }) },
+    { icon: 'edit', gap: true, label: t('Open in your editor'), run: () => editRepo(repo) },
+    { icon: 'terminal', label: t('Open in the terminal'), run: () => terminal(repo) },
+    { icon: 'folder', label: t('Show the folder'), run: () => reveal(repo.path) },
+  ]
 
   let answered = 0
   function claim(email: string, mine: boolean) {
@@ -647,6 +832,7 @@
     { text: 'CLIENT', color: '#8f5bea' },
   ]
   const words = $derived.by(() => {
+    if (git) return [{ text: 'GIT', color: git === 'here' ? '#1fa37a' : '#e2621f' }]
     if (verdict === 'ask') return [{ text: 'YOU', color: '#d9478f' }]
     if (verdict === 'wrong') return [{ text: `${all.fix + all.pushed}`, color: '#e2621f' }]
     if (verdict === 'clean') return [{ text: 'GOOD', color: '#1fa37a' }]
@@ -687,6 +873,27 @@
   }
 
   launch()
+
+  /** Shows the repo somebody asked for in a terminal, with `pushas .`. */
+  async function called() {
+    const path = await api.visit()
+    if (!path) return
+    while (scene !== 'gone') {
+      if (ready && scene === 'welcome' && !reviewing) enter()
+      await wait(100)
+    }
+    const at = () => repos.filter((r) => path === r.path || path.startsWith(r.path + (r.path.includes('\\') ? '\\' : '/'))).sort((a, b) => b.path.length - a.path.length)[0]
+    if (!at()) await run(() => take([path]))
+    const repo = at()
+    if (!repo) return
+    play.tap()
+    graphing = { repo }
+  }
+  called().catch(() => {})
+  $effect(() => {
+    const off = listen('visit', () => called().catch(() => {}))
+    return () => void off.then((stop) => stop())
+  })
   const findUpdate = async () => (update = (await api.findUpdate()) ?? '')
   const lookUp = () => findUpdate().catch(() => {}) // without a connection it just asks again next time
   lookUp()
@@ -702,7 +909,7 @@
       await api.installUpdate()
     } catch (e) {
       later = true
-      say(String(e), true)
+      say(String(e), 'bad')
     }
     updating = false
   }
@@ -820,6 +1027,21 @@
       return account ? t('Added {repos} with {label}.', { repos: added, label: label(account) }) : t('Added {repos}.', { repos: added })
     })
 
+  /** Shows another folder of a repo, or a repo inside it, in the window that is open. */
+  async function enterRepo(path: string, account: string | null) {
+    try {
+      if (!repos.some((r) => r.path === path)) {
+        await api.addRepos([path])
+        if (account) await api.assign([path], account)
+        await refresh()
+      }
+      const repo = repos.find((r) => r.path === path)
+      if (repo) graphing = { repo }
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   /** Of a repo that is gone there is only the row to remove. */
   function removeRepo(repo: Repo) {
     play.tap()
@@ -885,6 +1107,19 @@
     messages = []
   }
 
+  function sign(id: string) {
+    play.tap()
+    signing = id
+    messages = []
+  }
+
+  /** The account whose key git signs the commits of a repo with, when that isn't its own. */
+  const foreign = (repo: Repo) => {
+    const own = accounts.find((a) => a.id === repo.account)
+    const signer = accounts.find((a) => a.id === repo.signer)
+    return own && signer && !shares(own, signer) ? signer : undefined
+  }
+
   function edit(account: Account) {
     play.tap()
     editing = account
@@ -909,10 +1144,15 @@
   }
 
   async function saved(id: string) {
+    const signs = !!editing?.sign
     editing = undefined
     play.success()
     await run(async () => {
-      if (!step) return
+      if (!step) {
+        // Without this no commit would work anymore.
+        const now = signs && (await api.load()).accounts.find((a) => a.id === id)
+        return now && !now.sign ? t("The new key can't sign, so commits of {label} have no signature now.", { label: now.label }) : undefined
+      }
       data = await api.load()
       joining = id
       step = 2
@@ -936,28 +1176,101 @@
     skip()
     unlock()
     drag(event)
-    if (!event.button && (event.target as Element).closest('button:enabled:not([role=switch], [aria-pressed], .days, .tick)')) play.press()
+    pressed = { when: performance.now(), at: new DOMRect(event.clientX, event.clientY) }
+    elsewhere(event)
+    if (!event.button && (event.target as Element).closest('button:enabled:not([role=switch], [aria-pressed], .days, .tick), .opens')) play.press()
+  }
+
+  // A repo you open gets a tab, and keeps it until you close that.
+  $effect(() => {
+    const path = graphing?.repo.path
+    if (path && !tabs.includes(path)) keep([...tabs, path])
+  })
+  function keep(next: string[]) {
+    tabs = next
+    localStorage.setItem('tabs', JSON.stringify(next))
+  }
+  /** Closes a tab. The one beside it comes to the front, and after the last one the list of all repos. */
+  function shutTab(repo: Repo, open: Repo[]) {
+    if (graphing?.repo.path === repo.path) {
+      const at = open.findIndex((r) => r.path === repo.path)
+      const next = open[at + 1] ?? open[at - 1]
+      graphing = next && { repo: next }
+    }
+    keep(tabs.filter((path) => path !== repo.path))
+  }
+
+  function find() {
+    const app = (icon: Way['icon'], label: string, run: () => void): Way => ({ icon, label, run, kind: 'PushAs' })
+    const to = (next: string) => () => ((graphing = undefined), show(next))
+    finding = [
+      ...(rooms[graphing?.repo.path ?? '']?.ways() ?? []),
+      ...repos.filter((r) => !lost.has(r.path) && r.path !== graphing?.repo.path).map((repo) => ({ icon: 'folder' as const, label: repo.name, kind: label(repo.account ?? '') || t('Repo'), color: accounts.find((a) => a.id === repo.account)?.color ?? 'var(--ring)', run: () => (graphing = { repo }) })),
+      ...(repos.some((r) => r.account && r.remote) ? [app('fetch', t('Fetch all'), fetchAll)] : []),
+      app('folder', t('Add folder'), addFolder),
+      app('pull', t('Clone a repo'), clone),
+      app('person', t('Add account'), () => newAccount()),
+      ...accounts.map((a) => ({ icon: 'rename' as const, label: t('Edit {name}', { name: a.label }), kind: t('Account'), run: () => edit(a) })),
+      ...accounts.map((a) => ({ icon: 'list' as const, label: t('Repos of {name}', { name: a.label }), kind: t('Account'), run: to(a.id) })),
+      ...(repos.length ? [app('list', t('All repos'), to('all'))] : []),
+      ...(missing ? [app('list', t('Repos without an account'), to('none'))] : []),
+      ...(accounts.length ? [app('auto', t('Automatic accounts'), () => (automating = true))] : []),
+      app('look', t('Appearance'), () => (styling = true)),
+      ...(repos.length ? [app('storage', t('Storage per project'), () => (measuring = true)), app('edit', t('Editor'), () => (equipping = {}))] : []),
+      app('terminal', t('PushAs in the terminal'), () => (typing = true)),
+      app('move', t('Accounts on another computer'), () => (moving = true)),
+      app('music', t('Music'), () => (listening = true)),
+      app('keys', t('Keyboard shortcuts'), () => (keying = true)),
+      app('report', t('Report a problem'), report),
+      app('help', t('How it works'), () => (helping = true)),
+      app('news', t("What's new"), () => (reading = true)),
+    ]
+  }
+
+  /** Something in the app itself broke. */
+  const broke = (error: unknown, at = '') => (trouble = { said: String(error), at })
+
+  function onkey(event: KeyboardEvent) {
+    if (event.key === 'Escape' && messages.some((m) => m.at)) return event.preventDefault(), event.stopPropagation(), settle() // not the window behind it
+    if (event.target instanceof Element) pressed = { when: performance.now(), at: event.target }
   }
 
   function onkeydown(event: KeyboardEvent) {
     if (!/^(Meta|Shift|Control|Alt)$/.test(event.key)) delete document.documentElement.dataset.mouse // a picture of the screen starts with these
     skip()
     if (away && event.key === 'Escape') reviewing ? reviewed() : enter()
-    if ((event.metaKey || event.ctrlKey) && event.key === 'f' && !away && !document.querySelector('dialog[open]')) {
+    if (event.key === 'Escape') leaveParty(false)
+    if (!(event.metaKey || event.ctrlKey) || away) return
+    const open = document.querySelectorAll('dialog[open]:not([data-leaving])').length
+    if (letter(event) === 'f' && !open) {
       event.preventDefault()
       filterBox?.focus()
+    }
+    if ((event.key === '/' || event.code === 'Slash') && open <= (graphing ? 1 : 0) + +keying) {
+      event.preventDefault()
+      keying = !keying
+      play.tap()
+    }
+    if (letter(event) === 'k') {
+      event.preventDefault()
+      if (finding) finding = undefined
+      else if (open === (graphing ? 1 : 0)) find()
     }
   }
 </script>
 
 <!-- Repos can change in a terminal while PushAs is in the background. -->
-<svelte:window {onkeydown} {onpointerdown} onfocus={() => ((traced = ''), refresh().catch(() => {}), recall())} />
+<svelte:window onerror={(e) => e instanceof ErrorEvent && !/ResizeObserver/.test(e.message) && broke(e.message, `${e.filename.split('/').at(-1)}:${e.lineno}:${e.colno}`)} onunhandledrejection={(e) => broke(e.reason)} {onkeydown} {onpointerdown} onwheel={elsewhere} onkeydowncapture={onkey} onfocus={() => ((traced = ''), refresh().catch(() => {}), recall())} />
 
-{#if scene !== 'gone'}
-  <Opening {scene} first={{ '': step === 3 ? 'YOUR' : 'PUSH AS', ask: 'IS THIS', wrong: 'FOUND', clean: 'ALL' }[verdict]} {words} room={step === 4 ? 440 : step > 1 || (step && accounts.length) ? 270 : 230} joined={step === 2 && !!joined?.username}>
+{#if partying && scene !== 'gone' && scene !== 'welcome'}
+  <Party from={partying.from} leaving={!!partying.left} onstart={() => leaveParty(false)} onnews={() => leaveParty(true)} />
+{:else if scene !== 'gone'}
+  <Opening {scene} first={git ? { none: 'GET', here: 'GOT' }[git] : { '': step === 3 ? 'YOUR' : 'PUSH AS', ask: 'IS THIS', wrong: 'FOUND', clean: 'ALL' }[verdict]} {words} room={step === 4 ? 440 : step > 1 || (step && accounts.length) ? 270 : 230} joined={git === 'here' || (step === 2 && !!joined?.username)}>
     {#snippet children(top)}
       <Guide
         {top}
+        {git}
+        ongit={() => (play.tap(), getGit())}
         {step}
         again={ready}
         {missing}
@@ -1019,10 +1332,28 @@
           <span class="tally">{commitCount(all.fix + all.pushed)}{#if all.fix}, {t('{n} can be fixed', { n: all.fix.toLocaleString('en') })}{/if}</span>
           <Recheck onrecheck={recheck} />
         {:else if missing && view !== 'none'}
-          <button class="pill" onclick={() => show('none')}>{t('{n} without an account', { n: missing })}</button>
+          <button class="pill appears" onclick={() => show('none')}>{t('{n} without an account', { n: missing })}</button>
+        {/if}
+        {#if accounts.length && unassigned.length > 1}
+          <Picker
+            options={accounts.map((a) => ({ value: a.id, label: a.label }))}
+            value=""
+            label={t('Assign the {n} listed repos that have no account', { n: unassigned.length })}
+            class="button choice appears"
+            onpick={(id) => assign(unassigned, id)}
+          >
+            {#snippet mark(option)}<i class="spot" style:background={accounts.find((a) => a.id === option.value)?.color}></i>{/snippet}
+            {t('Assign all {n} to', { n: unassigned.length })}
+          </Picker>
         {/if}
         {#if repos.some((r) => r.account && r.remote)}
-          <span class="fetches"><Key icon="fetch" label={t('Fetch all')} on={fetching} onclick={fetchAll} /></span>
+          <span class="fetches duo">
+            <Key icon="fetch" label={t('Fetch all')} on={fetching} onclick={fetchAll} />
+            <Picker options={[{ value: '', label: t('Only when I press it') }, ...['5', '15', '60'].map((n) => ({ value: n, label: t('Every {n} minutes', { n }) }))]} value={every} label={t('Fetch by itself')} wide={230} onpick={fetchEvery}>
+              {#snippet mark(option)}<Stroke name={option.value ? 'history' : 'less'} size={18} />{/snippet}
+              <span class={['how', { lit: every }]} title={t('Fetch by itself')}><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2.5 4L5 6.5 7.5 4" /></svg></span>
+            </Picker>
+          </span>
         {/if}
         {#if repos.length}
           <div class="switch">
@@ -1046,18 +1377,6 @@
           bind:value={filter}
           bind:this={filterBox}
         />
-        {#if accounts.length && unassigned.length > 1}
-          <Picker
-            options={accounts.map((a) => ({ value: a.id, label: a.label }))}
-            value=""
-            label={t('Assign the {n} listed repos that have no account', { n: unassigned.length })}
-            class="button choice"
-            onpick={(id) => assign(unassigned, id)}
-          >
-            {#snippet mark(option)}<i class="spot" style:background={accounts.find((a) => a.id === option.value)?.color}></i>{/snippet}
-            {t('Assign all {n} to', { n: unassigned.length })}
-          </Picker>
-        {/if}
       </header>
 
       <div class="cards">
@@ -1074,10 +1393,12 @@
                   <span>{repoCount(shown.filter((r) => place(r.remote).owner === at.owner).length)}</span>
                 </li>
               {/if}
-              <li class="item" style:--n={Math.min(n, 12)} hidden={!shown.includes(repo)}>
+              <!-- The name is the button of the row, for the keyboard. -->
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+              <li class={['item', { opens: !lost.has(repo.path), aimed: repo === aimed }]} style:--n={Math.min(n, 12)} hidden={!shown.includes(repo)} onclick={(e) => pressRow(e, repo)} oncontextmenu={(e) => menuRow(e, repo)}>
                 <span class="letter"><Letter label={repo.name} color={account?.color ?? 'var(--ring)'} size={42} /></span>
                 <div class="repo" title={`${repo.path}\n${repo.remote ?? t('No remote yet')}${repo.email && `\n${t('Commits as {email}', { email: repo.email })}`}`}>
-                  <strong>{#if lost.has(repo.path)}{repo.name}{:else}<button class="open" onclick={() => (play.tap(), (graphing = { repo, tab: 'changes' }))}>{#each repo.name.split(/(?<=[-_.])/) as part, i (i)}{part}<wbr />{/each}</button>{/if}</strong>
+                  <strong>{#if lost.has(repo.path)}{repo.name}{:else}<button class="open" onclick={() => openRepo(repo)}>{#each repo.name.split(/(?<=[-_.])/) as part, i (i)}{part}<wbr />{/each}</button>{/if}</strong>
                   <span class="remote">{at.owner || (lost.has(repo.path) ? repo.path : t('No remote yet'))}{#if at.name && at.name !== repo.name}<small>/{at.name}</small>{/if}</span>
                   {#if view === 'wrong' && all.wrong[repo.path]}
                     {const { fix, pushed } = $derived(all.wrong[repo.path])}
@@ -1089,6 +1410,8 @@
                   {#if repo.problem}
                     {const act = $derived(remedy(repo))}
                     <span class="problem" transition:slide={smooth}>{answer(repo.problem)}{#if act}{' '}<button class="more" onclick={act.run}>{act.label}</button>{/if}{#if lost.has(repo.path) && lost.get(repo.path) !== 'drive'}{' '}<button class="more" onclick={() => (play.tap(), (missed = true))}>{t('Find it')}</button>{/if}</span>
+                  {:else if foreign(repo)}
+                    <span class="problem" transition:slide={smooth}>{t("Git signs commits here with {label}'s key.", { label: foreign(repo)!.label })} <button class="more" onclick={() => sign(repo.account!)}>{t('Signature')}</button></span>
                   {:else if !repo.account}
                     <span class="now" transition:slide={smooth}>{repo.email
                         ? t('Commits as {email} for now', { email: repo.email })
@@ -1126,8 +1449,9 @@
               </li>
             {/each}
           </ul>
+          <span class="over" bind:this={spot}>{#if aimed}<Menu choices={rowChoices(aimed)} label={aimed.name} unseen />{/if}</span>
           {#if !shown.length}
-            <div class="blank">
+            <div class="blank appears">
               {#if filter}
                 <h2>{t('No repos match “{filter}”', { filter })}</h2>
                 <button class="button" onclick={() => (filter = '')}>{t('Clear filter')}</button>
@@ -1173,6 +1497,7 @@
                 onopen={(page) => openPage(account, page)}
                 onconfirm={() => confirm(account)}
                 onedit={() => edit(account)}
+                onsign={() => sign(account.id)}
                 ondelete={() => deleteAccount(account)}
               />
             {/each}
@@ -1210,20 +1535,25 @@
       onaccount={() => newAccount()}
       onmusic={() => (play.tap(), (listening = true))}
       onauto={() => (play.tap(), (automating = true))}
-      oneditor={() => (play.tap(), (equipping = true))}
+      oneditor={() => (play.tap(), (equipping = {}))}
       onstorage={() => (play.tap(), (measuring = true))}
       onappearance={() => (play.tap(), (styling = true))}
       onhelp={() => (play.tap(), (helping = true))}
       onchanges={news}
+      onfind={find}
+      onkeys={() => (play.tap(), (keying = true))}
+      onreport={report}
+      onmove={() => (play.tap(), (moving = true))}
+      onshim={() => (play.tap(), (typing = true))}
     />
   {/if}
 </div>
 
 {#snippet toasts(since?: number)}
   <div class="toasts" popover={since === undefined ? undefined : 'manual'} {@attach (node) => over(node, since)}>
-    {#each messages.filter((m) => m.id > (since ?? 0)) as { id, text, bad, about, act, lasts } (id)}
-      <div animate:flip={{ duration: prefersReducedMotion.current ? 0 : 240 }}>
-        <Toast {text} {about} {act} kind={bad ? 'bad' : 'good'} lasts={bad ? undefined : lasts} onclose={() => drop(id)} />
+    {#each messages.filter((m) => m.id > (since ?? 0)) as { id, text, tone, about, act, lasts, at } (`${id}${at ? ' here' : ''}`)}
+      <div class={{ here: at }} animate:flip={{ duration: prefersReducedMotion.current ? 0 : 240 }} {@attach beside(at)}>
+        <Toast {text} {about} {act} kind={tone || 'good'} here={!!at} {lasts} onclose={() => drop(id)} />
       </div>
     {:else}
       {#if since === undefined}{@render waits()}{/if}
@@ -1248,7 +1578,16 @@
   <ChangesDialog {update} {checks} oncheck={findUpdate} oninstall={() => ((reading = false), install())} onclose={() => ((reading = false), (checks = 0))} />
 {/if}
 
-{#if equipping}<EditorDialog onclose={() => (equipping = false)} />{/if}
+{#if keying}<KeysDialog onclose={() => (keying = false)} />{/if}
+{#if typing}<ShimDialog onclose={() => (typing = false)} />{/if}
+{#if moving}<MoveDialog any={accounts.length > 0} ondone={(text) => ((moving = false), run(async () => text))} onclose={() => (moving = false)} />{/if}
+{#if reporting}<ReportDialog trouble={told()} onopen={(url) => run(() => openUrl(url))} onclose={() => (reporting = false)} />{/if}
+{#if equipping}<EditorDialog why={equipping.why} onchosen={equipping.again} onclose={() => (equipping = undefined)} />{/if}
+
+{#if accounts.some((a) => a.id === signing)}
+  {const account = $derived(accounts.find((a) => a.id === signing)!)}
+  <SignDialog {account} other={repos.filter((r) => r.account === signing).map(foreign).find(Boolean)?.label} onchange={() => refresh().catch(() => {})} onopen={(url) => run(() => openUrl(url))} onclose={() => (signing = '')} />
+{/if}
 
 {#if automating && data}
   <AutoDialog
@@ -1273,27 +1612,37 @@
 {#if helping && data}
   <HelpDialog
     dir={data.dir}
-    onopen={(id) => (play.tap(), (helping = false), (automating = id === 'auto'), (styling = id === 'look'), (measuring = id === 'storage'), (reading = id === 'update'))}
+    onopen={(id) => (play.tap(), (helping = false), (automating = id === 'auto'), (styling = id === 'look'), (measuring = id === 'storage'), (reading = id === 'update'), (keying = id === 'keys'), (typing = id === 'shim'), (moving = id === 'move'), (reporting = id === 'trouble'))}
     onclose={() => (helping = false)}
   />
 {/if}
 
 {#if graphing && data}
-  {const repo = $derived(repos.find((r) => r.path === graphing?.repo.path) ?? graphing.repo)}
-  <RepoDialog
-    {...graphing}
+  {const now = $derived(graphing.repo.path)}
+  {const open = $derived([...tabs, ...(tabs.includes(now) ? [] : [now])].flatMap((path) => repos.find((r) => r.path === path) ?? (path === now ? graphing!.repo : [])))}
+  <RepoWindow repos={open} rest={repos.filter((r) => !open.includes(r) && !lost.has(r.path))} {now} {accounts} onpick={(repo) => (graphing = { repo })} onshut={(repo) => shutTab(repo, open)} onhome={() => (graphing = undefined)} onfind={find}>
+  {#snippet page(repo, front)}
+  <RepoPage
+    bind:this={rooms[repo.path]}
+    {front}
+    goto={front ? graphing : undefined}
     {repo}
-    guard={data.guard}
+    guard={data!.guard}
     syncing={syncing[repo.path]}
     onsync={(what) => row(repo, what)}
-    onsay={(text, act) => say(text, false, undefined, act)}
+    onsay={(text, act, tone) => say(text, tone, undefined, act)}
     onfail={(e, again) => fail(e, { repo, again: async (other) => (other && (await api.assign([repo.path], other)), again()) })}
     onassign={(id) => assign([repo], id)}
     onpublish={() => (play.tap(), (graphing = undefined), (starting = { path: repo.path }))}
     onopen={(url) => run(() => openUrl(url))}
-    onreveal={() => reveal(repo.path)}
-    {stamp} {accounts} mine={own} onfixed={() => refresh().catch(() => {})} onclose={() => (graphing = undefined)} />
+    onreveal={reveal}
+    onvisit={(path, inside) => enterRepo(path, inside ? repo.account : null)}
+    {stamp} {accounts} mine={own} onfixed={() => refresh().catch(() => {})} onfind={find} />
+  {/snippet}
+  </RepoWindow>
 {/if}
+
+{#if finding}<Palette ways={finding} onclose={() => (finding = undefined)} />{/if}
 
 {#if measuring}
   <StorageDialog {repos} onclose={() => (measuring = false)} />
@@ -1700,7 +2049,7 @@
     min-height: 60px;
     padding: 6px 10px 6px 14px;
     border-radius: 11px;
-    transition: background-color 180ms ease;
+    transition: background-color 180ms ease, box-shadow 180ms ease;
     animation: arrive 240ms var(--ease-out) calc(var(--n) * 14ms) backwards;
   }
 
@@ -1711,11 +2060,26 @@
 
   :is(.as-rows, .as-owners) .item {
     content-visibility: auto;
-    contain-intrinsic-height: auto 60px; /* not the width, or rows out of sight stay as wide as the window once was */
+    contain-intrinsic-height: auto 44px; /* a plain row, without its padding; not the width, or rows out of sight stay as wide as the window once was */
   }
 
-  :is(.as-rows, .as-owners) .item:hover {
+  /* All of it is one key that rises under the pointer, and stays up while its menu is open. */
+  .opens {
+    cursor: pointer;
+  }
+
+  :is(.as-rows, .as-owners) .item:hover,
+  .list:has(> .over :global([aria-expanded='true'])) :is(.as-rows, .as-owners) .aimed {
     background-color: var(--hover);
+  }
+
+  :is(.as-rows, .as-owners) .opens:hover,
+  .list:has(> .over :global([aria-expanded='true'])) .aimed {
+    box-shadow: var(--key);
+  }
+
+  .list .opens:active:not(:has(button:not(.open):active)) {
+    box-shadow: var(--pressed);
   }
 
   .letter {
@@ -2108,11 +2472,12 @@
     font-weight: 500;
     line-height: 22px;
     justify-self: start;
+    max-width: 100%; /* else it is never less wide than the name */
   }
 
   /* It cuts off a long name, and would cut off the ring of the button in it. */
   :global(:root:not([data-mouse])) .repo strong:has(:focus-visible) {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--lamp);
     outline-offset: 2px;
     border-radius: 3px;
   }
@@ -2130,8 +2495,14 @@
     color: var(--quiet);
   }
 
+  .tally {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* The search field needs the room more than its name. */
-  @media (max-width: 1000px) {
+  @media (max-width: 1200px) {
     header :global(.recheck span) {
       display: none;
     }
@@ -2332,6 +2703,12 @@
     pointer-events: none;
   }
 
+  .here {
+    position: fixed;
+    width: max-content;
+    max-width: min(420px, calc(100vw - 24px));
+  }
+
   /* On top of a window. */
   .toasts[popover] {
     top: auto;
@@ -2366,17 +2743,35 @@
       border-radius: 20px;
     }
 
+    /* Always two lines, so the list stays where it is when one of the keys comes or goes. */
     header {
       flex-wrap: wrap;
+      row-gap: 5px;
       padding: 0 0 12px;
+    }
+
+    header::after {
+      content: '';
+      flex: 0 0 100%;
+    }
+
+    .tally,
+    .pill,
+    header :global(:is(.recheck, .choice)) {
+      order: 2;
     }
 
     header .field {
       flex: 1 1 110px;
-      max-width: 200px;
+      order: 1;
+      max-width: none;
+      margin: 0;
     }
 
     h1 {
+      flex: 1 1 0;
+      min-width: 0;
+      max-height: 36px; /* two lines of dots; the card has the whole name */
       padding-left: 4px;
     }
 
@@ -2430,15 +2825,13 @@
   }
 
   @media (max-width: 640px) {
-    .pill {
-      margin-right: auto;
+    h1 :global(.words) {
+      zoom: 0.8;
     }
 
-    /* Leaves room beside it for the assign menu, on a second line. */
-    header .field {
-      max-width: none;
-      flex: 1 1 calc(100% - 176px);
-      margin: 0;
+    /* There is room for one of the two: the pill lists those repos, and there the menu is in its place. */
+    header .pill.appears ~ :global(.choice) {
+      display: none;
     }
 
     .item {

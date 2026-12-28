@@ -1,0 +1,35 @@
+await openRepo('billing-api')
+const kept = () => [...D().querySelectorAll('.refs li')].filter((l) => /font|refunds$/.test(l.innerText) && !l.innerText.includes('feature')).length
+await press(D().querySelector('.keys .stash'), 600)
+ok('says how many', /7/.test(D().querySelector('h2').innerText), D().querySelector('h2')?.innerText)
+type(D().querySelector('input'), 'Half way')
+D().querySelector('form').requestSubmit()
+await z(900)
+ok('stashes', acted().act === 'stash' && acted().message === 'Half way' && !lab().length, acted())
+ok('nothing to stash then', D().querySelector('.keys .stash').disabled)
+await clear()
+ref('Try the new font').querySelector('.ref').click()
+await z(900)
+ok(
+  'looks inside',
+  !!D().querySelector('.stash .file') && D().querySelectorAll('.stash .line.add').length > 0,
+  D().querySelector('.stash')?.innerText.slice(0, 100),
+)
+fit('stash')
+ok('no keys on the parts', !D().querySelector('.stash .line .key'))
+D().querySelector('.stash .list').focus()
+await hold({ key: 'ArrowDown' })
+ok('arrows move', D().querySelectorAll('.stash .file')[1].getAttribute('aria-selected') === 'true')
+const b = () => [...D().querySelectorAll('.stash .left .button')]
+await press(b()[1], 700)
+ok('applies', acted().act === 'unstash' && acted().pop === false && !!D().querySelector('.stash .file'), acted())
+await clear()
+await press(b()[0], 700)
+ok('drops', acted().act === 'drop-stash' && !D().querySelector('.stash .file') && !ref('Try the new font'), acted())
+await press(act(), 700)
+ok('and brings it back', acted().act === 'keep-stash' && !!ref('Try the new font'), acted())
+await clear()
+ref('Try the new font').querySelector('.ref').click()
+await z(700)
+await press(b()[2], 700)
+ok('pops', acted().act === 'unstash' && acted().pop === true && !ref('Try the new font'), acted())

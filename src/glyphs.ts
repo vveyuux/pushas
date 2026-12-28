@@ -42,6 +42,18 @@ export function spell(word: string) {
   return { dots, width: left - 1 }
 }
 
+/** The columns `spell` gives the numbers of a version that aren't the same in an older one. */
+export function renewed(version: string, old: string) {
+  const was = old.split('.')
+  const columns = new Set<number>()
+  let left = 0
+  version.split('.').forEach((part, i) => {
+    if (part !== was[i]) for (let column = 0; column < part.length * 6; column++) columns.add(left + column)
+    left += (part.length + 1) * 6
+  })
+  return columns
+}
+
 /** An account label as a word the dots can draw. A long one becomes its first word. */
 export function short(label: string) {
   const word = label.toUpperCase().replace(/[^A-Z0-9./]+/g, ' ').trim()

@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import { changes } from './changes'
   import { language, t } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import Letter from './Letter.svelte'
   import { play } from './sound.svelte'
 
@@ -50,7 +50,7 @@
 </script>
 
 <dialog
-  {@attach (node) => node.showModal()}
+  {@attach show}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}

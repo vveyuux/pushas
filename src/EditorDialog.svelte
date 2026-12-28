@@ -2,7 +2,7 @@
   import { open } from '@tauri-apps/plugin-dialog'
   import { api } from './api'
   import { answer, t } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import Letter from './Letter.svelte'
   import { play } from './sound.svelte'
 
@@ -33,7 +33,7 @@
 </script>
 
 {#await api.editors() then { list, now }}
-  <dialog {@attach (node) => node.showModal()} out:leave|global {onclose} oncancel={(e) => (e.preventDefault(), e.stopPropagation(), onclose())} aria-labelledby="editor-title">
+  <dialog {@attach show} out:leave|global {onclose} oncancel={(e) => (e.preventDefault(), e.stopPropagation(), onclose())} aria-labelledby="editor-title">
     <h2 id="editor-title">{t('Which editor do you use?')}</h2>
     <p>{t('Repos and files open in it. You can choose another one in the settings.')}</p>
     <ul>

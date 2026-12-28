@@ -1,7 +1,7 @@
 import type { Hunk, Part } from './api'
 
-/** A row on the screen: the heading of a hunk with @, or a line with the sign git gives it. `mate` is the line it took the place of, or that took its. */
-export type Line = { key: string; sort: string; text: string; hunk: number; old?: number; new?: number; mate?: string }
+/** A row on the screen: the heading of a hunk with @, or a line with the sign git gives it. `at` is which line of the hunk it is, `mate` is the line it took the place of, or that took its. */
+export type Line = { key: string; sort: string; text: string; hunk: number; at: number; old?: number; new?: number; mate?: string }
 
 function hash(text: string) {
   let sum = 5381
@@ -18,14 +18,14 @@ export function lines(hunks: Hunk[]) {
     const twin = known.get(sum) ?? 0
     known.set(sum, twin + 1)
     const key = (n: number) => `${sum}.${twin}.${n}`
-    all.push({ key: key(0), sort: '@', text: hunk.title, hunk: at, old: hunk.old, new: hunk.new })
+    all.push({ key: key(0), sort: '@', text: hunk.title, hunk: at, at: -1, old: hunk.old, new: hunk.new })
     let [old, now] = [hunk.old, hunk.new]
     let gone: Line[] = [] // taken out and not yet replaced
     let came = 0
     const rows = hunk.text.split('\n')
     if (rows.at(-1) === '') rows.pop()
     rows.forEach((row, n) => {
-      const line: Line = { key: key(n + 1), sort: row[0] ?? ' ', text: row.slice(1).replace(/\r$/, ''), hunk: at }
+      const line: Line = { key: key(n + 1), sort: row[0] ?? ' ', text: row.slice(1).replace(/\r$/, ''), hunk: at, at: n }
       if (line.sort !== '+' && line.sort !== '\\') line.old = old++
       if (line.sort !== '-' && line.sort !== '\\') line.new = now++
       if (line.sort === '-') {
@@ -39,6 +39,29 @@ export function lines(hunks: Hunk[]) {
     })
   })
   return all
+}
+
+/** A row with the old line on the left and the new one on the right. */
+export type Pair = { key: string; sort: string; left?: Line; right?: Line }
+
+/** Puts what went away next to what came for it. */
+export function pairs(all: Line[]) {
+  const rows: Pair[] = []
+  let gone: Line[] = []
+  let came: Line[] = []
+  const flush = () => {
+    for (let i = 0; i < Math.max(gone.length, came.length); i++) rows.push({ key: (gone[i] ?? came[i]).key, sort: '-', left: gone[i], right: came[i] })
+    ;[gone, came] = [[], []]
+  }
+  all.forEach((line, i) => {
+    if (line.sort === '-' && came.length) flush()
+    if (line.sort === '-') gone.push(line)
+    else if (line.sort === '+') came.push(line)
+    else if (line.sort === '\\' && all[i - 1].sort !== ' ') (all[i - 1].sort === '-' ? gone : came).push(line)
+    else flush(), rows.push({ key: line.key, sort: line.sort, left: line, right: line })
+  })
+  flush()
+  return rows
 }
 
 /** Where a line is different from its mate, in whole words. Null when they have too little in common to say so. */

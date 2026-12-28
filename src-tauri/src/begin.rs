@@ -105,6 +105,12 @@ pub fn check(path: &str, home: &Path) -> Res<()> {
     Ok(())
 }
 
+/// The line for .gitignore that means this path and nothing else.
+pub fn rule(path: &str) -> String {
+    let plain: String = path.chars().flat_map(|c| r"\*?[ ".contains(c).then_some('\\').into_iter().chain([c])).collect();
+    format!("/{plain}")
+}
+
 /// Asks git itself, so it reads every .gitignore the way a commit would.
 fn plan(path: &str, git_dir: &str) -> Res<Plan> {
     let rules: Vec<&str> = IGNORE.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).flat_map(|l| ["-x", l]).collect();
@@ -132,8 +138,7 @@ fn plan(path: &str, git_dir: &str) -> Res<Plan> {
         // A repo of its own ends in a slash.
         if shown.ends_with('/') || size > BIGGEST {
             left.insert(name(&shown));
-            let plain: String = shown.chars().flat_map(|c| r"\*?[ ".contains(c).then_some('\\').into_iter().chain([c])).collect();
-            ignore += &format!("/{plain}\n");
+            ignore += &format!("{}\n", rule(&shown));
             continue;
         }
         plan.bytes += size;

@@ -79,21 +79,21 @@ pub fn around(path: &Path, home: &Path) -> BTreeSet<PathBuf> {
 }
 
 /// Where the folders and the repos with these births are now. Folders made in one go can share a birth, then it is the outer one,
-/// so what is around comes before what is inside.
-pub fn find(roots: &BTreeSet<PathBuf>, folders: &BTreeSet<u64>, repos: &BTreeSet<u64>) -> HashMap<u64, PathBuf> {
-    let mut found = HashMap::new();
+/// so what is around comes before what is inside. A .git can share it too, so repos have a list of their own.
+pub fn find(roots: &BTreeSet<PathBuf>, folders: &BTreeSet<u64>, repos: &BTreeSet<u64>) -> [HashMap<u64, PathBuf>; 2] {
+    let mut found = [HashMap::new(), HashMap::new()];
     let end = Instant::now() + Duration::from_secs(3);
     let mut todo: Vec<(PathBuf, u8)> = roots.iter().rev().map(|root| (root.clone(), 4)).collect();
     while let Some((dir, depth)) = todo.pop() {
-        if found.len() == folders.len() + repos.len() || Instant::now() > end {
+        if found[0].len() == folders.len() && found[1].len() == repos.len() || Instant::now() > end {
             break;
         }
         let git = born(&dir.join(".git"));
         if let Some(at) = git.filter(|at| repos.contains(at)) {
-            found.insert(at, dir.clone());
+            found[1].insert(at, dir.clone());
         }
         if let Some(at) = born(&dir).filter(|at| folders.contains(at)) {
-            found.entry(at).or_insert(dir.clone());
+            found[0].entry(at).or_insert(dir.clone());
         }
         if depth == 0 || git.is_some() {
             continue;

@@ -13,6 +13,7 @@
     tone = '',
     small = false,
     on = false,
+    lit = false,
     disabled = false,
     onclick,
   }: {
@@ -25,6 +26,8 @@
     small?: boolean
     /** Stays down while it works. */
     on?: boolean
+    /** A small light on it: there is something new to see. */
+    lit?: boolean
     disabled?: boolean
     onclick: (event: MouseEvent) => void
   } = $props()
@@ -37,10 +40,12 @@
   {#if count}
     <span class="screen" aria-hidden="true" transition:slide={{ ...smooth, axis: 'x' }}>{#each digits as digit, i (i)}<Letter label={digit} color={tone === 'alert' ? 'var(--alert)' : 'var(--lamp)'} size={small ? 10 : 12} />{/each}</span>
   {/if}
+  {#if small}<i class={['light', { lit }]} aria-hidden="true"></i>{/if}
 </button>
 
 <style>
   .key {
+    position: relative;
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
@@ -109,6 +114,26 @@
     color: var(--ink);
   }
 
+  /* It comes up where it is, so nothing beside it moves. */
+  .light {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bead), var(--lamp);
+    box-shadow: 0 0 6px var(--lamp);
+    opacity: 0;
+    transform: scale(0.2);
+    transition: opacity 160ms ease, transform 280ms var(--ease-out);
+  }
+
+  .light.lit {
+    opacity: 1;
+    transform: none;
+  }
+
   .screen {
     display: flex;
     flex-shrink: 0;
@@ -135,6 +160,12 @@
   /* So small that the dots have to touch to be bright. */
   .screen :global(circle) {
     r: 5px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .light {
+      transition: none;
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -169,6 +200,10 @@
 
     .back:hover:enabled :global(.moves) {
       transform: translateX(-1.5px);
+    }
+
+    .tidy:hover:enabled :global(.moves) {
+      transform: translateX(-3px);
     }
 
     :is(.edit, .done, .pick, .tag, .remote, .copy):hover:enabled :global(.moves) {

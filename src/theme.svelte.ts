@@ -33,14 +33,21 @@ function apply() {
   delete page.blend // these colors spread, they don't blend
 }
 
-/** The new colors spread over the app from the control that was pressed. */
+let turning: ViewTransition | undefined // the last one, a quick second click ends the one before
+
+/** The new colors spread over the app from the control that was pressed, as far as the corner that is farthest away. Every frame of it draws the whole app. */
 export function spread(change: () => void, from: Element) {
-  const { x, y, width, height } = from.getBoundingClientRect()
+  const box = from.getBoundingClientRect()
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
   const page = document.documentElement.style
-  page.setProperty('--x', `${x + width / 2}px`)
-  page.setProperty('--y', `${y + height / 2}px`)
-  if (document.startViewTransition) document.startViewTransition(change)
-  else change()
+  page.setProperty('--x', `${x}px`)
+  page.setProperty('--y', `${y}px`)
+  page.setProperty('--far', `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`)
+  if (!document.startViewTransition) return change()
+  document.documentElement.dataset.still = ''
+  const turn = (turning = document.startViewTransition(change))
+  // Only after the last picture, as it makes the browser look at every element again.
+  turn.finished.finally(() => turn === turning && delete document.documentElement.dataset.still)
 }
 
 export async function setTheme(theme: Theme | null, from: Element) {

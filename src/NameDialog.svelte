@@ -15,7 +15,7 @@
   import { slide } from 'svelte/transition'
   import Above from './Above.svelte'
   import { t } from './i18n.svelte'
-  import { leave } from './leave'
+  import { leave, show } from './leave'
   import { play } from './sound.svelte'
 
   /** Asks for a name or two before something is made. */
@@ -40,7 +40,7 @@
   }
 </script>
 
-<dialog {@attach (node) => node.showModal()} out:leave|global {onclose} oncancel={(e) => (e.preventDefault(), e.stopPropagation(), busy || onclose())} aria-labelledby="name-title">
+<dialog {@attach show} out:leave|global {onclose} oncancel={(e) => (e.preventDefault(), e.stopPropagation(), busy || onclose())} aria-labelledby="name-title">
   <form onsubmit={submit}>
     <h2 id="name-title">{question.title}</h2>
     {#if question.note}<p>{question.note}</p>{/if}

@@ -3,6 +3,7 @@
   import DiffView from './DiffView.svelte'
   import { answer, fileCount, t } from './i18n.svelte'
   import Key from './Key.svelte'
+  import { arrive } from './leave'
   import { play } from './sound.svelte'
 
   /** What is in a stash, before you put it back. */
@@ -35,7 +36,7 @@
   <section class="left">
     <h3>{stash.message.replace(/^(WIP on|On) [^:]+: /, '')}</h3>
     <p>{stash.message.match(/^(?:WIP on|On) ([^:]+): /)?.[1] ?? ''}{files ? ` · ${fileCount(files.length)}` : ''}</p>
-    <div class="list" role="listbox" tabindex="0" aria-label={t('Files')} aria-activedescendant="kept-{at}" {onkeydown}>
+    <div class="list" role="listbox" tabindex="0" aria-label={t('Files')} aria-activedescendant="kept-{at}" {onkeydown} {@attach files && arrive}>
       {#each files ?? [] as { file }, i (file)}
         {const cut = $derived(file.lastIndexOf('/') + 1)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->

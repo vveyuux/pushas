@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { around, changed, columns, lines } from './diff.ts'
+import { around, changed, columns, lines, pairs } from './diff.ts'
 
 const hunk = (text, old = 1, now = 1) => ({ id: 'x', old, new: now, title: '', text })
 
@@ -42,4 +42,11 @@ test('what both sides share is only shown near a clash', () => {
   assert.deepEqual([middle.top, middle.left, middle.end.length], [['0', '1', '2'], 14, 3])
   assert.deepEqual([last.top.length, last.left, last.end.length], [3, 17, 0])
   assert.deepEqual(around([{ same: 'x\n' }, clash])[0], { top: ['x'], left: 0, end: [] })
+})
+
+test('side by side, what came stands next to what went', () => {
+  const show = (text) => pairs(lines([hunk(text)])).map((row) => [row.left?.sort, row.right?.sort].map((s) => s ?? '.').join('')).join(' ')
+  assert.equal(show(' a\n-b\n-c\n+B\n d\n+e\n'), '@@    -+ -.    .+')
+  assert.equal(show('-a\n+b\n-c\n+d\n'), '@@ -+ -+')
+  assert.equal(show(' a\n-b\n\\ No newline\n+b\n+c\n'), '@@    -+ \\+')
 })
