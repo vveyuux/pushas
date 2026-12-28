@@ -10,8 +10,10 @@ permissions:
   contents: read
 
 jobs:
-  # The windows of the app in the WebView of a Mac, with a mock in the place of Rust.
+  # The windows of the app in the WebView of a Mac, with a mock in the place of Rust. Only by hand: it takes a Mac for
+  # half an hour, and there are few of them. Run `pnpm screens` on yours before a push.
   screens:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -37,6 +39,7 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Linux'

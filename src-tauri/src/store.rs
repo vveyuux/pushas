@@ -25,8 +25,9 @@ use std::{
     ffi::{OsStr, OsString},
     fs,
     hash::{DefaultHasher, Hash, Hasher},
+    io::Read,
     path::{Path, PathBuf},
-    process::{Child, Command, Output},
+    process::{Child, Command, Output, Stdio},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Condvar, Mutex, OnceLock,
@@ -2113,15 +2114,46 @@ pub fn get_git() -> Res<()> {
 
 /// Some hosts take the connection and never hang up. Whatever they said by then is kept.
 pub fn finish_within(mut child: Child, limit: Duration) -> std::io::Result<Output> {
+    let (out, err) = (gather(child.stdout.take()), gather(child.stderr.take()));
     let start = Instant::now();
     while child.try_wait()?.is_none() {
         if start.elapsed() > limit {
-            child.kill()?;
+            // On Windows the programs it started go on without it.
+            #[cfg(windows)]
+            let _ = command("taskkill").args(["/T", "/F", "/PID", &child.id().to_string()]).output();
+            let _ = child.kill();
             break;
         }
         thread::sleep(Duration::from_millis(50));
     }
-    child.wait_with_output()
+    let status = child.wait()?;
+    // One it started can hold on to its output, as the agent of GnuPG does on Windows. What it said itself is here by now.
+    let ended = Instant::now();
+    while !(out.1.is_finished() && err.1.is_finished()) && ended.elapsed() < Duration::from_secs(1) {
+        thread::sleep(Duration::from_millis(5));
+    }
+    let all = |(said, _): (Arc<Mutex<Vec<u8>>>, _)| std::mem::take(&mut *said.lock().unwrap_or_else(|e| e.into_inner()));
+    Ok(Output { status, stdout: all(out), stderr: all(err) })
+}
+
+/// Reads all there is, for as long as it comes.
+fn gather(pipe: Option<impl Read + Send + 'static>) -> (Arc<Mutex<Vec<u8>>>, thread::JoinHandle<()>) {
+    let said = Arc::new(Mutex::new(vec![]));
+    let into = said.clone();
+    let reader = thread::spawn(move || {
+        let (Some(mut pipe), mut part) = (pipe, [0; 8192]) else { return };
+        while let Ok(n @ 1..) = pipe.read(&mut part) {
+            into.lock().unwrap_or_else(|e| e.into_inner()).extend_from_slice(&part[..n]);
+        }
+    });
+    (said, reader)
+}
+
+/// `output` for a program that could wait for something nobody sees.
+pub fn output_within(command: &mut Command, limit: Duration) -> Res<String> {
+    let name = command.get_program().to_string_lossy().into_owned();
+    let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| cant_run(&name, e))?;
+    said(&name, finish_within(child, limit).map_err(text)?)
 }
 
 /// A new Windows or Linux computer often has no git yet.
@@ -2134,14 +2166,18 @@ pub fn cant_run(name: &str, e: std::io::Error) -> String {
 
 pub fn output(command: &mut Command) -> Res<String> {
     let name = command.get_program().to_string_lossy().into_owned();
-    let Output { status, stdout, stderr } = command.output().map_err(|e| cant_run(&name, e))?;
+    let out = command.output().map_err(|e| cant_run(&name, e))?;
+    said(&name, out)
+}
+
+fn said(name: &str, Output { status, stdout, stderr }: Output) -> Res<String> {
     if status.success() {
         Ok(String::from_utf8_lossy(&stdout).into_owned())
     } else {
         let stderr = String::from_utf8_lossy(&stderr);
         // A Mac has a git that only asks for Apple's developer tools.
         if stderr.starts_with("xcode-select:") || stderr.starts_with("xcrun: error: invalid active developer path") {
-            return Err(cant_run(&name, std::io::ErrorKind::NotFound.into()));
+            return Err(cant_run(name, std::io::ErrorKind::NotFound.into()));
         }
         Err(format!("{name} failed: {}", stderr.trim()))
     }
@@ -2920,6 +2956,17 @@ pub mod tests {
         let out = finish_within(child, Duration::from_millis(300)).unwrap();
         assert!(start.elapsed() < Duration::from_secs(5) && !out.status.success());
         assert_eq!(hosts::greeting(&String::from_utf8_lossy(&out.stdout)).as_deref(), Some("ann"));
+    }
+
+    #[test]
+    fn nobody_waits_for_what_a_program_leaves_running() {
+        let start = Instant::now();
+        let ask = |alias: &str, ms| output_within(command("git").args(["-c", &format!("alias.its-x=!{alias}"), "its-x"]), Duration::from_millis(ms));
+        // An agent keeps the output of the one that started it open.
+        assert_eq!(ask("echo done; sleep 20 &", 15_000).unwrap().trim(), "done");
+        // And what git started is not git: both hold on to it.
+        assert!(ask("echo wait; sleep 20; echo late", 500).is_err());
+        assert!(start.elapsed() < Duration::from_secs(12), "{:?}", start.elapsed());
     }
 
     #[test]

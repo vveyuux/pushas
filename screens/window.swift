@@ -28,6 +28,10 @@ window.orderBack(nil)
   for path in given[7...] {
     view.load(URLRequest(url: URL(string: given[1])!))
     try? await Task.sleep(for: .milliseconds(3500)) // the opening screen
+    for _ in 0..<60 { // a slow computer takes longer
+      if (try? await view.evaluateJavaScript("!!document.querySelector('nav .plus')")) as? Bool == true { break }
+      try? await Task.sleep(for: .milliseconds(500))
+    }
     var said = ""
     do { said = try await view.callAsyncJavaScript(text(path), contentWorld: .page) as? String ?? "" } catch { said = "THROW \(error)" }
     print(said)

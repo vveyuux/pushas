@@ -3,7 +3,7 @@
 use crate::{
     fix::{feed, header, pipe},
     lost::same_key,
-    store::{cant_run, command, finish_within, git, output, public_key, slashes, text, Account, Res},
+    store::{cant_run, command, finish_within, git, output_within, public_key, slashes, text, Account, Res},
     sync::tag,
     work::hex,
 };
@@ -59,9 +59,12 @@ fn gpg() -> Command {
     }
 }
 
+/// Long enough for GnuPG to start its agent.
+const ASKING: Duration = Duration::from_secs(20);
+
 /// Your GPG keys that can sign. None without GnuPG.
 pub fn keys() -> Vec<Gpg> {
-    output(gpg().env("LC_ALL", "C").args(["--batch", "--with-colons", "--fingerprint", "--list-secret-keys"])).map(|list| listed(&list)).unwrap_or_default()
+    output_within(gpg().env("LC_ALL", "C").args(["--batch", "--with-colons", "--fingerprint", "--list-secret-keys"]), ASKING).map(|list| listed(&list)).unwrap_or_default()
 }
 
 /// Reads the lines GnuPG makes for programs: `sec` begins a key, then its `fpr`, a `uid` for each name, and `ssb` for the keys below it.
@@ -94,7 +97,7 @@ fn unescape(name: &str) -> String {
 
 /// The half of a GPG key a host wants to have.
 pub fn public_half(id: &str) -> Res<String> {
-    let said = output(gpg().args(["--batch", "--armor", "--export", hex(id)?]))?;
+    let said = output_within(gpg().args(["--batch", "--armor", "--export", hex(id)?]), ASKING)?;
     if said.contains("BEGIN PGP PUBLIC KEY") { Ok(said) } else { Err(GONE.into()) }
 }
 
@@ -323,7 +326,7 @@ mod tests {
             eprintln!("skipped, there is no GnuPG here");
             return None;
         }
-        output(gpg().args(["--batch", "--quiet", "--pinentry-mode", "loopback", "--passphrase", passphrase, "--quick-generate-key", who, "ed25519", "sign", "never"])).unwrap();
+        output_within(gpg().args(["--batch", "--quiet", "--pinentry-mode", "loopback", "--passphrase", passphrase, "--quick-generate-key", who, "ed25519", "sign", "never"]), ASKING).unwrap();
         Some(keys().into_iter().find(|key| key.who == [who]).unwrap().id)
     }
 
@@ -372,7 +375,7 @@ mod tests {
         let (f, work, _) = two("sign gpg locked");
         let _alone = AGENT.lock().unwrap_or_else(|e| e.into_inner());
         let Some(id) = gpg_key("Locked <locked@example.com>", "a secret") else { return };
-        output(command("git").args(["-c", "alias.its-conf=!gpgconf", "its-conf", "--kill", "gpg-agent"])).unwrap(); // it knows the passphrase
+        output_within(command("git").args(["-c", "alias.its-conf=!gpgconf", "its-conf", "--kill", "gpg-agent"]), ASKING).unwrap(); // it knows the passphrase
         let start = Instant::now();
         let e = f.store.set_sign(&work, true, Some(id)).unwrap_err();
         assert!(e.starts_with("[sign] This GPG key has a passphrase") && start.elapsed() < Duration::from_secs(10), "{e}");
