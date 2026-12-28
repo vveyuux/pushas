@@ -94,11 +94,14 @@ export async function setIcon(name: string) {
 export function start() {
   apply()
   $effect.root(() => {
+    let heard = false
     $effect(() => {
       const { style: css, dataset: page } = document.documentElement
       const { color } = records.find((r) => r.id === music.track)!
       page.blend = ''
-      if (style.follow && music.on) {
+      heard ||= music.on
+      // It stays while the record only stands still. Every new color draws the whole app again, and a stop would stutter.
+      if (style.follow && heard) {
         css.setProperty('--record', color)
         page.tuned = ''
       } else delete page.tuned

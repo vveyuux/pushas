@@ -29,6 +29,13 @@ export const hosts: Host[] = [
 const aws = (host: string) => host.match(/^git-codecommit(?:-fips)?\.([\w-]+)\.amazonaws\.com$/)?.[1]
 /** CodeCommit has a host for each region. */
 const find = (host: string) => hosts.find((h) => h.host === host || (aws(host) && aws(h.host)))
+/** The public host behind a name from the SSH config, like github.com-work. */
+export const behind = (host: string) =>
+  hosts.find((h) => {
+    const [before, after] = host.toLowerCase().split(h.host)
+    return after !== undefined && !/[a-z0-9]$/.test(before) && !/^[a-z0-9.]/.test(after)
+  })?.host ?? host
+
 /** What ssh logs in with at a host that has no user for everyone. */
 export const login = (host: string) => find(host)?.user
 

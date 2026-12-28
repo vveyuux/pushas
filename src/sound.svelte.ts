@@ -370,7 +370,7 @@ export function skip(by: 1 | -1) {
 }
 
 /** How long a record takes to stand still. */
-export const SLOW = 0.22
+export const SLOW = 0.12
 
 /** The record slows down under your hand. */
 function lift() {
@@ -379,7 +379,8 @@ function lift() {
   const { source, fade } = record
   const now = audio!.currentTime
   record = undefined
-  source.playbackRate.setValueAtTime(1, now)
+  source.playbackRate.cancelScheduledValues(now)
+  source.playbackRate.setValueAtTime(source.playbackRate.value, now) // under a hand it stands still already
   source.playbackRate.linearRampToValueAtTime(0.05, now + SLOW)
   fade.gain.setValueAtTime(1, now)
   fade.gain.linearRampToValueAtTime(0, now + SLOW)
@@ -422,10 +423,10 @@ export async function spin(track = music.track) {
   if (!music.on && !music.volume) setMusicVolume(3) // nobody plays a record to hear nothing
   music.on = true
   wake()
-  const wait = same ? 0.14 : 0.5 // the arm is on its way, and another record too
+  const wait = same ? 0.02 : 0.5 // another record is on its way first
   const down = audio!.currentTime + wait
-  thud(120, 60, 0.06, 0.16, wait - 0.05)
-  hit(2600, 0.8, 0.05, 0.05, wait - 0.05)
+  thud(120, 60, 0.06, 0.16, Math.max(0, wait - 0.05))
+  hit(2600, 0.8, 0.05, 0.05, Math.max(0, wait - 0.05))
   if (pressed?.track !== track) pressed = { track, buffer: press(track) }
   const buffer = await pressed.buffer.catch(() => undefined)
   if (mine !== asked) return

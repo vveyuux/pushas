@@ -28,18 +28,26 @@ const kind = () => [...D().querySelectorAll('.with label')].findIndex((e) => e.c
   choose = (i) => D().querySelectorAll('.with input')[i].click(),
   last = () => F.calls.filter((c) => c[0] === 'set_sign').at(-1)[1]
 let sent = F.calls.length
+const before = view()
+for (const back of [() => choose(0), () => D().querySelector('.note .on .main').click()]) {
+  choose(1)
+  await z(500)
+  ok('without a GPG key it says so and stays there', kind() === 1 && on() && wax() && /GnuPG/.test(view()) && F.calls.length === sent, [kind(), view()])
+  same('no GPG key', h)
+  fit('no GPG key')
+  back()
+  await z(500)
+  ok('back to SSH with all it had', kind() === 0 && on() && wax() && view() === before && F.calls.length === sent, [kind(), view()])
+}
 choose(1)
 await z(500)
-ok('without a GPG key it says so and keeps SSH', kind() === 0 && on() && wax() && /GnuPG/.test(view()) && F.calls.length === sent, [kind(), view()])
-same('no GPG key', h)
-fit('no GPG key')
 G.gpg = [
   { id: 'AB12'.repeat(10), who: ['Old Laptop <old@example.com>'] },
   { id: 'CD34'.repeat(10), who: ['Ann <ann@home.example>', `${A[0].name} <${A[0].email}>`] },
 ]
 G.slow = 1500
 G.keys = []
-choose(1)
+D().querySelectorAll('.note .on .button')[1].click()
 await z(1300)
 ok('asks for a passphrase when it takes long', kind() === 1 && /GnuPG/.test(view()), view())
 same('waits', h)

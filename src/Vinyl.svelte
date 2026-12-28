@@ -10,10 +10,11 @@
 
   // It gets up to speed and slows down, as long as its sound does.
   const speed = new Tween(0, { duration: SLOW * 1000 })
-  $effect(() => void speed.set(on && music.on ? 1 : 0))
+  $effect(() => void speed.set(on && music.on && !held ? 1 : 0, held ? { duration: 0 } : undefined)) // a hand stops it at once
   let motion: Animation
   function turning(node: Element) {
     motion = node.animate({ transform: ['rotate(0deg)', 'rotate(360deg)'] }, { duration: 1800, iterations: Infinity })
+    motion.pause()
     $effect(() => {
       if (held || prefersReducedMotion.current || !speed.current) return motion.pause()
       motion.playbackRate = speed.current

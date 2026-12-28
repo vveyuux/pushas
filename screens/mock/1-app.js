@@ -76,6 +76,7 @@ localStorage.setItem('language', __language)
         return o
       }
       if (cmd === 'plugin:dialog|open') return '/Users/ann/code'
+      if (cmd === 'losing') return { unknown: false, linked: false, commits: 0, changes: 0, stashes: 0, modules: [], inside: [] }
       if (cmd === 'browse') {
         await new Promise((r) => setTimeout(r, 300))
         const [path] = args.paths,
@@ -88,11 +89,12 @@ localStorage.setItem('language', __language)
               ['ideas', []],
             ],
           }[path]
+        const hostOf = (p) => ({ admin: 'gitlab.com', mailer: null, docs: 'git.acme.example', piano: 'bitbucket.org', recipes: 'github.com-home' })[p.split('/').pop()] ?? (/mailer/.test(p) ? null : 'github.com')
         const it = (p, name, git, rs) => ({
           path: p,
           name,
           git,
-          repos: rs.map((x) => ({ name: x.split('/').pop(), path: x })),
+          repos: rs.map((x) => ({ name: x.split('/').pop(), path: x, host: hostOf(x) })),
           listed: 0,
           start: !git && !rs.length,
         })
@@ -119,7 +121,7 @@ localStorage.setItem('language', __language)
       if (cmd === 'add_repos') {
         for (const p of args.paths)
           db.repos.push({ path: p, name: p.split('/').pop(), remote: null, account: null, problem: null, email: 'ann@example.com', inside: [] })
-        return
+        return []
       }
       if (cmd === 'measure') {
         const i = db.repos.findIndex((r) => r.path === args.path)
@@ -136,6 +138,10 @@ localStorage.setItem('language', __language)
         const a = { ...args.account, id: 'n' + db.accounts.length, key: '/k', public_key: 'ssh-ed25519 AAAA' }
         db.accounts.push(a)
         return a.id
+      }
+      if (cmd === 'sort_accounts') {
+        db.accounts.sort((a, b) => args.ids.indexOf(a.id) - args.ids.indexOf(b.id))
+        return
       }
       if (cmd === 'confirm_email') {
         db.accounts.find((a) => a.id === args.id).unsure = false

@@ -9,7 +9,7 @@ export const smooth = { get duration() { return prefersReducedMotion.current ? 0
  * and an animation that runs meanwhile is over before anybody sees it.
  */
 export function hold(node: Element, begun?: () => void) {
-  const all = node.getAnimations({ subtree: true })
+  const all = node.getAnimations({ subtree: true }).filter((motion) => motion.playState === 'running') // a record that stands still stays that way
   for (const motion of all) motion.pause()
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {

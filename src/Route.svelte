@@ -47,7 +47,7 @@
   <span class={['trail', { on }]}>{#each { length: 7 }, n}<i style:--n={back ? 6 - n : n}></i>{/each}</span>
 {/snippet}
 
-<div class="stage screen" aria-hidden="true" style:--color={color}>
+<div class={['stage screen', { unlisted: without.includes('end') }]} aria-hidden="true" style:--color={color}>
   <div class={['folder', out('folder')]}>
     <Folder papers={shades(papers.length ? papers : [name], color)} {open}>
       <strong>{name}</strong>
@@ -191,6 +191,15 @@
     animation: pop 460ms var(--ease-out) 420ms backwards;
   }
 
+  /* Off the list there is no paper for it any more: that goes down into the folder, once you saw it. */
+  .unlisted .folder :global(.paper) {
+    animation: sink 460ms cubic-bezier(0.55, 0, 0.8, 0.4) 620ms both;
+  }
+
+  .unlisted .folder :global(.shade) {
+    animation: fade 200ms ease 880ms both;
+  }
+
   /* Its light goes out. */
   .folder,
   .stop {
@@ -213,6 +222,19 @@
     from {
       opacity: 0;
       transform: translateY(8px);
+    }
+  }
+
+  @keyframes sink {
+    to {
+      opacity: 0;
+      transform: translateY(64px);
+    }
+  }
+
+  @keyframes fade {
+    to {
+      opacity: 0;
     }
   }
 
@@ -286,6 +308,11 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .unlisted .folder :global(:is(.paper, .shade)) {
+      visibility: hidden;
+      animation: none;
+    }
+
     .folder,
     .trail.on i,
     .commit,

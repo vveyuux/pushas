@@ -8,7 +8,7 @@ use serde::Serialize;
 use std::{collections::BTreeSet, fs, io::ErrorKind, path::Path};
 
 /// What a folder without a .gitignore gets. The first commit never has any of it.
-const IGNORE: &str = "\
+pub const IGNORE: &str = "\
 # Passwords and keys
 .env
 .env.*
@@ -49,6 +49,9 @@ Pods/
 .DS_Store
 Thumbs.db
 ";
+
+/// Above what somebody can want in git after all. Once their .gitignore has this line, it says what of it stays out.
+const BUILT: &str = "# Can be installed or built again";
 
 /// GitHub refuses a push with a bigger file in it.
 const BIGGEST: u64 = 100 << 20;
@@ -113,26 +116,34 @@ pub fn rule(path: &str) -> String {
 
 /// Asks git itself, so it reads every .gitignore the way a commit would.
 fn plan(path: &str, git_dir: &str) -> Res<Plan> {
-    let rules: Vec<&str> = IGNORE.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).flat_map(|l| ["-x", l]).collect();
+    let file = fs::read_to_string(Path::new(path).join(".gitignore")).ok();
+    let theirs = file.as_ref().is_some_and(|file| file.lines().any(|line| line.trim_end() == BUILT));
+    let usual: String = IGNORE.split_inclusive("\n\n").filter(|part| !(theirs && part.starts_with(BUILT))).collect();
+    fn rules(text: &str) -> Vec<&str> {
+        text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).flat_map(|l| ["-x", l]).collect()
+    }
     let ask = |args: &[&str], input: &[u8]| feed(path, &[&["--git-dir", git_dir, "--work-tree", path], args].concat(), input);
-    let list = |args: &[&str]| {
-        let out = ask(&[&["ls-files", "-z", "-o"], args, &rules].concat(), b"")?;
+    let list = |args: &[&str], text: &str| {
+        let out = ask(&[&["ls-files", "-z", "-o"], args, &rules(text)].concat(), b"")?;
         Ok::<_, String>(out.split(|b| *b == 0).filter(|p| !p.is_empty()).map(<[u8]>::to_vec).collect::<Vec<_>>())
     };
     let show = |path: &[u8]| String::from_utf8_lossy(path).into_owned();
     let name = |path: &str| path.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string();
 
-    let matched = list(&["-i", "--directory"])?;
+    let matched = list(&["-i", "--directory"], &usual)?;
     // Exits 1 when it already ignores none of them.
-    let known = ask(&["check-ignore", "-z", "--stdin"], &matched.join(&0)).unwrap_or_default();
-    let known = known.split(|b| *b == 0).filter(|p| !p.is_empty()).count();
-    let has_file = Path::new(path).join(".gitignore").exists();
-    let mut ignore = if !has_file || known < matched.len() { IGNORE.to_string() } else { String::new() };
+    let ignored = |of: &[Vec<u8>]| {
+        let known = ask(&["check-ignore", "-z", "--stdin"], &of.join(&0)).unwrap_or_default();
+        known.split(|b| *b == 0).filter(|p| !p.is_empty()).map(<[u8]>::to_vec).collect::<Vec<_>>()
+    };
+    let known = ignored(&matched).len();
+    let kept = if theirs { ignored(&list(&["-i", "--directory"], IGNORE)?) } else { vec![] };
+    let mut ignore = if file.is_none() || known < matched.len() { usual.clone() } else { String::new() };
 
     let mut plan = Plan { go: vec![], bytes: 0, left: vec![], ignore: String::new() };
-    let mut left: BTreeSet<String> = matched.iter().map(|p| name(&show(p))).collect();
+    let mut left: BTreeSet<String> = matched.iter().chain(&kept).map(|p| name(&show(p))).collect();
     left.retain(|name| name != ".DS_Store" && name != "Thumbs.db");
-    for file in list(&["--exclude-standard"])? {
+    for file in list(&["--exclude-standard"], &usual)? {
         let shown = show(&file);
         let size = fs::symlink_metadata(Path::new(path).join(&shown)).map_or(0, |m| m.len());
         // A repo of its own ends in a slash.

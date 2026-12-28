@@ -13,7 +13,7 @@
   import { letter } from './keys'
   import Letter from './Letter.svelte'
   import { hold } from './leave'
-  import { logos } from './logos'
+  import { logoOf } from './logos'
   import Menu, { openAt, type Choice } from './Menu.svelte'
   import Picker from './Picker.svelte'
   import Seal from './Seal.svelte'
@@ -682,11 +682,8 @@
     await tick()
     openAt(event, all ? bin : foot)
   }
-  /** The logo of the host a remote is on. A server of your own shows what runs there. */
-  function logoOf(remote: string) {
-    const host = readLink(remotes.find((r) => r.name === remote)?.url ?? '', '')?.host ?? ''
-    return logos[host] ?? logos[`${accounts.find((a) => a.host === host)?.runs}.com`]
-  }
+  /** The logo of the host a remote is on. */
+  const logoFor = (remote: string) => logoOf(readLink(remotes.find((r) => r.name === remote)?.url ?? '', '')?.host ?? '', accounts)
 
   async function twice(event: MouseEvent, commit: Commit, ref?: Ref) {
     places = onswitch(commit, ref)
@@ -871,7 +868,7 @@
                 {const goes = $derived(ref.kind === 'branch' || ref.kind === 'remote')}
                 <!-- The menu has it too. -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <b class={[ref.kind, { current: ref.kind === 'branch' && commit.id === head }]} title={[ref.name, ref.on && t('{names} is at the same commit', { names: ref.on.map((far) => `${far}/${ref.name}`).join(', ') }), goes && t('Double click to switch to it')].filter(Boolean).join('\n')} ondblclick={(e) => goes && (e.stopPropagation(), twice(e, commit, ref))}>{#if ref.on}<span>{ref.name}</span><i>{#each ref.on as far (far)}{const logo = $derived(logoOf(far))}{#if logo}<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d={logo.path} /></svg>{:else}<Stroke name="remote" size={12} />{/if}{/each}</i>{:else}{ref.name}{/if}</b>
+                <b class={[ref.kind, { current: ref.kind === 'branch' && commit.id === head }]} title={[ref.name, ref.on && t('{names} is at the same commit', { names: ref.on.map((far) => `${far}/${ref.name}`).join(', ') }), goes && t('Double click to switch to it')].filter(Boolean).join('\n')} ondblclick={(e) => goes && (e.stopPropagation(), twice(e, commit, ref))}>{#if ref.on}<span>{ref.name}</span><i>{#each ref.on as far (far)}{const logo = $derived(logoFor(far))}{#if logo}<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d={logo.path} /></svg>{:else}<Stroke name="remote" size={12} />{/if}{/each}</i>{:else}{ref.name}{/if}</b>
               {/each}
               {#if refs.length > 2}<b title={refs.map((r) => r.name).join('\n')}>+{refs.length - 2}</b>{/if}
               <span class="subject">{@render marked(brief(commit.subject))}{#if (words.length || trace) && why(commit, i)}<span class="reason">{@render marked(why(commit, i) || '')}</span>{/if}</span>

@@ -95,7 +95,7 @@ export type Snapshot = {
 export type Size = { total: number; git: number; rebuildable: number }
 
 /** A folder to choose from. `git` is a repo itself, `repos` aren't in the list yet and `listed` counts those that are. */
-export type Entry = { path: string; name: string; git: boolean; repos: { path: string; name: string }[]; listed: number; start: boolean }
+export type Entry = { path: string; name: string; git: boolean; repos: { path: string; name: string; host: string | null }[]; listed: number; start: boolean }
 
 /** What is in a folder, or the folders that were dropped, without a path then. `inside` is the repo around it, `start` says git can begin here. */
 export type Place = { path: string; name: string; inside: string | null; start: boolean; project: boolean; entries: Entry[] }
@@ -116,6 +116,11 @@ export type Act = { label: string; run: () => void; /** The other way. */ or?: A
 
 /** A folder without git: what a first commit would have, names of some of it, and names of what stays out. */
 export type Fresh = { files: number; bytes: number; names: string[]; left: string[]; account: string | null }
+
+/** Paths, only the first ones, and how many there are. A folder ends in a slash. */
+type Few = { list: string[]; count: number }
+/** What lines would do as .gitignore. `loose` isn't in git and not kept out, `known` is in git although the lines say no. */
+export type Tried = { out: Few; loose: Few; known: string[] }
 
 /** Repo path to local date to how many commits you made that day, by email. */
 export type Commits = Record<string, Record<string, Record<string, number>>>
@@ -285,6 +290,7 @@ export type Deed =
   | { act: 'rewind'; from: string; to: string; staged: boolean }
   | { act: 'anyway' | 'unchecked'; deed: Deed }
   | { act: 'ignore'; what: Out[]; untrack: boolean }
+  | { act: 'rules'; text: string | null; /** What the file was when it was read. */ seen: string | null; /** Files that go out of git, and those that come back. */ out: string[]; back: string[] }
   | { act: 'heed'; lines: string[]; files: string[] }
   | { act: 'big'; file: string; kind: boolean }
   | { act: 'small'; lines: string[]; files: string[]; staged: boolean }
@@ -325,6 +331,8 @@ export const api = {
   /** The half of a GPG key a host wants to have. */
   gpgPublic: (id: string) => invoke<string>('gpg_public', { id }),
   saveAccount: (account: Account) => invoke<string>('save_account', { account }),
+  /** All of them, in the order they are shown. */
+  sortAccounts: (ids: string[]) => invoke<void>('sort_accounts', { ids }),
   deleteAccount: (id: string) => invoke<void>('delete_account', { id }),
   checkAccount: (id: string) => invoke<string>('check_account', { id }),
   confirmEmail: (id: string) => invoke<void>('confirm_email', { id }),
@@ -404,6 +412,9 @@ export const api = {
   zoom: () => invoke<void>('zoom'),
   setEditor: (app: string) => invoke<void>('set_editor', { app }),
   act: (path: string, act: Deed) => invoke<Did>('act', { path, act }),
+  /** The .gitignore, null when there is none, and what a new project begins with. */
+  rules: (path: string) => invoke<{ text: string | null; usual: string }>('rules', { path }),
+  tryRules: (path: string, text: string) => invoke<Tried>('try_rules', { path, text }),
   /** Gets the older commits of a clone that has only the newest. */
   unshallow: (path: string) => invoke<void>('unshallow', { path }),
   /** Which accounts can read the repo behind a link, or with `write` push to it. */
@@ -411,7 +422,8 @@ export const api = {
   useSsh: (path: string) => invoke<void>('use_ssh', { path }),
   clearOwn: (path: string) => invoke<void>('clear_own', { path }),
   trust: (path: string) => invoke<void>('trust', { path }),
-  addRepos: (paths: string[]) => invoke<void>('add_repos', { paths }),
+  /** Gives back which ones have the account again they had before, with its ID. */
+  addRepos: (paths: string[]) => invoke<[path: string, account: string][]>('add_repos', { paths }),
   measure: (path: string) => invoke<Size>('measure', { path }),
   setIcon: (png: number[]) => invoke<void>('set_icon', { png }),
   /** Without items it leaves the menu bar. */

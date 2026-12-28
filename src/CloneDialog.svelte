@@ -175,7 +175,7 @@
         <strong>{t('Account')}</strong>
         <span>{t('It gets the repo, and commits and pushes there later.')}</span>
       </div>
-      <Tag repo={name} {accounts} {account} onpick={pick} />
+      <Tag repo={name} {accounts} {account} hosts onpick={pick} />
     </div>
     <div class="row">
       <div class="text">

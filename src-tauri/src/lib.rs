@@ -16,6 +16,7 @@ mod lost;
 mod pack;
 mod parcel;
 mod past;
+mod rules;
 mod shim;
 mod sign;
 mod store;
@@ -33,6 +34,7 @@ use lfs::Lock;
 use lost::{Losing, Moved};
 use pack::Offer;
 use past::{Blame, Compared, Content, Files, Person, Place as Been, Trace};
+use rules::{Rules, Tried};
 use shim::Shim;
 use sign::{Gpg, Signed};
 use store::{Account, Commit, Commits, Detail, Past, Place, Size, Snapshot, Store, Text};
@@ -298,6 +300,21 @@ fn act(store: State<Store>, path: String, act: Act) -> Reply<Done> {
 }
 
 #[tauri::command(async)]
+fn rules(store: State<Store>, path: String) -> Reply<Rules> {
+    store.rules(&path)
+}
+
+#[tauri::command(async)]
+fn try_rules(store: State<Store>, path: String, text: String) -> Reply<Tried> {
+    store.try_rules(&path, &text)
+}
+
+#[tauri::command(async)]
+fn sort_accounts(store: State<Store>, ids: Vec<String>) -> Reply<()> {
+    store.sort_accounts(&ids)
+}
+
+#[tauri::command(async)]
 fn finished(store: State<Store>, path: String) -> Reply<Vec<Finished>> {
     store.finished(&path)
 }
@@ -370,7 +387,7 @@ fn confirm_email(store: State<Store>, id: String) -> Reply<()> {
 }
 
 #[tauri::command(async)]
-fn add_repos(store: State<Store>, paths: Vec<String>) -> Reply<()> {
+fn add_repos(store: State<Store>, paths: Vec<String>) -> Reply<Vec<(String, String)>> {
     store.add_repos(paths)
 }
 
@@ -703,6 +720,9 @@ pub fn run() {
             fixable,
             fix,
             save_accounts,
+            sort_accounts,
+            rules,
+            try_rules,
             read_accounts,
             take_accounts,
             shim,

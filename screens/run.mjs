@@ -65,7 +65,7 @@ async function worker() {
     const { label, bad, ...rest } = await check(job)
     if (bad.length) again.push(job)
     else good += rest.good
-    console.log(bad.length ? `?  ${label}` : `ok ${label}`)
+    console.log(bad.length ? `?  ${label}\n     ${bad.join('\n     ')}` : `ok ${label}`)
   }
 }
 await Promise.all(Array.from({ length: Math.min(10, 2 * availableParallelism()) }, worker))

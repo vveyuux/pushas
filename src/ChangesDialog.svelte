@@ -29,6 +29,13 @@
     if (checks) untrack(check)
   })
 
+  // The versions before come once the window stands still. All of them at once would hold it up.
+  let shown = $state(1)
+  $effect(() => {
+    const later = setTimeout(() => (shown = changes.length), 450)
+    return () => clearTimeout(later)
+  })
+
   let list: HTMLElement
   let at = $state(0) // the version being read, shown in dots
 
@@ -67,7 +74,7 @@
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (so the keyboard can scroll it) -->
   <div class="list" bind:this={list} onscroll={read} tabindex="0" role="region" aria-labelledby="changes-title">
-    {#each changes as change, n (change.version)}
+    {#each changes.slice(0, shown) as change, n (change.version)}
       <section>
         <h3>{change.version} <time datetime={change.day}>{date(change.day)}</time>{#if !n}<b>{t('This version')}</b>{/if}</h3>
         {#each kinds.filter(({ key }) => change[key]) as { key, name } (key)}

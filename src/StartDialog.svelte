@@ -3,6 +3,7 @@
   import { api, type Account, type Act, type Fresh, type Joined, type Repo } from './api'
   import { createPage, hostName, readLink, reposPage, slug, usual, web } from './hosts'
   import { answer, bytes, commitCount, kindOf, t } from './i18n.svelte'
+  import IgnoreDialog from './IgnoreDialog.svelte'
   import Letter from './Letter.svelte'
   import { logos } from './logos'
   import Route from './Route.svelte'
@@ -24,6 +25,7 @@
     onnext,
     onresolve,
     onbrowse,
+    onaccount,
     onclose,
   }: {
     path: string
@@ -41,6 +43,8 @@
     onresolve: () => void
     /** To choose a folder inside this one instead. */
     onbrowse?: () => void
+    /** Adds an account, for a host that has none here yet. */
+    onaccount: (next: (id: string) => void) => void
     onclose: () => void
   } = $props()
 
@@ -56,6 +60,7 @@
   let error = $state('')
   let act = $state<Act>()
   let note = $state('')
+  let ruling = $state(false) // the lines of .gitignore
 
   const name = $derived(path.split(/[\\/]/).pop() || path)
   const account = $derived(accounts.find((a) => a.id === id))
@@ -75,7 +80,17 @@
   const see = () => api.first(path).then((all) => (first = all), () => {})
   if (untrack(() => stage === 'push')) see()
 
-  function pick(next: string | null) {
+  async function pick(next: string | null) {
+    if (started) {
+      // It is a repo by now, so git has to know too.
+      try {
+        await api.assign([path], next)
+      } catch (e) {
+        error = answer(String(e))
+        return play.fail()
+      }
+      void onchange()
+    }
     if (link === guess() || !link) {
       id = next
       link = guess()
@@ -204,6 +219,16 @@
   </div>
 {/snippet}
 
+{#snippet who(says: string)}
+  <div class="row">
+    <div class="text">
+      <strong>{t('Account')}</strong>
+      <span>{says} <button type="button" class="more" onclick={() => (play.tap(), onaccount(pick))}>{t('Another host')}</button></span>
+    </div>
+    <Tag repo={name} {accounts} {account} hosts onpick={pick} />
+  </div>
+{/snippet}
+
 {#snippet saved(what: Fresh)}
   <span>{what.files === 1 ? t('1 file is the first version') : t('{n} files, {size}, are the first version', { n: what.files.toLocaleString('en'), size: bytes(what.bytes) })}</span>
 {/snippet}
@@ -230,9 +255,13 @@
       back={stage === 'joined' || joining}
       way={joining ? [false, false] : undefined}
     >
-      {#if !account}<Stroke name="remote" size={26} />
-      {:else if logos[host]}<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d={logos[host].path} /></svg>
-      {:else}<Letter label={host} color="currentColor" size={26} />{/if}
+      {#key account && host}
+        <span class="sign">
+          {#if !account}<Stroke name="remote" size={26} />
+          {:else if logos[host]}<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d={logos[host].path} /></svg>
+          {:else}<Letter label={host} color="currentColor" size={26} />{/if}
+        </span>
+      {/key}
     </Route>
   {/snippet}
 
@@ -240,15 +269,7 @@
     <h2 id="sheet-title">{t('Connect {name} to a remote', { name })}</h2>
     <p>{note || t('For a repo that has files on {host} already. What you miss comes in, and your files stay as they are.', { host: place })}</p>
     {@render choose()}
-    {#if fresh && !started}
-      <div class="row">
-        <div class="text">
-          <strong>{t('Account')}</strong>
-          <span>{t('Commits and pushes here will use it.')}</span>
-        </div>
-        <Tag repo={name} {accounts} {account} onpick={pick} />
-      </div>
-    {/if}
+    {@render who(t('Commits and pushes here will use it.'))}
     <div class="row">
       <label class="text">
         <strong>{t('Link of the repo')}</strong>
@@ -263,13 +284,7 @@
       {#if onbrowse && !note}<button type="button" class="more" onclick={() => (play.tap(), onbrowse())}>{t('Choose a folder inside')}</button>{/if}
     </p>
     {@render choose()}
-    <div class="row">
-      <div class="text">
-        <strong>{t('Account')}</strong>
-        <span>{t('Commits and pushes here will use it.')}</span>
-      </div>
-      <Tag repo={name} {accounts} {account} onpick={pick} />
-    </div>
+    {@render who(t('Commits and pushes here will use it.'))}
     <div class="row">
       <div class="text">
         <strong>{t('Make the first commit')}</strong>
@@ -298,6 +313,7 @@
     <h2 id="sheet-title">{t('Publish {name} to {host}', { name, host: hostName(host) })}</h2>
     {#if note}<p>{note}</p>{/if}
     {@render choose()}
+    {@render who(account ? t('{label} is on {host}, so the repo goes there.', { label: account.label, host: hostName(host) }) : t('The repo goes to the host of the account you choose.'))}
     <div class="row">
       <b class="number">1</b>
       <div class="text">
@@ -321,6 +337,7 @@
           {@render saved(first)}
           {#if first.left.length}{@render out(first.left)}<span>{t('These stay out of git.')}</span>{/if}
         </div>
+        <button type="button" class="button" onclick={() => (play.tap(), (ruling = true))}>{t('Choose what stays out')}</button>
       </div>
     {/if}
   {:else if stage === 'joined' && joined}
@@ -349,7 +366,7 @@
       <button class="button main">{t('Publish to {host}', { host: hostName(host) })}</button>
     {:else if stage === 'push'}
       <button type="button" class="button" disabled={busy} onclick={onclose}>{t('Not now')}</button>
-      <button class="button main" disabled={busy}>{busy ? t('Pushing…') : first ? t('Commit and push') : t('Push')}</button>
+      <button class="button main" disabled={busy || !account}>{busy ? t('Pushing…') : first ? t('Commit and push') : t('Push')}</button>
     {:else if stage === 'joined' && joined?.how === 'apart'}
       <button type="button" class="button" onclick={onclose}>{t('Not now')}</button>
       <button class="button main">{t('Resolve it here')}</button>
@@ -365,7 +382,23 @@
   {/snippet}
 </Sheet>
 
+{#if ruling}<IgnoreDialog {path} filled onsave={async (deed) => (await api.act(path, deed), play.success(), await see(), true)} onclose={() => (ruling = false)} />{/if}
+
 <style>
+  /* The sign of another host comes up in place. */
+  .sign {
+    display: grid;
+    place-items: center;
+    animation: swap 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes swap {
+    from {
+      opacity: 0;
+      transform: scale(0.4) rotate(-14deg);
+    }
+  }
+
   .field {
     margin-top: 5px;
   }
@@ -469,6 +502,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .sign,
     .news li {
       animation: none;
     }

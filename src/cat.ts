@@ -2,23 +2,23 @@ import { bead } from './gloss'
 import { spell } from './glyphs'
 import { clamp } from './fireworks'
 
-// A cat in beads, in parts, so every part can take its own steps on the grid.
+// A black cat in beads, in parts, so every part can take its own steps on the grid.
 const head = [
   '..o.......o..',
   '.ooo.....ooo.',
   '.opoo...oopo.',
-  '.ooosososooo.',
-  'oooooosoooooo',
-  'ookkoooookkoo',
-  'ookkoooookkoo',
-  'oppoownwooppo',
+  '.ooooooooooo.',
+  'ooooooooooooo',
+  'ooykyoooykyoo',
+  'ooykyoooykyoo',
+  'ooooownwooooo',
   '.ooowwwwwooo.',
   '..ooooooooo..',
 ]
-const body = ['.ooooooo.', '.sowwwos.', '.oowwwoo.', '.sowwwos.', '..ooooo..']
+const body = ['.ooooooo.', '.ooooooo.', '.oowwwoo.', '.oowwwoo.', '..ooooo..']
 
-/** Orange, white, stripes, eyes, ears and nose. */
-export const skin: Record<string, string> = { o: '#f0803f', w: '#fff1e4', s: '#cf5b1f', k: '#1d1d20', p: '#ff93a8', n: '#c8465c' }
+/** Its fur and the softer fur on its chest, mouth and paws, the eyes and what is black in them, ears, nose, collar and bell. In the dark it is a little lighter, or nobody would see it. */
+export const skin = (dark: boolean): Record<string, string> => ({ o: dark ? '#33333c' : '#232329', w: dark ? '#5d5d6b' : '#484852', y: '#ffcf33', k: '#0b0b0d', l: '#fffbe6', p: '#a4566a', n: '#ff8fa3', r: '#e5313d', g: '#ffc42e' })
 
 type Step = { head: [number, number]; body: [number, number]; left: 'up' | 'side' | 'down'; right: 'up' | 'side' | 'down'; kick: -1 | 0 | 1; tail: 0 | 1 | 2; happy: boolean; air: number }
 
@@ -34,9 +34,10 @@ const tails = [
 ]
 
 /** Every bead of the cat for one step, always in the same order. The feet stand on row 0. */
-export function pose(step: Step) {
-  const dots: { x: number; y: number; color: string }[] = []
-  const add = (x: number, y: number, key: string) => dots.push({ x, y, color: skin[key] })
+export function pose(step: Step, dark: boolean) {
+  const colors = skin(dark)
+  const dots: { x: number; y: number; color: string; size: number }[] = []
+  const add = (x: number, y: number, key: string, size = 1) => dots.push({ x, y, color: colors[key], size })
   const [bx, by] = step.body
   const at = -7 + by - step.air
   tails[step.tail].forEach(([x, y]) => add(x - 4 + bx, y + at, 'o'))
@@ -51,17 +52,22 @@ export function pose(step: Step) {
   head.forEach((row, y) =>
     [...row].forEach((key, x) => {
       if (key === '.') return
-      // A light in each eye, and arches when it smiles.
+      // Arches when it smiles.
       const eye = (y === 5 || y === 6) && (x < 5 || x > 7)
-      const smile = y === 5 ? '..kk.....kk..'[x] === 'k' : '.k..k...k..k.'[x] === 'k'
-      const glint = !step.happy && y === 5 && (x === 2 || x === 9)
-      add(x - 6 + hx, y + at - 9 + hy, !eye ? key : step.happy ? (smile ? 'k' : 'o') : glint ? 'w' : key)
+      const smile = (y === 5 ? '...y.....y...' : '..y.y...y.y..')[x] === 'y'
+      add(x - 6 + hx, y + at - 9 + hy, !eye ? key : step.happy ? (smile ? 'y' : 'o') : key)
     }),
   )
+  for (const x of [2, 8]) add(x - 6.2 + hx, at - 4.2 + hy, 'l', step.happy ? 0 : 0.45) // a light in each eye
   for (const side of [-1, 1]) {
     const arm = arms[side < 0 ? step.left : step.right]
     arm.forEach(([x, y], i) => add(side * (3 - x) + bx, y + at, i === 4 ? 'w' : 'o'))
   }
+  // The collar goes with the head. The bell hangs on it, so it stays behind a little and swings.
+  for (let x = -3; x <= 3; x++) add(x + hx, at + hy + 1, 'r')
+  const swing = hx - (hx - bx) * 0.6 - (step.tail - 1) * 0.35
+  add(swing, at + hy + 2.1, 'g', 1.75)
+  add(swing, at + hy + 2.55, 'k', 0.4)
   return dots
 }
 

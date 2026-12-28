@@ -7,6 +7,32 @@ export type Version = { version: string; day: string; brief?: Line; new?: Line[]
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.8.1',
+    day: '2026-12-29',
+    brief: { en: 'Choose what stays out of git, drag your accounts into the order you like, and music that starts and stops at once.', th: 'เลือกได้ว่าอะไรไม่เข้า git ลากสลับลำดับ account ได้ และเพลงเล่นกับหยุดทันทีที่กด' },
+    new: [
+      { en: 'Choose what stays out of git: a light for every file and folder that is not in git yet, and the lines of .gitignore under it. Press More at the top of a repo, right click a file, or use the button in the window that publishes a repo.', th: 'เลือกได้ว่าอะไรไม่เข้า git มีไฟให้กดสำหรับทุกไฟล์และ folder ที่ยังไม่อยู่ใน git และมีบรรทัดของ .gitignore ให้แก้อยู่ข้างล่าง เปิดได้จากปุ่มอื่นๆ ด้านบนของ repo, คลิกขวาที่ไฟล์ หรือปุ่มในหน้าต่าง publish' },
+      { en: 'A repo you take off the list and add again has the account it had before. PushAs tells you, and Undo lets you choose another one.', th: 'repo ที่เอาออกแล้วเพิ่มกลับมา ได้ account เดิมคืนเอง PushAs จะบอกให้รู้ และกดเลิกทำเพื่อเลือกใหม่ได้' },
+      { en: 'Drag an account card to change the order. With the keyboard, hold Alt and press an arrow.', th: 'ลากการ์ด account เพื่อสลับลำดับได้ ถ้าใช้คีย์บอร์ดให้กด Alt ค้างแล้วกดลูกศร' },
+      { en: 'Choose the account while you publish a repo. The repo goes to the host of that account, so it can be GitHub, GitLab, Bitbucket, your own server or another one. The list says where each account is.', th: 'เลือก account ได้ในหน้าต่าง publish แล้ว repo จะขึ้นไปที่ host ของ account นั้น จะเป็น GitHub, GitLab, Bitbucket, server ของคุณเอง หรือที่อื่นก็ได้ ในรายการมีบอกว่า account ไหนอยู่ที่ไหน' },
+    ],
+    better: [
+      { en: 'Repos you are about to add are foil now, and shine where your mouse is. The logo of their host is in the foil and under the name, so you see where each one goes. Before, they had colors that looked like those of an account.', th: 'repo ที่กำลังจะเพิ่มเป็นแผ่นฟอยล์วิบวับตามเมาส์ มีโลโก้ของ host อยู่ในฟอยล์และใต้ชื่อ เลยเห็นว่าแต่ละตัวอยู่ที่ไหน เดิมมีสีที่ดูเหมือนสีของ account' },
+      { en: 'The cat that dances after an update is black now, with yellow eyes, a red collar and a golden bell.', th: 'แมวที่เต้นหลังอัปเดตเป็นแมวดำแล้ว ตาเหลือง ใส่ปลอกคอแดง ห้อยกระดิ่งทอง' },
+      { en: 'Music starts and stops as soon as you press.', th: 'กดเล่นหรือหยุดเพลงแล้วได้ผลทันที' },
+      { en: 'When GitHub has your key only for pushing, the Signature window says so, and how to add it as a Signing Key.', th: 'ถ้า GitHub มี key ของคุณไว้ push อย่างเดียว หน้าต่างลายเซ็นจะบอก พร้อมวิธีเพิ่มเป็น Signing Key' },
+    ],
+    fixed: [
+      { en: 'The record kept turning after the music stopped.', th: 'เพลงหยุดแล้วแต่แผ่นเสียงยังหมุนอยู่' },
+      { en: 'The red button of the player was hard to press.', th: 'ปุ่มแดงของเครื่องเล่นกดติดยาก' },
+      { en: 'Going to another repo tab could flash for a moment on a busy computer.', th: 'สลับแท็บ repo แล้วบางทีหน้าจอแวบ ตอนเครื่องทำงานหนัก' },
+      { en: 'The window that removes a repo still showed it in the folder.', th: 'หน้าต่างเอา repo ออก ยังโชว์แผ่นของ repo ค้างอยู่ใน folder' },
+      { en: 'Repeat had a light from the start, though nobody had chosen it.', th: 'ปุ่มเล่นซ้ำมีไฟติดตั้งแต่แรก ทั้งที่ยังไม่ได้เลือก' },
+      { en: 'See what is new was slow to open after an update.', th: 'หลังอัปเดต กดดูว่ามีอะไรใหม่แล้วเปิดช้า' },
+      { en: 'Without a GPG key, choosing GPG in the Signature window took away the buttons for the SSH key.', th: 'ถ้าไม่มี GPG key แล้วเลือก GPG ในหน้าต่างลายเซ็น ปุ่มของ SSH key จะหายไป' },
+    ],
+  },
+  {
     version: '0.8.0',
     day: '2026-12-28',
     brief: { en: 'Repos open in tabs. Sign your commits, tidy them up before you push, and find anything with one shortcut.', th: 'เปิด repo เป็นแท็บได้ เซ็น commit ได้ จัด commit ก่อน push ได้ และหาทุกอย่างได้ด้วยคีย์ลัดเดียว' },

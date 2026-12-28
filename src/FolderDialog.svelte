@@ -3,15 +3,19 @@
   import { cubicOut } from 'svelte/easing'
   import { prefersReducedMotion } from 'svelte/motion'
   import { SvelteSet } from 'svelte/reactivity'
-  import { api, type Entry, type Place } from './api'
+  import { api, type Account, type Entry, type Place } from './api'
+  import { foil } from './foil'
+  import Foil from './Foil.svelte'
   import Folder, { shades } from './Folder.svelte'
+  import { behind, hostName } from './hosts'
   import { answer, repoCount, t } from './i18n.svelte'
   import { leave, show } from './leave'
   import Letter from './Letter.svelte'
+  import { logoOf } from './logos'
   import { play } from './sound.svelte'
 
   /** Looks into folders, one level at a time, to choose repos or a project that has no git yet. */
-  let { place, onadd, onstart, onclose }: { place: Place; onadd: (paths: string[]) => void; onstart: (path: string) => void; onclose: () => void } = $props()
+  let { place, accounts, onadd, onstart, onclose }: { place: Place; accounts: Account[]; onadd: (paths: string[]) => void; onstart: (path: string) => void; onclose: () => void } = $props()
 
   let trail = $state.raw(untrack(() => [place])) // from the first folder to the one on screen
   const now = $derived(trail.at(-1)!)
@@ -32,13 +36,8 @@
     return trail.length > 1 ? [...picked].filter((p) => p.startsWith(root) && /^([\\/]|$)/.test(p.slice(root.length))) : [...picked]
   })
 
-  const papers = [
-    'linear-gradient(150deg, #ff5fa8, #d3145f)',
-    'linear-gradient(150deg, #3b4fe0, #101a86)',
-    'linear-gradient(150deg, #ffd65c, #f39a1f)',
-    'linear-gradient(150deg, #45d6b5, #0c8a86)',
-    'linear-gradient(150deg, #b58cff, #6334d6)',
-  ]
+  const logo = (host: string | null) => (host ? logoOf(host, accounts)?.path : undefined)
+
   const count = (entry: Entry) => entry.repos.filter((r) => picked.has(r.path)).length
 
   /** All of them, or none when all of them were. */
@@ -128,25 +127,33 @@
         {#each now.entries as entry, n (entry.path)}
           {const on = $derived(count(entry))}
           {const all = $derived(entry.repos.length > 0 && on === entry.repos.length)}
-          <div class="card" style:--n={Math.min(n, 11)}>
+          <div class="card" style:--n={Math.min(n, 11)} {@attach foil}>
             {#if entry.git}
+              {const host = $derived(entry.repos[0]?.host)}
+              {const mark = $derived(logo(host))}
+              {const at = $derived(host ? hostName(behind(host)) : t('No host yet'))}
               <button
                 class={['paper', { on, known: !entry.repos.length }]}
-                style:--paint={papers[n % papers.length]}
                 aria-pressed={on > 0}
                 disabled={!entry.repos.length}
-                title={entry.path}
                 onclick={() => toggle(entry)}
               >
-                <Letter label={entry.name} color={on ? '#fff' : 'var(--quiet)'} size={52} />
-                <span class="info"><strong>{entry.name}</strong><span>{!entry.repos.length ? t('In the list') : entry.repos.length > 1 ? t('With {n} more inside', { n: entry.repos.length - 1 }) : t('Repo')}</span></span>
+                <span class="sheet"><Foil turn={n % 7} logo={mark} pale={!host} /></span>
+                <Letter label={entry.name} color={on ? '#3d3765' : 'var(--quiet)'} size={52} />
+                <span class="info" title={entry.path}>
+                  <strong>{entry.name}</strong>
+                  <span>
+                    {#if mark}<svg class="logo" viewBox="0 0 24 24" width="14" height="14" role="img" aria-label={at} aria-hidden={entry.repos.length === 1}><path d={mark} /></svg>{/if}
+                    {!entry.repos.length ? t('In the list') : entry.repos.length > 1 ? t('With {n} more inside', { n: entry.repos.length - 1 }) : at}
+                  </span>
+                </span>
                 {#if entry.repos.length}<span class={['mark', { on }]}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={on ? 'M3.5 8.5l3 3 6-7' : 'M8 3v10M3 8h10'} /></svg></span>{/if}
               </button>
             {:else}
               <button class={['folder', { on: all, plain: !entry.repos.length }]} data-path={entry.path} aria-label={t('Open {name}', { name: entry.name })} title={entry.path} onclick={() => enter(entry)}>
                 <Folder
                   papers={entry.repos.length
-                    ? entry.repos.slice(0, 3).map((repo, depth) => ({ name: repo.name, fill: papers[(n + depth) % papers.length] }))
+                    ? entry.repos.slice(0, 3).map(({ name, host }) => ({ name, logo: logo(host) }))
                     : shades([entry.name], '#8b8b95')}
                 >
                   <span class="info"><strong>{entry.name}</strong><span>{entry.repos.length ? (on && !all ? t('{done} of {total}', { done: on, total: entry.repos.length }) : repoCount(entry.repos.length)) : entry.listed ? t('All in the list') : t('No git yet')}</span></span>
@@ -330,7 +337,7 @@
     color: var(--quiet);
   }
 
-  /* A repo is a sheet of paper with its letter. In color when you take it. */
+  /* A repo is a sheet with its letter. It is foil when you take it, and turns a little to the light. */
   .paper {
     display: flex;
     align-items: flex-start;
@@ -339,35 +346,40 @@
     padding: 16px;
     background: var(--tile) var(--sheen);
     box-shadow: var(--key);
-    transition: transform 280ms var(--ease-out), box-shadow 180ms ease, color 180ms ease;
+    transition: scale 220ms var(--ease-out), box-shadow 180ms ease, color 180ms ease;
   }
 
-  .paper::before {
-    content: '';
+  .paper > .sheet {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: var(--paint);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.36), 0 10px 20px -8px var(--dusk);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 10px 20px -8px var(--dusk);
     opacity: 0;
     transition: opacity 180ms ease;
   }
 
   .paper.on {
-    --unlit: rgb(255 255 255 / 0.2);
-    color: #fff;
+    --unlit: rgb(38 34 74 / 0.13);
+    color: #26223f;
   }
 
-  .paper.on::before {
+  .paper.on > .sheet {
     opacity: 1;
   }
 
-  .paper > :global(*) {
+  .paper > :global(svg) {
     position: relative;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.card[data-shines]) .paper.on {
+      transform: perspective(620px) rotateX(calc((0.5 - var(--foil-y)) * 13deg)) rotateY(calc((var(--foil-x) - 0.5) * 13deg));
+      will-change: transform;
+    }
+  }
+
   .paper:active:not(:disabled) {
-    transform: scale(0.98);
+    scale: 0.97;
   }
 
   .known {
@@ -414,6 +426,13 @@
 
   .paper .info span {
     opacity: 0.86;
+  }
+
+  .logo {
+    margin-right: 4px;
+    fill: currentColor;
+    stroke: none;
+    vertical-align: -2px;
   }
 
   .mark {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
-  import { Beads, dance, pose, rest, skin, word } from './cat'
+  import { Beads, dance, pose, rest, word } from './cat'
   import { changes } from './changes'
   import { blue, clamp, ember, Fireworks, gold, green, heard, loop, party, pink, sized, violet } from './fireworks'
   import { renewed, spell } from './glyphs'
@@ -52,8 +52,8 @@
     [7.3, 190, 240, 'ring', [green, blue], 160], [7.42, 930, 230, 'ring', [violet, pink], 160], [7.6, 560, 120, 'ring', [gold, ember], 120],
   ] as const
 
-  const number = () => word(stage > 1 ? version : old, count, width / 2, top, step, (column) => (stage > 1 && fresh.has(column) ? skin.o : ink))
-  const cats = () => pose(at < 0 ? rest : dance[at]).map((dot) => ({ x: width / 2 + dot.x * cell, y: ground + (dot.y + 0.5) * cell, r: cell * 0.46, color: dot.color }))
+  const number = () => word(stage > 1 ? version : old, count, width / 2, top, step, (column) => (stage > 1 && fresh.has(column) ? ember : ink))
+  const cats = () => pose(at < 0 ? rest : dance[at], isDark()).map((dot) => ({ x: width / 2 + dot.x * cell, y: ground + (dot.y + 0.5) * cell, r: cell * 0.46 * dot.size, color: dot.color }))
 
   /** The beads of the opening screen, where it had them. */
   function before(i: number) {

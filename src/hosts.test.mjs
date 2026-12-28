@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { glyphs, writes } from './glyphs.ts'
-import { createPage, hostName, keyPage, login, page, place, readLink, server, slug, web } from './hosts.ts'
+import { behind, createPage, hostName, keyPage, login, page, place, readLink, server, slug, web } from './hosts.ts'
 
 test('a remote splits into its host, owner and name', () => {
   assert.deepEqual(place('github.com/acme/shop'), { host: 'github.com', owner: 'acme', name: 'shop' })
@@ -85,6 +85,8 @@ test('the pages of a repo are where the host has them', () => {
   assert.equal(page('code.acme.example/ann/shop', 'commit', 'abc'), 'https://code.acme.example/ann/shop/commit/abc')
   assert.equal(keyPage('code.acme.example', 'gitea'), 'https://code.acme.example/user/settings/keys')
   assert.equal(hostName('git-codecommit.eu-west-1.amazonaws.com'), 'AWS CodeCommit')
+  for (const name of ['github.com', 'github.com-work', 'work.github.com', 'me-GitHub.com']) assert.equal(behind(name), 'github.com', name)
+  for (const name of ['mygithub.com', 'github.com.example', 'git.acme.example', 'github-work']) assert.equal(behind(name), name)
   assert.deepEqual([login('git-codecommit.eu-west-1.amazonaws.com'), login('git.launchpad.net'), login('github.com')], ['key ID', 'name', undefined])
 })
 

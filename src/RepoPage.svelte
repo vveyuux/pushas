@@ -24,6 +24,7 @@
   import RefsList, { type Thing, type What } from './Refs.svelte'
   import ResetDialog from './ResetDialog.svelte'
   import Segments from './Segments.svelte'
+  import IgnoreDialog from './IgnoreDialog.svelte'
   import OnlyDialog from './OnlyDialog.svelte'
   import Palette, { type Way } from './Palette.svelte'
   import { play } from './sound.svelte'
@@ -114,6 +115,7 @@
   let looking = $state.raw<{ ref: string; name: string }>() // whose files are shown
   let ends = $state.raw<Ends>() // what is compared
   let forcing = $state(false)
+  let ruling = $state(false) // the lines of .gitignore
   let fewer = $state(false) // which folders are here
   let done = $state.raw<Finished[]>() // branches that can go
   let swept = $state.raw<string[]>(JSON.parse(localStorage.getItem('swept') ?? '[]')) // the last commits of those that were gone on the host the last time
@@ -643,6 +645,7 @@
     ...other(!!changes && !!work?.head, { icon: 'patch', label: t('Save the changes as a patch…'), run: () => savePatch([]) }),
     { icon: 'pull', label: t('Take in a patch…'), run: receive },
     ...other(!!refs?.short && !!account, { icon: 'history', label: t('Get the older commits'), run: rest }),
+    { icon: 'ignore', label: t('What stays out of git…'), run: () => (ruling = true) },
     ...other(!!work?.head, { icon: 'folders', label: t('Folders on this computer…'), note: refs?.only ? t('Not all') : undefined, run: () => (fewer = true) }),
   ])
   const onPlace = ({ id, subject, lost }: Been): Choice[] => [
@@ -795,7 +798,7 @@
       {#if error && !work}<p class="wrong">{error}</p>{/if}
       {#if been.changes && work}
         <div class="tab" hidden={tab !== 'changes'}>
-          <Changes {repo} {work} stamp={work} {beat} {accounts} {mine} {busy} {narrow} {guard} {locks} onlock={lock} onact={act} onpush={() => sync('push')} onolder={older} {onassign} onedit={edit} onhistory={(file) => ((tab = 'history'), (goal = { file }))} onblame={blame} onstash={newStash} onpatch={(files) => savePatch([], files)} onshow={(id) => ((tab = 'history'), (goal = { id }))} {onopen} />
+          <Changes {repo} {work} stamp={work} {beat} {accounts} {mine} {busy} {narrow} {guard} {locks} onlock={lock} onact={act} onpush={() => sync('push')} onolder={older} {onassign} onedit={edit} onhistory={(file) => ((tab = 'history'), (goal = { file }))} onblame={blame} onstash={newStash} onpatch={(files) => savePatch([], files)} onrules={() => (ruling = true)} onshow={(id) => ((tab = 'history'), (goal = { id }))} {onopen} />
         </div>
       {/if}
       {#if been.history}
@@ -828,6 +831,7 @@
 </div>
 
 {#if forcing}<ForceDialog path={repo.path} host={there} {mine} onpull={() => sync('pull')} ondone={replaced} onfail={(e) => fail(e, () => (forcing = true))} onclose={() => (forcing = false)} />{/if}
+{#if ruling}<IgnoreDialog path={repo.path} onsave={(deed) => act(deed, t('Saved {name}.', { name: '.gitignore' }))} onclose={() => (ruling = false)} />{/if}
 {#if fewer && refs}<OnlyDialog path={repo.path} only={refs.only} onset={(folders) => act({ act: 'only', folders }, folders ? t('Only the folders you chose are here now.') : t('Every folder is here again.'))} onclose={() => (fewer = false)} />{/if}
 {#if done}<CleanDialog branches={done} onclean={(names) => act({ act: 'drop-branches', names }, names.length === 1 ? t('Deleted {name}.', { name: names[0] }) : t('Deleted {n} branches.', { n: names.length }))} onclose={() => (done = undefined)} />{/if}
 {#if resetting}

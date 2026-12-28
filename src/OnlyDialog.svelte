@@ -74,7 +74,7 @@
 
 <Sheet step="choose" {error} busy={false} onsubmit={() => (onset(all ? null : chosen), onclose())} {onclose}>
   {#snippet screen()}
-    <div class="share screen" aria-hidden="true">
+    <div class="gauge screen" aria-hidden="true">
       <span class="digits">{#each count.toLocaleString('en') as digit, i (i)}<Letter label={digit} color="var(--lamp)" size={30} />{/each}</span>
       <span class="of">{t('of {files}', { files: fileCount(total) })}</span>
       <span class="lights">{#each { length: LIGHTS }, i (i)}<i class={{ on: total && i < Math.ceil((count / total) * LIGHTS) }}></i>{/each}</span>
@@ -83,7 +83,7 @@
 
   <h2 id="sheet-title">{t('Folders on this computer')}</h2>
   <p>{t('The others stay in git and on the host. What you changed or git ignores in them stays here.')}</p>
-  <ul>
+  <ul class="picks">
     {#each rows as { folder, name, depth, node } (folder)}
       {const more = $derived(node.folders.size > 0)}
       <li class={{ off: !over(folder) && !half(folder) }} style:--depth={depth}>
@@ -106,171 +106,7 @@
 </Sheet>
 
 <style>
-  .share {
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 14px 10px;
-    align-content: center;
-    align-items: end;
-    justify-content: center;
-    height: 132px;
-    border-radius: 14px;
-  }
-
-  .digits {
-    display: flex;
-    gap: 3px;
-    justify-content: flex-end;
-  }
-
-  .of {
-    color: var(--quiet);
-    font-size: 13px;
-    line-height: 20px;
-  }
-
-  .lights {
-    display: flex;
-    grid-column: 1 / -1;
-    gap: 4px;
-    justify-content: center;
-  }
-
-  .lights i {
-    width: 5px;
-    height: 13px;
-    border-radius: 2px;
-    background: var(--unlit);
-    transition: background-color 160ms ease, box-shadow 160ms ease;
-  }
-
-  .lights .on {
-    background: var(--lamp);
-    box-shadow: 0 0 6px var(--glow);
-  }
-
-  ul {
-    max-height: min(300px, calc(100vh - 420px));
-    min-height: 120px;
-    margin: 16px 0 0;
-    padding: 6px;
-    overflow: hidden auto;
-    border-radius: 14px;
-    background: var(--well);
-    box-shadow: var(--well-shadow);
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    height: 36px;
-    padding-left: calc(var(--depth) * 18px);
-    border-radius: 10px;
-    content-visibility: auto;
-  }
-
-  li:hover {
-    background: color-mix(in srgb, var(--ink) 6%, transparent);
-  }
-
-  li button {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    width: 26px;
-    height: 36px;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  li button i {
-    width: 6px;
-    height: 6px;
-    border: solid var(--quiet);
-    border-width: 0 1.6px 1.6px 0;
-    transform: rotate(-45deg);
-    transition: transform 200ms var(--ease-out);
-  }
-
-  li .open i {
-    transform: rotate(45deg);
-  }
-
-  li button:disabled i {
-    border-color: transparent;
-  }
-
-  label {
-    display: flex;
-    flex: 1;
-    gap: 9px;
-    align-items: center;
-    min-width: 0;
-    height: 100%;
-    padding-right: 10px;
-  }
-
-  label > :global(svg) {
-    flex-shrink: 0;
-    color: var(--quiet);
-  }
-
-  strong {
-    flex: 1;
-    overflow: hidden;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  small {
-    color: var(--quiet);
-    font-size: 12.5px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .off :is(strong, small) {
-    opacity: 0.6;
-  }
-
-  /* A light that is on, half on or off. */
-  input {
-    appearance: none;
-    flex-shrink: 0;
-    width: 14px;
-    height: 14px;
-    margin: 0;
-    border-radius: 50%;
-    background: var(--ring);
-    opacity: 0.55;
-    transition: background-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
-  }
-
-  input:checked {
-    background: var(--bead), var(--lamp);
-    box-shadow: 0 0 8px var(--glow);
-    opacity: 1;
-  }
-
-  input:indeterminate {
-    background: linear-gradient(90deg, var(--lamp) 50%, var(--ring) 50%);
-    opacity: 1;
-  }
-
-  input:focus-visible {
-    outline: 2px solid var(--lamp);
-    outline-offset: 2px;
-  }
-
   .all {
     margin-right: auto;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    li button i {
-      transition: none;
-    }
   }
 </style>

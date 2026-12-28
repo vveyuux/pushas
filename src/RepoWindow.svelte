@@ -49,7 +49,7 @@
   $effect(() => {
     void now
     let over = false
-    hold(pages!.querySelector('.front')!, () => setTimeout(() => over || (under = ''), FADE + 40))
+    hold(pages!.querySelector('.front')!, () => over || !prefersReducedMotion.current || (under = ''))
     return () => void (over = true)
   })
 
@@ -60,7 +60,7 @@
     reach()
   })
 
-  // The page before stays under the next one while that fades in, so nothing dark shines through.
+  // The page before stays under the next one until that has faded in, so nothing dark shines through.
   const FADE = 200
   let under = $state('')
   let before = ''
@@ -131,7 +131,7 @@
   <h2 id="graph-title">{repo?.name}</h2>
   <div class="pages" bind:this={pages}>
     {#each repos.filter((r) => r.path === now || made.has(r.path)) as repo (repo.path)}
-      <div class={['page', { front: repo.path === now }]} role="tabpanel" aria-label={repo.name} hidden={repo.path !== now && repo.path !== under} inert={repo.path !== now} out:wait>{@render page(repo, repo.path === now)}</div>
+      <div class={['page', { front: repo.path === now }]} role="tabpanel" aria-label={repo.name} hidden={repo.path !== now && repo.path !== under} inert={repo.path !== now} onanimationend={(e) => e.target === e.currentTarget && repo.path === now && (under = '')} out:wait>{@render page(repo, repo.path === now)}</div>
     {/each}
   </div>
   <Above />

@@ -59,8 +59,14 @@ if (!$$('aside article').length || !card(0).checkVisibility()) {
     if (box().height !== h) out.push(k0, kids())
     b()[0].click()
     await z(500)
-    ok('not there yet', !!D().querySelector('.on .warn') && G.asked === 1, view())
+    ok('not there yet', !!D().querySelector('.on .warn') && G.asked === 2, view())
     same('missing', h)
+    G.pushes = [{ key: A[0].public_key.split(' ').slice(0, 2).join(' ') }]
+    b()[0].click()
+    await z(700)
+    ok('there, but only for pushing', /Authentication Key/.test(view().split('\n').join(' ')) && D().querySelector('.on .now.warn').innerText.includes('Authentication'), view())
+    same('only for pushing', h)
+    fit('only for pushing')
     fit('missing')
     G.down = true
     b()[0].click()
@@ -92,6 +98,9 @@ if (!$$('aside article').length || !card(0).checkVisibility()) {
   same('failed', h)
   fit('failed')
   G.fail = ''
+  D().querySelector('.note .on .button').click()
+  await z(400)
+  ok('and that message goes away', !on() && view() === off, view())
   sw().click()
   await z(2000)
   ok('and works after that', on() && wax())

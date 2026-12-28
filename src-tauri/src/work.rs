@@ -6,7 +6,7 @@ use crate::{
     around::{self, Module, Tree, Was},
     begin, clash, editors,
     fix::{busy, feed, halfway, pipe},
-    hunt, lfs, parcel, sign,
+    hunt, lfs, parcel, rules, sign,
     store::{command, git, git_dirs, output, parse_remote, text, Res},
     sync::{self, apart, covered, has_commit, names, on_branch, stopped, tag, taken},
     trash,
@@ -465,6 +465,8 @@ pub enum Act {
     Ignore { what: Vec<Out>, untrack: bool },
     /// Undoes that: these lines go out of .gitignore again, and these files are back in git.
     Heed { lines: Vec<String>, files: Vec<String> },
+    /// All of .gitignore, see `rules::write`.
+    Rules { text: Option<String>, seen: Option<String>, out: Vec<String>, back: Vec<String> },
     /// Git LFS keeps this file from the next commit on, or with `kind` every file that ends like it.
     Big { file: String, kind: bool },
     /// Undoes that: these lines go out of .gitattributes again. That one with `staged`, and these files, are staged once more.
@@ -800,6 +802,7 @@ fn do_it(repo: &str, act: Act, sure: bool, free: bool) -> Res<Done> {
         Act::Abort => clash::abort(repo).map(|_| Done::default()),
         Act::Ignore { what, untrack } => ignore(repo, &what, untrack),
         Act::Heed { lines, files } => heed(repo, &lines, &files).map(|_| Done::default()),
+        Act::Rules { text, seen, out, back } => rules::write(repo, text, seen, out, &back),
         Act::Big { file, kind } => lfs::track(repo, &file, kind).map(|undo| Done { undo: Some(undo), ..Default::default() }),
         small @ Act::Small { .. } => lfs::untrack(repo, &small).map(|_| Done::default()),
     }
@@ -1013,6 +1016,14 @@ fn ignore(repo: &str, what: &[Out], untrack: bool) -> Res<Done> {
 
 fn heed(repo: &str, lines: &[String], files: &[String]) -> Res<()> {
     strike(&Path::new(repo).join(".gitignore"), lines)?;
+    put_back(repo, files)
+}
+
+/// Git has these again, which were taken out of it.
+pub fn put_back(repo: &str, files: &[String]) -> Res<()> {
+    if files.is_empty() {
+        return Ok(());
+    }
     on_files(repo, &["reset", "-q"], files)?;
     // No commit had these, so they were staged as new ones.
     let new: HashSet<String> = names(repo, &["ls-files", "-o", "--exclude-standard", "-z"])?.into_iter().collect();

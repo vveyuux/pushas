@@ -13,6 +13,7 @@ use crate::{
     pack::{self, Dir, Offer, Packed},
     parcel,
     past::{self, Blame, Compared, Content, Files, Trace},
+    rules::{self, Rules, Tried},
     shim::{self, Shim},
     sign::{self, Signed},
     sync::{self, tag, Cloning, Forced, Joined, Much, Progress, Way},
@@ -150,6 +151,9 @@ struct Saved {
     /// Repos the user took off the list, so their folder doesn't bring them back.
     #[serde(default)]
     hidden: BTreeSet<String>,
+    /// The account a repo had when it was taken off the list, and when its .git was made: another repo at that path is a stranger.
+    #[serde(default)]
+    left: BTreeMap<String, (String, Option<u64>)>,
     /// Git refuses commits in repos without an account.
     #[serde(default)]
     guard: bool,
@@ -242,6 +246,8 @@ pub struct Size {
 pub struct Found {
     path: String,
     name: String,
+    /// Where it is pushed to.
+    host: Option<String>,
 }
 
 /// A folder to choose from.
@@ -590,10 +596,7 @@ impl Store {
         // Without a name git makes no commits, see `write_rules`.
         repo.email = value("user.email").filter(|_| value("user.name") != Some("")).unwrap_or_default().into();
 
-        let remote_name = value("remote.origin.url").map(|_| "origin").or_else(|| {
-            config.iter().find_map(|(k, _)| k.strip_prefix("remote.")?.strip_suffix(".url"))
-        });
-        let url = remote_name.and_then(|name| push_url(&config, name));
+        let url = main_url(&config);
         let url = url.as_deref().map(str::trim);
         let remote = url.and_then(parse_remote);
         repo.remote = remote.as_ref().map(|r| format!("{}/{}", r.host, r.path)).or(url.map(Into::into));
@@ -855,6 +858,16 @@ impl Store {
         self.update(|saved| Ok(saved.editor = Some(app)))
     }
 
+    pub fn rules(&self, path: &str) -> Res<Rules> {
+        self.listed(path)?;
+        rules::rules(path)
+    }
+
+    pub fn try_rules(&self, path: &str, text: &str) -> Res<Tried> {
+        self.listed(path)?;
+        rules::try_out(path, text)
+    }
+
     /// One thing you do in a listed repo, see `Act`.
     pub fn act(&self, path: &str, act: Act) -> Res<Done> {
         let saved = self.listed(path)?;
@@ -1056,6 +1069,14 @@ impl Store {
         })
     }
 
+    /// In the order of these IDs. One that isn't in it comes last.
+    pub fn sort_accounts(&self, ids: &[String]) -> Res<()> {
+        self.update(|saved| {
+            saved.accounts.sort_by_key(|a| ids.iter().position(|id| *id == a.id).unwrap_or(usize::MAX));
+            Ok(())
+        })
+    }
+
     /// Writes every account and its folders to a file. Their keys stay here.
     pub fn save_accounts(&self, to: &str) -> Res<()> {
         let saved = self.read()?;
@@ -1163,6 +1184,7 @@ impl Store {
             }
             saved.accounts.remove(index);
             saved.folders.retain(|_, account| account != id);
+            saved.left.retain(|_, (account, _)| account != id);
             self.write_rules(saved)?;
             let _ = fs::remove_file(self.include_file(id));
             Ok(())
@@ -1236,7 +1258,7 @@ impl Store {
             find_repos(Path::new(folder), 4, false, &mut found);
         }
         found.retain(|path| !saved.repos.contains(path) && !saved.hidden.contains(path));
-        if found.is_empty() { Ok(()) } else { self.add_repos(found) }
+        if found.is_empty() { Ok(()) } else { self.add_repos(found).map(|_| ()) }
     }
 
     /// Runs `work` with the account of a listed repo. None when it has no account, so nothing there is wrong.
@@ -1362,7 +1384,7 @@ impl Store {
             folders = inside.iter().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).filter_map(|e| e.path().to_str().map(Into::into)).collect();
             if git {
                 let new = !known.contains(&path);
-                let repos = if new { vec![Found { path: path.clone(), name: base_name(&path) }] } else { vec![] };
+                let repos = if new { vec![Found { path: path.clone(), name: base_name(&path), host: None }] } else { vec![] };
                 place.entries.push(Entry { path: path.clone(), name: base_name(&path), git, repos, listed: usize::from(!new), start: false });
             }
             place.path = path;
@@ -1376,12 +1398,17 @@ impl Store {
             found.sort();
             let git = Path::new(path).join(".git").exists();
             let start = all == 0 && around(Path::new(path)).is_none() && free(Path::new(path));
-            let repos: Vec<_> = found.into_iter().map(|path| Found { name: base_name(&path), path }).collect();
+            let repos: Vec<_> = found.into_iter().map(|path| Found { name: base_name(&path), path, host: None }).collect();
             Entry { name: base_name(path), path: path.into(), git, listed: all - repos.len(), repos, start }
         });
         // Dependencies and builds are no projects.
         place.entries.extend(entries.into_iter().filter(|e| e.git || e.listed + e.repos.len() > 0 || Kind::Files.inside(e.name.as_ref()) == Kind::Files));
         place.entries.sort_by_key(|e| (e.path != place.path, e.repos.is_empty(), e.listed == 0, e.name.to_lowercase()));
+        let mut repos: Vec<_> = place.entries.iter_mut().flat_map(|e| &mut e.repos).collect();
+        let hosts = hosts_of(&repos.iter().map(|r| r.path.clone()).collect::<Vec<_>>());
+        for (repo, host) in repos.iter_mut().zip(hosts) {
+            repo.host = host;
+        }
         Ok(place)
     }
 
@@ -1427,19 +1454,34 @@ impl Store {
         })
     }
 
-    pub fn add_repos(&self, paths: Vec<String>) -> Res<()> {
+    /// Gives back those that have the account again they had before, with its ID.
+    pub fn add_repos(&self, paths: Vec<String>) -> Res<Vec<(String, String)>> {
+        let mut back = vec![];
         self.update(|saved| {
             for path in paths {
                 if !Path::new(&path).join(".git").exists() {
                     return Err(format!("{path} isn't a git repo."));
                 }
                 saved.hidden.remove(&path);
+                if let Some((id, born)) = saved.left.remove(&path) {
+                    let same = born == lost::born(&Path::new(&path).join(".git")) && saved.accounts.iter().any(|a| a.id == id);
+                    if same && self.own_account(&path, &saved.accounts).is_none() && self.set_include(&path, Some(&id)).is_ok() {
+                        back.push((path.clone(), id));
+                    }
+                }
                 if !saved.repos.contains(&path) {
                     saved.repos.push(path);
                 }
             }
             Ok(())
-        })
+        })?;
+        Ok(back)
+    }
+
+    /// The account a repo has itself, not the one of its folder.
+    fn own_account(&self, path: &str, accounts: &[Account]) -> Option<String> {
+        let current = git(Some(path), &["config", "--local", "--get-all", "include.path"]).ok()?;
+        accounts.iter().find(|a| current.lines().any(|line| line == self.include_file(&a.id))).map(|a| a.id.clone())
     }
 
     pub fn measure(&self, path: &str) -> Res<Size> {
@@ -1458,6 +1500,9 @@ impl Store {
             // The folders of one repo share their settings, so the account goes with the last of them.
             let shared = |repo: &str| fs::canonicalize(git_dirs(repo).1).ok();
             if Path::new(path).join(".git").exists() && !saved.repos.iter().any(|other| shared(other).is_some_and(|dir| Some(dir) == shared(path))) {
+                if let Some(id) = self.own_account(path, &saved.accounts) {
+                    saved.left.insert(path.into(), (id, lost::born(&Path::new(path).join(".git"))));
+                }
                 self.set_include(path, None)?;
             }
             if saved.folder_account(path).is_some() {
@@ -2214,6 +2259,40 @@ fn push_url(config: &[(&str, &str)], remote: &str) -> Option<String> {
     Some(swap(url, ".pushinsteadof").or_else(|| swap(url, ".insteadof")).unwrap_or(url.into()))
 }
 
+/// Where a repo is pushed to: `origin`, or its first remote when there is none.
+fn main_url(config: &[(&str, &str)]) -> Option<String> {
+    let mut names = config.iter().filter_map(|(k, _)| k.strip_prefix("remote.")?.strip_suffix(".url"));
+    let first = names.next()?;
+    push_url(config, if first == "origin" || names.any(|name| name == "origin") { "origin" } else { first })
+}
+
+/// The host each repo is pushed to. One git reads the settings of all of them, as one for each takes seconds in a folder with hundreds.
+fn hosts_of(repos: &[String]) -> Vec<Option<String>> {
+    const KEYS: &str = r"^(remote\..*\.(push)?url|url\..*\.(push)?insteadof|pushas\.next)$";
+    if repos.is_empty() {
+        return vec![];
+    }
+    let own = |repo: &String| slashes(&git_dirs(repo).1.join("config")).replace('\\', r"\\").replace('"', "\\\"");
+    let all: String = repos.iter().map(|repo| format!("[pushas]\n\tnext\n[include]\n\tpath = \"{}\"\n", own(repo))).collect();
+    let Ok(said) = fix::feed(".", &["config", "--file", "-", "--includes", "-z", "--get-regexp", KEYS], all.as_bytes()) else {
+        // One it can't read stops it, so that one is left out.
+        return if let [_] = repos { vec![None] } else { let (a, b) = repos.split_at(repos.len() / 2); [hosts_of(a), hosts_of(b)].concat() };
+    };
+    let said = String::from_utf8_lossy(&said);
+    let global = git(None, &["config", "--global", "--includes", "-z", "--get-regexp", KEYS]).unwrap_or_default();
+    let read = |list: &'_ str| list.split('\0').filter_map(|e| e.split_once('\n')).map(|(k, v)| (k.to_string(), v.to_string())).collect::<Vec<_>>();
+    let everywhere = read(&global);
+    // A key without a value has no line for it.
+    said.split("pushas.next\0")
+        .skip(1)
+        .map(|part| {
+            let own = read(part);
+            let config: Vec<_> = everywhere.iter().chain(&own).map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            parse_remote(main_url(&config)?.trim()).map(|remote| remote.host)
+        })
+        .collect()
+}
+
 pub fn text(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
@@ -2294,6 +2373,15 @@ pub mod tests {
 
     fn email(f: &Fixture) -> String {
         git(Some(&f.repo), &["config", "user.email"]).unwrap().trim().into()
+    }
+
+    #[test]
+    fn accounts_stay_in_the_order_you_gave_them() {
+        let f = fixture("order");
+        let [a, b, c] = ["a", "b", "c"].map(|name| f.store.save_account(account(name)).unwrap());
+        let order = || f.store.snapshot().unwrap().accounts.into_iter().map(|it| it.account.id).collect::<Vec<_>>();
+        f.store.sort_accounts(&[c.clone(), a.clone(), "gone".into()]).unwrap();
+        assert_eq!(order(), [c, a, b], "one it was not told about comes last");
     }
 
     #[test]
@@ -2463,6 +2551,31 @@ pub mod tests {
         assert_eq!(brief(&top), [entry("team", false, 2, 1, false), entry("home", false, 1, 0, false), entry("solo", true, 1, 0, false), entry("ideas", false, 0, 0, true)]);
         assert!(!top.project && top.start && top.inside.is_none());
         assert_eq!(brief(&look(&[&code.join("team")]).unwrap()), [entry("web", true, 2, 0, false), entry("api", true, 0, 1, false), entry("new", false, 0, 0, true)]);
+
+        // Each says where it is pushed to, the way git sees it.
+        let hosts = |place: &Place| -> Vec<Option<String>> { place.entries.iter().flat_map(|e| e.repos.iter().map(|r| r.host.clone())).collect() };
+        let forge = f.root.join("forge");
+        for (name, remotes) in [("a", &[("up", "https://ann:secret@gitlab.com/ann/a.git"), ("origin", "git@github.com-work:ann/a.git")][..]), ("b", &[("up", "lab:ann/b")]), ("c", &[("origin", "/srv/c.git")]), ("d", &[])] {
+            let repo = forge.join(name);
+            fs::create_dir_all(&repo).unwrap();
+            let repo = repo.to_str().unwrap();
+            git(Some(repo), &["init", "-q"]).unwrap();
+            git(Some(repo), &["config", "url.git@bitbucket.org:.insteadOf", "lab:"]).unwrap();
+            for (remote, url) in remotes {
+                git(Some(repo), &["remote", "add", remote, url]).unwrap();
+            }
+        }
+        let on = |host: &str| Some(host.to_string());
+        assert_eq!(hosts(&look(&[&forge]).unwrap()), [on("github.com-work"), on("bitbucket.org"), None, None]);
+        assert_eq!(hosts(&look(&[&forge.join("b")]).unwrap()), [on("bitbucket.org")]);
+        assert_eq!(hosts(&look(&[&f.root]).unwrap()).iter().flatten().count(), 2);
+        // A worktree has the settings of its repo, and one git can't read leaves the others as they are.
+        fs::create_dir_all(forge.join("a/.git/worktrees/e")).unwrap();
+        fs::write(forge.join("a/.git/worktrees/e/commondir"), "../..\n").unwrap();
+        fs::create_dir_all(forge.join("e")).unwrap();
+        fs::write(forge.join("e/.git"), format!("gitdir: {}\n", slashes(&forge.join("a/.git/worktrees/e")))).unwrap();
+        fs::write(forge.join("c/.git/config"), "[remote \"origin").unwrap();
+        assert_eq!(hosts(&look(&[&forge]).unwrap()), [on("github.com-work"), on("bitbucket.org"), None, None, on("github.com-work")]);
 
         // In a repo there are only its submodules, and git doesn't start again.
         fs::write(code.join("team/web/index.html"), "x").unwrap();
@@ -3077,6 +3190,15 @@ pub mod tests {
         f.store.begin(&shop, &id, true).unwrap();
         assert!(fs::read_to_string(&file).unwrap().starts_with("notes.txt\nnode_modules\n\n# Passwords and keys\n.env\n"));
         assert_eq!(tracked(&shop), [".gitignore", "index.html"]);
+
+        // Who took a line out of our list wants that in git. A password still stays out.
+        fs::remove_dir_all(&shop).unwrap();
+        let shop = plain(&f, &["index.html", "dist/a.js", "build/b.o", ".env"]);
+        let file = Path::new(&shop).join(".gitignore");
+        fs::write(&file, begin::IGNORE.replace("dist/\n", "").replace(".env\n", "")).unwrap();
+        assert_eq!(f.store.look(&shop).unwrap().left, [".env", "build"]);
+        f.store.begin(&shop, &id, true).unwrap();
+        assert_eq!(tracked(&shop), [".gitignore", "dist/a.js", "index.html"]);
     }
 
     #[cfg(unix)]
@@ -4546,6 +4668,42 @@ pub mod tests {
         git(Some(&shop), &["config", "remote.origin.fetch", "+refs/*:refs/*"]).unwrap();
         assert!(f.store.fetch(&[shop.clone()]).is_empty());
         assert!(git(Some(&shop), &["rev-parse", "-q", "--verify", "refs/heads/mine"]).is_ok());
+    }
+
+    #[test]
+    fn a_repo_that_comes_back_has_the_account_it_had() {
+        let f = fixture("comes back");
+        let [work, home] = ["work", "home"].map(|name| f.store.save_account(account(name)).unwrap());
+        let (path, off) = (vec![f.repo.clone()], || f.store.remove_repo(&f.repo).unwrap());
+        let add = || f.store.add_repos(vec![f.repo.clone()]).unwrap();
+        off();
+        assert_eq!(add(), [], "it had none");
+
+        f.store.assign(&path, Some(&work)).unwrap();
+        off();
+        assert_eq!(email(&f), "me@example.com", "nothing of it stays in the repo meanwhile");
+        assert_eq!(add(), [(f.repo.clone(), work.clone())]);
+        assert_eq!(email(&f), "work@example.com");
+        assert_eq!(add(), [], "only once");
+
+        // Its own account goes before that of its folder.
+        let code = Path::new(&f.repo).parent().unwrap().to_str().unwrap().to_string();
+        f.store.set_folder(&code, Some(&home)).unwrap();
+        off();
+        assert_eq!(add().len(), 1);
+        assert_eq!(email(&f), "work@example.com");
+        f.store.set_folder(&code, None).unwrap();
+
+        // Another repo came to the same path, or the account is gone.
+        off();
+        fs::rename(Path::new(&f.repo).join(".git"), f.root.join("old.git")).unwrap();
+        git(None, &["init", "-q", &f.repo]).unwrap();
+        assert_eq!(add(), []);
+        f.store.assign(&path, Some(&work)).unwrap();
+        off();
+        f.store.delete_account(&work).unwrap();
+        assert_eq!(add(), []);
+        assert_eq!(email(&f), "me@example.com");
     }
 
     #[test]

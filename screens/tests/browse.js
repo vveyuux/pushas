@@ -131,3 +131,41 @@ F.emit('tauri://drag-drop', over)
 await z(600)
 ok('and it stays', D()?.querySelectorAll('.card').length === 2)
 await close()
+// What has no account yet is foil, and its light goes along with the mouse.
+F.pick = C + 'client-work'
+await dock(0)
+await z(500)
+const foils = () => D().querySelector('.card'),
+  light = () => +(foils().style.getPropertyValue('--foil-x') || 0.5),
+  shine = (x) => {
+    const r = foils().getBoundingClientRect()
+    foils().dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width * x, clientY: r.top + r.height * 0.3 }))
+  },
+  sheet = () => D().querySelector('.paper.on')
+ok('foil when it is chosen', getComputedStyle(sheet().querySelector('.sheet')).opacity === '1' && light() === 0.5, light())
+// The logo of its host is under the name, and in the lines of the foil.
+const card = (name) => D().querySelectorAll('.card')[['shop', 'admin', 'mailer'].indexOf(name)],
+  stamped = (name) => getComputedStyle(card(name).querySelector('.engraved .logo') ?? document.body).clipPath.startsWith('path')
+ok('says where it goes', /GitHub/.test(card('shop').innerText) && /GitLab/.test(card('admin').innerText) && !/host/i.test(card('shop').innerText), D().innerText)
+ok('with the logo', stamped('shop') && stamped('admin') && !!card('shop').querySelector('.info .logo'))
+ok('or that it goes nowhere yet', /host/i.test(card('mailer').innerText) && !stamped('mailer') && !card('mailer').querySelector('.info .logo') && !!card('mailer').querySelector('.pale'), card('mailer').innerText)
+const way = await film(() => shine(0.9), 500, light)
+ok('the light goes there and does not jump', Math.abs(light() - 0.9) < 0.01 && between(way), way)
+ok('and the sheet turns to it', matchMedia('(prefers-reduced-motion: reduce)').matches || getComputedStyle(sheet()).transform.startsWith('matrix3d'), getComputedStyle(sheet()).transform)
+foils().dispatchEvent(new PointerEvent('pointerleave'))
+await z(500)
+ok('and back', light() === 0.5, light())
+sheet().click()
+await z(400)
+ok('no foil when it stays out', getComputedStyle(foils().querySelector('.sheet')).opacity === '0')
+await close()
+// A repo that was in the list before has its account again, and says so.
+await clear()
+F.pick = C + 'client-work'
+F.had = { [C + 'client-work/shop']: 'work' }
+await dock(0)
+await z(500)
+await press(main(), 1200)
+ok('says which account it has again', /shop/.test(toasts()[0]) && /Work/.test(toasts()[0]) && toasts().length === 1 && !!act(), toasts())
+await press(act(), 900)
+ok('and Undo takes it away', last('assign').account === null && last('assign').paths.join() === C + 'client-work/shop', last('assign'))

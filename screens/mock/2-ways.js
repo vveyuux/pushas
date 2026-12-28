@@ -90,6 +90,7 @@
       known = [...repos, ...F.mine].map((r) => r.path)
     const find = (p) => F.mine.find((r) => r.path === p)
     if (c === 'browse') {
+      const hostOf = (p) => ({ admin: 'gitlab.com', mailer: null, docs: 'git.acme.example', piano: 'bitbucket.org', recipes: 'github.com-home', ...F.on })[nm(p)] ?? (nm(p) === 'mailer' ? null : 'github.com')
       await z(F.slow)
       boom(c)
       const [p] = a.paths,
@@ -101,7 +102,7 @@
             path: k.path,
             name: k.name,
             git: !!k.git,
-            repos: fresh.map((x) => ({ name: nm(x), path: x })),
+            repos: fresh.map((x) => ({ name: nm(x), path: x, host: hostOf(x) })),
             listed: all.length - fresh.length,
             start: !all.length,
           }
@@ -191,9 +192,9 @@
     }
     if (c === 'add_repos') {
       F.mine.push(
-        ...a.paths.map((p) => ({ path: p, name: nm(p), remote: null, account: null, folder: null, problem: null, email: 'ann@example.com', inside: [] })),
+        ...a.paths.map((p) => ({ path: p, name: nm(p), remote: null, account: F.had?.[p] ?? null, folder: null, problem: null, email: 'ann@example.com', inside: [] })),
       )
-      return
+      return a.paths.filter((p) => F.had?.[p]).map((p) => [p, F.had[p]])
     }
     if (c === 'assign') {
       for (const r of F.mine) if (a.paths.includes(r.path)) r.account = a.account

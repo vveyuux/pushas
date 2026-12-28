@@ -1,6 +1,7 @@
 <script lang="ts">
   import { prefersReducedMotion } from 'svelte/motion'
   import type { Account } from './api'
+  import { hostName } from './hosts'
   import { t } from './i18n.svelte'
   import Picker from './Picker.svelte'
 
@@ -9,6 +10,7 @@
     accounts,
     repo,
     none = t('No account'),
+    hosts = false,
     onpick,
   }: {
     account: Account | undefined
@@ -16,13 +18,15 @@
     repo: string
     /** What it says when you choose no account. */
     none?: string
+    /** Says on which host each account is, where that decides where a repo goes. */
+    hosts?: boolean
     onpick: (id: string | null) => void
   } = $props()
 
   let dot: HTMLElement
   let ring: HTMLElement
 
-  const options = $derived([{ value: '', label: none }, ...accounts.map((a) => ({ value: a.id, label: a.label }))])
+  const options = $derived([{ value: '', label: none }, ...accounts.map((a) => ({ value: a.id, label: a.label, note: hosts ? hostName(a.host) : undefined }))])
 
   function pick(id: string) {
     if (id && id === account?.id) return // without one, the first row can still take a folder off its list

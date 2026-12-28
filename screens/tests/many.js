@@ -61,7 +61,7 @@ D().querySelector('.list').focus()
   const b = $('.list[popover]:popover-open').getBoundingClientRect(),
     f = file('debug.log').getBoundingClientRect()
   ok('at the pointer', Math.abs(b.left - f.left - 40) < 2 || b.right > innerWidth - 12, [b.left, f.left])
-  o.at(-1).click()
+  o.at(-2).click()
   await z(700)
   ok('ignores a kind', acted().act === 'ignore' && acted().what[0].kind === 'log' && acted().untrack === false && !file('debug.log') && !!act(), acted())
   ok('the list has the focus again', document.activeElement === D().querySelector('.list'))
@@ -72,12 +72,12 @@ D().querySelector('.list').focus()
 {
   F.say = false
   const o = await right(file('PaymentMethod'))
-  o.at(-3).click()
+  o.at(-4).click()
   await z(500)
   ok('asks about one git has', /PaymentMethod/.test(F.asked.at(-1)) && acts('ignore') === 1, F.asked.at(-1))
   F.say = true
   const o2 = await right(file('PaymentMethod'))
-  o2.at(-2).click()
+  o2.at(-3).click()
   await z(600)
   ok('then takes the folder out', acted().what[0].folder === 'src/pages/checkout' && acted().untrack === true, acted())
   await clear()

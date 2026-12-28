@@ -51,6 +51,8 @@
   import Tape from './Tape.svelte'
   import Title from './Title.svelte'
   import Toast from './Toast.svelte'
+  import { foil } from './foil'
+  import { sorter } from './sorter.svelte'
   import { sortCommits, strangers, tally } from './activity'
   import { changes } from './changes'
   import { api, linked, shares, type Account, type Act, type BarItem, type BarSong, type Commits, type Fresh, type Past, type Place, type Repo, type Snapshot, type Tone } from './api'
@@ -59,10 +61,10 @@
   import { short, writes } from './glyphs'
   import { emailPage, hostName, keyPage, place, proofPage, web } from './hosts'
   import { answer, commitCount, kindOf, language, repoCount, t } from './i18n.svelte'
-  import { logos } from './logos'
+  import { logoOf, logos } from './logos'
   import Recheck from './Recheck.svelte'
   import { records } from './records'
-  import { music, play, setMusicVolume, setOrder, skip as next, spin, unlock } from './sound.svelte'
+  import { music, play, setMusicVolume, prepare, setOrder, skip as next, spin, unlock } from './sound.svelte'
   import { mac, style } from './theme.svelte'
 
   let data = $state<Snapshot>()
@@ -645,7 +647,9 @@
     if (!partying || partying.left) return
     play.press()
     partying.left = true
-    partying.done(news)
+    if (!news) return partying.done(false)
+    reading = true // at once. The app comes behind it when it stands still, as drawing all of that takes a moment
+    setTimeout(partying.done, 420, false)
   }
   let reviewing = $state(false) // the opening screen shows what is wrong in all your commits
   const git = $derived(!seeking || reviewing ? '' : data?.gitless ? 'none' : 'here')
@@ -728,7 +732,7 @@
         { id: 'back', label: t('Previous record'), icon: 'backward.end.fill', chosen: false },
         { id: 'play', label: on ? t('Stop the music') : t('Play music'), icon: on ? 'pause.circle.fill' : 'play.circle.fill', chosen: false },
         { id: 'on', label: t('Next record'), icon: 'forward.end.fill', chosen: false },
-        { id: 'repeat', label: order === 'one' ? t('Repeat this record') : t('Repeat all records'), icon: order === 'one' ? 'repeat.1' : 'repeat', chosen: order !== 'shuffle' },
+        { id: 'repeat', label: t('Repeat this record'), icon: order === 'one' ? 'repeat.1' : 'repeat', chosen: order === 'one' },
       ],
     }
   })
@@ -737,7 +741,7 @@
     back: () => next(-1),
     play: () => spin(),
     on: () => next(1),
-    repeat: () => setOrder(music.order === 'on' ? 'one' : 'on'),
+    repeat: () => setOrder(music.order === 'one' ? 'on' : 'one'),
   }
 
   if (mac) {
@@ -754,7 +758,7 @@
     listen<string>('bar', ({ payload }) => {
       const [what, path, id] = payload.split('\n')
       const repo = repos.find((r) => r.path === path)
-      if (what === 'look') refresh().catch(() => {})
+      if (what === 'look') refresh().catch(() => {}), prepare()
       else if (what === 'music') keys[path]()
       else if (what === 'volume') +path !== music.volume && setMusicVolume(+path)
       else if (what === 'update') install()
@@ -994,13 +998,20 @@
 
   async function add(paths: string[]) {
     choosing = undefined
-    await api.addRepos(paths)
+    const back = await api.addRepos(paths)
     play.success()
     if (step) {
       data = await api.load()
       step = 4
     }
-    return t('Added {repos}.', { repos: repoCount(paths.length) })
+    const added = t('Added {repos}.', { repos: repoCount(paths.length) })
+    if (!back.length) return added
+    const ids = new Set(back.map(([, id]) => id))
+    const labels = accounts.filter((a) => ids.has(a.id)).map((a) => a.label).join(', ')
+    say(`${added} ${back.length === 1 ? t('{name} uses {label} again, as before.', { name: back[0][0].split(/[\\/]/).pop()!, label: labels }) : t('{repos} have the account again they had before: {labels}.', { repos: repoCount(back.length), labels })}`, '', undefined, {
+      label: t('Undo'),
+      run: () => run(async () => (await api.assign(back.map(([path]) => path), null), t('Choose their account yourself.'))),
+    })
   }
 
   /** `from` is the folder window to go back to, `there` a repo to connect it to with that account. */
@@ -1119,6 +1130,24 @@
     const signer = accounts.find((a) => a.id === repo.signer)
     return own && signer && !shares(own, signer) ? signer : undefined
   }
+
+  let shelf = $state<HTMLElement>()
+  const order = sorter(async (from, to) => {
+    const next = [...accounts]
+    next.splice(to, 0, ...next.splice(from, 1))
+    // One that moves in the page would come in once more, and lose the focus.
+    shelf!.querySelectorAll<HTMLElement>('article, .more > *').forEach((e) => (e.style.animation = 'none'))
+    const focused = document.activeElement as HTMLElement | null
+    latest++ // what is being read still has the old order
+    data!.accounts = next
+    tick().then(() => focused && shelf?.contains(focused) && focused.focus({ preventScroll: true }))
+    try {
+      await api.sortAccounts(next.map((a) => a.id))
+    } catch (e) {
+      fail(e)
+    }
+    refresh()
+  })
 
   function edit(account: Account) {
     play.tap()
@@ -1388,7 +1417,8 @@
               {const todo = $derived(nextKey(repo, account))}
               {#if layout === 'owners' && n < shown.length && (!n || at.owner !== place(listed[n - 1].remote).owner)}
                 <li class="owner">
-                  {#if logos[at.host]}<svg viewBox="0 0 24 24" width="16" height="16" role="img" aria-label={at.host}><path d={logos[at.host].path} /></svg>{/if}
+                  {const logo = $derived(logoOf(at.host, accounts))}
+                  {#if logo}<svg viewBox="0 0 24 24" width="16" height="16" role="img" aria-label={at.host}><path d={logo.path} /></svg>{/if}
                   <h2>{at.owner || t('No remote yet')}</h2>
                   <span>{repoCount(shown.filter((r) => place(r.remote).owner === at.owner).length)}</span>
                 </li>
@@ -1463,8 +1493,8 @@
                 <h2>{t('Which repos are yours?')}</h2>
                 <p>{t('Choose the folder you keep code in. PushAs finds the repos inside, and can initialize git in a project that has none.')}</p>
                 <div class="ways">
-                  <button class="pick" onclick={addFolder} disabled={scanning}>
-                    <Folder papers={[{ name: 'web', fill: 'linear-gradient(150deg, #ff5fa8, #d3145f)' }, { name: 'api', fill: 'linear-gradient(150deg, #3b4fe0, #101a86)' }, { name: 'docs', fill: 'linear-gradient(150deg, #ffd65c, #f39a1f)' }]} open={scanning}>
+                  <button class="pick" {@attach foil} onclick={addFolder} disabled={scanning}>
+                    <Folder papers={[{ name: 'web' }, { name: 'api' }, { name: 'docs' }]} open={scanning}>
                       <strong>{scanning ? t('Looking…') : t('Add folder')}</strong>
                     </Folder>
                   </button>
@@ -1481,25 +1511,29 @@
         </section>
 
         {#if accounts.length}
-          <aside class={{ scrolled, below }} aria-label={t('Accounts')} onscroll={(e) => (scrolled = e.currentTarget.scrollTop > 0)}>
+          <aside bind:this={shelf} class={{ scrolled, below, moving: order.moving }} aria-label={t('Accounts')} onscroll={(e) => (scrolled = e.currentTarget.scrollTop > 0)}>
             {#each accounts as account, n (account.id)}
-              <AccountCard
-                {account}
-                {n}
-                names={repos.filter((r) => r.account === account.id).map((r) => r.name)}
-                selected={view === account.id}
-                checking={checking.includes(account.id)}
-                lost={gone.some((g) => g.kind === 'key' && g.account === account.id)}
-                onfind={() => (play.tap(), (missed = true))}
-                onselect={() => show(view === account.id ? 'all' : account.id)}
-                oncheck={() => check(account)}
-                oncopy={() => copyKey(account)}
-                onopen={(page) => openPage(account, page)}
-                onconfirm={() => confirm(account)}
-                onedit={() => edit(account)}
-                onsign={() => sign(account.id)}
-                ondelete={() => deleteAccount(account)}
-              />
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <div class={['slot', order.card(n)]} style:transform={order.off(n)} onpointerdown={(e) => order.grab(e, shelf!, n)} onkeydown={(e) => order.key(e, shelf!, n)}>
+                <AccountCard
+                  {account}
+                  {n}
+                  movable={accounts.length > 1}
+                  names={repos.filter((r) => r.account === account.id).map((r) => r.name)}
+                  selected={view === account.id}
+                  checking={checking.includes(account.id)}
+                  lost={gone.some((g) => g.kind === 'key' && g.account === account.id)}
+                  onfind={() => (play.tap(), (missed = true))}
+                  onselect={() => show(view === account.id ? 'all' : account.id)}
+                  oncheck={() => check(account)}
+                  oncopy={() => copyKey(account)}
+                  onopen={(page) => openPage(account, page)}
+                  onconfirm={() => confirm(account)}
+                  onedit={() => edit(account)}
+                  onsign={() => sign(account.id)}
+                  ondelete={() => deleteAccount(account)}
+                />
+              </div>
             {/each}
             <i class="end" {@attach atEnd}></i>
           </aside>
@@ -1649,7 +1683,7 @@
 {/if}
 
 {#if choosing}
-  <FolderDialog place={choosing} onadd={(paths) => run(() => add(paths))} onstart={(path) => run(() => startGit(path))} onclose={() => (choosing = undefined)} />
+  <FolderDialog place={choosing} {accounts} onadd={(paths) => run(() => add(paths))} onstart={(path) => run(() => startGit(path))} onclose={() => (choosing = undefined)} />
 {/if}
 
 {#if cloning && data}
@@ -1669,7 +1703,7 @@
 
 {#if hovering}
   <div class="drop" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 160 }}>
-    <div class="land"><Folder papers={[{ name: 'web', fill: 'linear-gradient(150deg, #ff5fa8, #d3145f)' }, { name: 'api', fill: 'linear-gradient(150deg, #3b4fe0, #101a86)' }, { name: 'docs', fill: 'linear-gradient(150deg, #ffd65c, #f39a1f)' }]} open><strong>{t('Drop it here')}</strong></Folder></div>
+    <div class="land"><Folder papers={[{ name: 'web' }, { name: 'api' }, { name: 'docs' }]} open><strong>{t('Drop it here')}</strong></Folder></div>
   </div>
 {/if}
 
@@ -1714,6 +1748,7 @@
       starting = undefined
       if (here) row(here, 'pull', true)
     }}
+    onaccount={(next) => newAccount(next, 'gitlab.com')}
     onbrowse={place?.entries.length ? () => ((choosing = place), (starting = undefined)) : undefined}
     onclose={() => (starting = undefined)}
   />
@@ -1973,11 +2008,47 @@
     margin: -14px -14px -8px -8px;
     padding: 14px 6px 8px 8px;
     scrollbar-gutter: stable; /* so the cards keep their width */
-    overflow-y: auto;
+    overflow: hidden auto; /* one you hold is turned a little, and wider than its place */
   }
 
   aside > :global(*) {
     flex-shrink: 0;
+  }
+
+  .slot > :global(article) {
+    transition: transform 200ms var(--ease-out);
+  }
+
+  /* The one in your hand follows it, and all others take their time. */
+  .moving {
+    scroll-snap-type: none !important;
+  }
+
+  .moving .slot {
+    cursor: grabbing;
+    transition: transform 240ms var(--ease-out);
+    will-change: transform;
+  }
+
+  .moving .slot :global(*) {
+    cursor: inherit;
+  }
+
+  .slot.up {
+    position: relative;
+    z-index: 2;
+  }
+
+  .slot.held {
+    transition: none;
+  }
+
+  .held > :global(article) {
+    transform: rotate(-1.2deg) scale(1.02);
+  }
+
+  .held :global(.back) {
+    box-shadow: var(--key), 0 20px 30px -6px rgb(0 0 0 / 0.45);
   }
 
   /* The cards are gone at the top and bottom of the repos. Strips of the sheet, as a mask on them all is slow. */
@@ -2799,7 +2870,7 @@
       width: auto;
       margin: 0 -12px;
       padding: 2px 12px;
-      overflow-x: auto;
+      overflow: auto hidden;
       scroll-padding: 12px;
       scroll-snap-type: x proximity;
       scrollbar-gutter: auto;
@@ -2872,8 +2943,14 @@
     }
 
     .away > :global(*),
-    .away > main {
+    .away > main,
+    .held > :global(article) {
       transform: none;
+    }
+
+    .moving .slot,
+    .slot > :global(article) {
+      transition: none;
     }
 
     .item {

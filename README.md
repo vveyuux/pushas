@@ -55,7 +55,7 @@ After that PushAs tells you when there is a new version, and installs it when yo
 
 1. **Add account.** Pick an SSH key you have, or let PushAs create one.
 2. **Connect it.** Copy the public key, add it on your git host, then press **Check connection**. PushAs shows the username your pushes will use, and asks you once if the email belongs to that same account.
-3. **Add repos.** Choose the folder you keep code in and pick from what is inside, drag folders onto the window, or [clone from your git host](#clone-a-repo-or-connect-a-folder). [No git yet?](#start-a-new-project) PushAs starts it for you.
+3. **Add repos.** Choose the folder you keep code in and pick from what is inside, where each repo shows the logo of its host, drag folders onto the window, or [clone from your git host](#clone-a-repo-or-connect-a-folder). [No git yet?](#start-a-new-project) PushAs starts it for you.
 4. **Choose an account** on each repo's tag.
 
 That's all. It works in any terminal, editor or AI agent, also while PushAs is closed. Click a repo to work in it right here.
@@ -106,6 +106,19 @@ Branches, remotes, tags and stashes are on the left of both. Double-click a bran
 </div>
 
 **Ctrl or Cmd with K** finds everything by name: a repo, a branch, a setting, or something to do.
+
+### Keep files out of git
+
+Press **More** at the top of a repo, then **What stays out of git**. Everything with a light stays out. A press writes the line in `.gitignore` for you, and under the list you can write your own: the lights show at once what git makes of it. If git has a file already, it can be taken out there too, and **Undo** brings all of it back.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ignore-dark.webp">
+  <img src="docs/ignore-light.webp" alt="The window with a light for every file that isn't in git yet, two of them on, and the lines of .gitignore under it" width="640">
+</picture>
+
+</div>
 
 ### Tidy up commits before you push
 
@@ -184,7 +197,7 @@ Do you have the files here, and does the repo on your host have files too? Add t
 
 ### Start a new project
 
-**Add repos** also takes a project that has no git yet. Choose its account and press **Initialize**. The first commit is up to you. Files named like passwords and keys, such as `.env`, stay out of it, and so does what can be installed or built again, such as `node_modules`. You see the list before anything happens.
+**Add repos** also takes a project that has no git yet. Choose its account and press **Initialize**. The first commit is up to you. Files named like passwords and keys, such as `.env`, stay out of it, and so does what can be installed or built again, such as `node_modules`. You see the list before anything happens, and can change it before the first push.
 
 <div align="center">
 
@@ -195,7 +208,7 @@ Do you have the files here, and does the repo on your host have files too? Add t
 
 </div>
 
-Then publish it: PushAs opens the page on your git host where you make an empty repo, sets the remote, makes the first commit if there is none, and pushes. It never asks for a password or token. A repo that has no remote yet has a button for this in the list.
+Then publish it with any of your accounts, to the host of that account: PushAs opens the page there where you make an empty repo, sets the remote, makes the first commit if there is none, and pushes. It never asks for a password or token. A repo that has no remote yet has a button for this in the list.
 
 ### Git hosts
 

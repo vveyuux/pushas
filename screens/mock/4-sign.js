@@ -4,12 +4,12 @@
   const T = window.__TAURI_INTERNALS__,
     inner = T.invoke,
     F = window.__F,
-    G = (window.__G = { on: {}, with: {}, gpg: [], foreign: null, fail: '', keys: [], asked: 0, slow: 60 })
+    G = (window.__G = { on: {}, with: {}, gpg: [], foreign: null, fail: '', keys: [], pushes: [], asked: 0, slow: 60 })
   window.fetch = async (u) => {
     G.asked++
     await new Promise((r) => setTimeout(r, 120))
     if (G.down) throw new TypeError('x')
-    return { ok: true, json: async () => G.keys }
+    return { ok: true, json: async () => (/\/keys\?/.test(u) ? G.pushes : G.keys) }
   }
   T.invoke = async (c, a, o) => {
     if (c === 'set_sign') {

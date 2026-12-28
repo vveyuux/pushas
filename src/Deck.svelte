@@ -158,6 +158,11 @@
     touch-action: none;
   }
 
+  /* Its box is square, and the corners would lie over the key beside it. */
+  .disc :global(.vinyl) {
+    pointer-events: none;
+  }
+
   .held {
     cursor: grabbing;
   }

@@ -11,7 +11,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'Start here',
       text: [
         'Choose an account for a repo once. Every commit and push there uses it from then on.',
-        'Add an account, connect its key, add the folder you keep code in, and choose. After that there is nothing to switch.',
+        'Add an account, connect its key, add the folder you keep code in, and choose. After that there is nothing to switch. Drag the cards of your accounts into the order you like, or hold Alt and press an arrow.',
         'The account is saved in the repo itself, so it works while PushAs is closed. Remotes that start with https:// go over SSH from then on.',
         "A repo without one uses this computer's default email, and the list shows which. Assign all gives every listed repo without one the same account, and asks you first.",
       ],
@@ -21,15 +21,15 @@ export const help: Record<Language, Topic[]> = {
       name: 'Start a new project',
       text: [
         'Press Add repos, then Folder on this computer, and choose a project that has no git yet. Choose its account and press Initialize. The first commit is up to you: turn it on, or let PushAs make it with the first push.',
-        "Files named like passwords and keys, such as `.env`, stay out, and so does what can be installed or built again, such as `node_modules`. The window lists them before anything happens. PushAs doesn't look for passwords inside other files.",
-        'To publish it, make an empty repo on your git host, then press Push. On GitHub the form is filled in already, as a private repo. A repo that has no remote yet has a button for this in the list.',
+        "Files named like passwords and keys, such as `.env`, stay out, and so does what can be installed or built again, such as `node_modules`. The window lists them before anything happens, and before the first push you can choose others. PushAs doesn't look for passwords inside other files.",
+        'To publish it, choose the account, make an empty repo on its host, then press Push. The repo goes to the host of the account, on GitHub, GitLab, Bitbucket, your own server or another one. On GitHub the form is filled in already, as a private repo. A repo that has no remote yet has a button for this in the list.',
       ],
     },
     {
       id: 'clone',
       name: 'Add or clone a repo',
       text: [
-        'Press Add repos. For what is on this computer, choose a folder. Open the folders in it to pick single repos, or take all of them with the round button. You can also drag folders onto the window.',
+        'Press Add repos. For what is on this computer, choose a folder. Open the folders in it to pick single repos, or take all of them with the round button. Each repo shows the logo and the name of its host, or says that it has none yet. You can also drag folders onto the window.',
         "For a repo that isn't here yet, choose Clone a repo. Paste its link from any git host, or the whole `git clone` line, then check the account and the place it goes. Commits and pushes there use that account from then on.",
         'If there is a folder with that name already, PushAs offers to connect that one instead.',
       ],
@@ -93,6 +93,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'Remove a repo',
       text: [
         'Press the cross on its row and choose how much goes: only the row here, its git too, or the whole folder.',
+        'If only the row goes, the repo stops using its account, and nothing of PushAs stays in it. In a folder of Automatic accounts it uses the account of that folder. Add it again, and it has the account it had before.',
         'For the last two PushAs asks again, and first counts the commits that are pushed nowhere and the files you have not committed. Everything goes to the trash of your computer, so you can still take it back.',
         'Git from the trash is called `shop.git`. Put it back in the folder and call it `.git`.',
       ],
@@ -127,6 +128,15 @@ export const help: Record<Language, Topic[]> = {
         'Hold Ctrl or Cmd and click to choose more files, or Shift for all in between. A small tray comes up, where you stage, discard or stash just those. With a right click you can also put a file, a folder or a kind of file in `.gitignore`.',
         'The three dots above a file show old and new side by side, or hide changes that are only spaces.',
         'Did somebody write it with you? The button next to Commit puts them on the commit, and your git host shows both of you. If the repo has a commit template, the message begins with it.',
+      ],
+    },
+    {
+      id: 'ignore',
+      name: 'What stays out of git',
+      text: [
+        'Passwords, and what can be built again, have no place in git. Press More at the top of a repo, then What stays out of git. Press what should stay out, and its light goes on.',
+        'Under it are the lines of `.gitignore`. A press writes one for you, and you can write your own, such as `*.log` for every file that ends like that. The lights show at once what git makes of them. Nothing is saved until you press Save.',
+        'When git has a file already, a line alone changes nothing. The window tells you, and can take it out of git too. It stays on this computer, but others lose it when they pull. Undo brings everything back.',
       ],
     },
     {
@@ -319,7 +329,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'Git believes any name and email a commit has, so anyone can put yours on theirs. A signature is made with your key. Nobody else can make it, and your git host can show that the commit is really yours.',
         'The key you push with is not enough for that. It opens the door to a repo, like a pass, but says nothing about the commits you bring in. A signature is on each commit, like the one at the end of a letter.',
-        'To sign, click an account, press Signature and turn it on. From then on git signs every new commit of that account with the SSH key it already has, from any terminal or editor. GitHub wants to have that key a second time, as a Signing Key, even when gh added it before. GitLab and Bitbucket use the one they have. On Codeberg and Gitea, press Verify next to it once.',
+        'To sign, click an account, press Signature and turn it on. From then on git signs every new commit of that account with the SSH key it already has, from any terminal or editor. GitHub wants to have that key a second time, as a Signing Key, even when gh added it before: the same key, with Signing Key as the Key type. GitLab and Bitbucket use the one they have. On Codeberg and Gitea, press Verify next to it once.',
         'Do you have a GPG key? Choose GPG in that window. PushAs takes the key with the email of the account, and shows you where to add it on your host. If it has a passphrase, GnuPG asks for it in a window of its own.',
         'You can do without. Commits and pushes work the same, except in repos that only take signed commits. History shows whose key a commit was signed with, and warns when it belongs to another account. Commits you made before stay as they are.',
       ],
@@ -421,7 +431,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'เริ่มตรงนี้',
       text: [
         'เลือก account ให้ repo แค่ครั้งเดียว หลังจากนั้นทุก commit และ push ใน repo นั้นก็ใช้ account นี้เอง',
-        'เพิ่ม account เชื่อมต่อ key เพิ่ม folder ที่เก็บโค้ด แล้วเลือก account ให้แต่ละ repo เท่านี้ก็ไม่ต้องสลับอะไรอีกเลย',
+        'เพิ่ม account เชื่อมต่อ key เพิ่ม folder ที่เก็บโค้ด แล้วเลือก account ให้แต่ละ repo เท่านี้ก็ไม่ต้องสลับอะไรอีกเลย การ์ด account ลากสลับลำดับได้ หรือกด Alt ค้างแล้วกดลูกศร',
         'Account ถูกบันทึกไว้ในตัว repo เอง ถึงปิด PushAs อยู่ก็ยังทำงาน ส่วน remote ที่ขึ้นต้นด้วย https:// จะวิ่งผ่าน SSH แทน',
         'Repo ที่ยังไม่มี account จะใช้อีเมลกลางของเครื่อง ดูได้ในรายการว่าเป็นอีเมลไหน ปุ่ม “ตั้งทั้ง … ตัวเป็น” เหนือรายการ ตั้ง account เดียวกันให้ทุกตัวที่ยังไม่มีในครั้งเดียว โดยจะถามก่อน',
       ],
@@ -432,14 +442,14 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'กด “เพิ่ม repo” เลือก “Folder ในเครื่องนี้” แล้วเลือกโปรเจกต์ที่ยังไม่มี git เลือก account แล้วกด “Init git” ส่วน commit แรกจะเปิดให้ทำเลย หรือให้ทำตอน push ครั้งแรกก็ได้',
         'ไฟล์ที่ชื่อเหมือนรหัสผ่านหรือ key เช่น `.env` จะไม่ถูกเอาเข้า git ของที่ติดตั้งหรือ build ใหม่ได้ เช่น `node_modules` ก็เหมือนกัน หน้าต่างจะบอกก่อนว่ามีอะไรบ้าง แต่ PushAs ไม่ได้หารหัสผ่านที่เขียนอยู่ในไฟล์อื่น',
-        'ถ้าจะ publish ให้สร้าง repo เปล่าใน git host แล้วกด Push ถ้าเป็น GitHub ฟอร์มจะกรอกไว้ให้แล้ว และตั้งเป็น private ส่วน repo ที่ยังไม่มี remote จะมีปุ่มนี้ให้ในรายการ',
+        'ถ้าจะ publish ให้เลือก account แล้วสร้าง repo เปล่าใน host ของ account นั้น จากนั้นกด Push repo จะขึ้นไปที่ host ของ account จะเป็น GitHub, GitLab, Bitbucket, server ของคุณเอง หรือที่อื่นก็ได้ ถ้าเป็น GitHub ฟอร์มจะกรอกไว้ให้แล้ว และตั้งเป็น private ส่วน repo ที่ยังไม่มี remote จะมีปุ่มนี้ให้ในรายการ',
       ],
     },
     {
       id: 'clone',
       name: 'เพิ่มหรือ clone repo',
       text: [
-        'กด “เพิ่ม repo” ถ้ามีอยู่ในเครื่องแล้วให้เลือก folder กดเปิด folder ข้างในเพื่อเลือก repo ทีละตัว หรือกดปุ่มกลมเพื่อเอาทั้งหมด จะลาก folder มาวางบนหน้าต่างเลยก็ได้',
+        'กด “เพิ่ม repo” ถ้ามีอยู่ในเครื่องแล้วให้เลือก folder กดเปิด folder ข้างในเพื่อเลือก repo ทีละตัว หรือกดปุ่มกลมเพื่อเอาทั้งหมด แต่ละ repo มีโลโก้และชื่อ host บอกไว้ ถ้ายังไม่มี host ก็บอกเหมือนกัน จะลาก folder มาวางบนหน้าต่างเลยก็ได้',
         'ถ้ายังไม่มีในเครื่อง ให้เลือก “Clone repo” วางลิงก์จาก git host ไหนก็ได้ หรือวาง `git clone` มาทั้งบรรทัดก็ได้ แล้วดูว่า account กับที่เก็บถูกไหม จากนั้น commit และ push ในนั้นจะใช้ account นี้',
         'ถ้ามี folder ชื่อนั้นอยู่แล้ว PushAs จะให้ต่อกับ folder นั้นแทน',
       ],
@@ -503,6 +513,7 @@ export const help: Record<Language, Topic[]> = {
       name: 'เอา repo ออก',
       text: [
         'กดกากบาทที่แถวของมัน แล้วเลือกว่าจะเอาออกแค่ไหน: แค่แถวในรายการ เอา git ออกด้วย หรือลบทั้ง folder',
+        'ถ้าเอาออกแค่จากรายการ repo จะเลิกใช้ account นั้น และไม่มีอะไรของ PushAs ค้างอยู่ข้างใน ถ้าอยู่ใน folder ที่ตั้ง account อัตโนมัติไว้ จะใช้ account ของ folder นั้นต่อ พอเพิ่มกลับมา ก็ได้ account เดิมคืน',
         'สองอย่างหลังจะถามอีกครั้ง และนับให้ก่อนว่ามี commit ที่ยังไม่ได้ push กับไฟล์ที่ยังไม่ได้ commit เท่าไร ทุกอย่างย้ายไปถังขยะของเครื่อง เปลี่ยนใจแล้วหยิบกลับมาได้',
         'git ที่อยู่ในถังขยะจะชื่อ `shop.git` วางกลับใน folder แล้วตั้งชื่อว่า `.git` ก็ใช้ต่อได้',
       ],
@@ -537,6 +548,15 @@ export const help: Record<Language, Topic[]> = {
         'กด Ctrl หรือ Cmd ค้างแล้วคลิกเพื่อเลือกหลายไฟล์ ถ้ากด Shift จะได้ทั้งช่วง จากนั้นจะมีถาดเล็กๆ ขึ้นมาให้ stage, ทิ้ง หรือ stash เฉพาะที่เลือก และคลิกขวาเพื่อใส่ไฟล์, folder หรือไฟล์นามสกุลนั้นใน `.gitignore` ได้ด้วย',
         'จุดสามจุดเหนือไฟล์ใช้เปลี่ยนเป็นแบบซ้ายขวา หรือซ่อนที่ต่างแค่ช่องว่าง',
         'ถ้ามีคนเขียนด้วยกัน กดปุ่มรูปคนข้างปุ่ม Commit เพื่อใส่ชื่อเขา แล้ว git host จะแสดงทั้งสองคน ถ้า repo มี commit template ข้อความก็จะเริ่มจากอันนั้น',
+      ],
+    },
+    {
+      id: 'ignore',
+      name: 'อะไรไม่เข้า git บ้าง',
+      text: [
+        'รหัสผ่านกับของที่ build ใหม่ได้ไม่ควรอยู่ใน git กดอื่นๆ ด้านบนของ repo แล้วเลือก “อะไรไม่เข้า git บ้าง” กดอันที่ไม่อยากให้เข้า แล้วไฟของมันจะติด',
+        'ข้างล่างคือบรรทัดของ `.gitignore` กดไฟแล้วบรรทัดจะเขียนให้เอง หรือจะเขียนเองก็ได้ เช่น `*.log` คือทุกไฟล์ที่ลงท้ายแบบนั้น ไฟจะบอกทันทีว่า git เข้าใจว่าอย่างไร และจะยังไม่บันทึกจนกว่าจะกดบันทึก',
+        'ถ้า git มีไฟล์นั้นอยู่แล้ว เขียนบรรทัดไว้อย่างเดียวจะไม่มีผล หน้าต่างจะบอก และเอาออกจาก git ให้ได้ด้วย ไฟล์ยังอยู่ในเครื่องนี้ แต่ของคนอื่นจะหายตอน pull ถ้าเปลี่ยนใจ กดเลิกทำแล้วกลับมาครบ',
       ],
     },
     {
@@ -729,7 +749,7 @@ export const help: Record<Language, Topic[]> = {
       text: [
         'Git เชื่อชื่อกับอีเมลที่อยู่ใน commit เสมอ ใครจะใส่ชื่อคุณก็ได้ แต่ลายเซ็นทำจาก key ของคุณ คนอื่นเลยทำแทนไม่ได้ และ git host บอกได้ว่า commit นี้เป็นของคุณจริง',
         'Key ที่ใช้ push อย่างเดียวยังไม่พอ มันเหมือนบัตรเปิดประตูเข้า repo แต่ไม่ได้บอกว่า commit ที่ถือเข้าไปเป็นของใคร ส่วนลายเซ็นอยู่บน commit ทุกอัน เหมือนเซ็นชื่อท้ายเอกสาร',
-        'วิธีเปิด: กดที่ account แล้วกดลายเซ็น จากนั้นเปิดสวิตช์ git จะเซ็น commit ใหม่ทุกอันของ account นั้นด้วย SSH key เดิม ไม่ว่าจะ commit จาก terminal หรือ editor ไหน ถ้าใช้ GitHub ต้องเพิ่ม key เดิมอีกครั้งเป็น Signing Key ถึง gh จะเคยเพิ่มให้แล้วก็ตาม ส่วน GitLab กับ Bitbucket ใช้ key ที่มีอยู่ได้เลย และใน Codeberg กับ Gitea ให้กด Verify ข้าง key หนึ่งครั้ง',
+        'วิธีเปิด: กดที่ account แล้วกดลายเซ็น จากนั้นเปิดสวิตช์ git จะเซ็น commit ใหม่ทุกอันของ account นั้นด้วย SSH key เดิม ไม่ว่าจะ commit จาก terminal หรือ editor ไหน ถ้าใช้ GitHub ต้องเพิ่ม key เดิมอีกครั้ง โดยเลือก Key type เป็น Signing Key ถึง gh จะเคยเพิ่มให้แล้วก็ตาม ส่วน GitLab กับ Bitbucket ใช้ key ที่มีอยู่ได้เลย และใน Codeberg กับ Gitea ให้กด Verify ข้าง key หนึ่งครั้ง',
         'ถ้ามี GPG key อยู่แล้ว เลือก GPG ในหน้าต่างนั้นได้ PushAs จะหยิบ key ที่มีอีเมลของ account ให้ และพาไปเพิ่มใน host ถ้า key มี passphrase GnuPG จะถามในหน้าต่างของมันเอง',
         'ไม่เปิดก็ได้ commit กับ push ทำได้เหมือนเดิม ยกเว้น repo ที่บังคับให้เซ็น ใน History ดูได้ว่า commit ไหนเซ็นด้วย key ของใคร และจะเตือนถ้าเป็น key ของ account อื่น ส่วน commit เก่าจะเหมือนเดิม',
       ],

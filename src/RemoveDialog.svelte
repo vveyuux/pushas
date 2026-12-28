@@ -30,7 +30,7 @@
   api.losing(path).then((all) => (losing = all), (e) => (error = answer(String(e))))
 
   const ways = $derived<ComponentProps<typeof Ways<How>>['ways']>([
-    { value: 'list', bad: true, title: t('Only take it off the list'), text: own ? t('Its files and git stay. It stops using {label}.', { label: account!.label }) : t('Its files and git stay as they are.') },
+    { value: 'list', bad: true, title: t('Only take it off the list'), text: own ? t('Its files and git stay. It stops using {label}, and gets it back when you add it again.', { label: account!.label }) : t('Its files and git stay as they are.') },
     {
       value: 'git',
       bad: true,

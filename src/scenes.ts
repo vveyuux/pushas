@@ -366,6 +366,43 @@ const changed: Scene = {
   },
 }
 
+/** Two of four get a light and stay out, and the others go into git. */
+const ignored: Scene = {
+  lasts: 4.4,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 460)
+    const [left, card, y] = [(w - wide) / 2, Math.min(210, wide * 0.5), h / 2]
+    const end = left + wide - 40
+    ring(pen, end, y)
+    write(pen, 'Git', end, y + 40, { size: 13, weight: 500, color: QUIET, align: 'center' })
+    pen.strokeStyle = OFF
+    for (let x = left + card + 22; x < end - 34; x += 14) unlit(pen, x, y)
+    for (const [n, name] of ['.env', 'index.html', 'node_modules', 'menu.md'].entries()) {
+      const stays = n % 2 === 0
+      const row = y - 66 + n * 44
+      const at = 0.7 + n * 0.35
+      const press = stays ? part(time, at, 0.12) - part(time, at + 0.16, 0.2) : 0
+      const over = stays ? 0 : glide(time, 2 + n * 0.12, 0.7)
+      const size = card * (1 - over * 0.72) * (1 - press * 0.03)
+      const [x, top] = [left + (end - left - 28) * over, row + (y - row) * over - Math.sin(over * Math.PI) * 26]
+      const gone = stays ? 0 : part(time, 2.5 + n * 0.12, 0.2)
+      paper(pen, name, x + 24 * (1 - over), top - 16, size - 24 * (1 - over), '#38383d', 1 - gone)
+      if (stays) {
+        const lit = flip(time, at, NONE, ORANGE)
+        const glow = out(time, at + 0.2)
+        pen.globalAlpha = glow * 0.35
+        const halo = pen.createRadialGradient(x + 8, row, 2, x + 8, row, 17)
+        halo.addColorStop(0, ORANGE)
+        halo.addColorStop(1, 'transparent')
+        pen.fillStyle = halo
+        pen.fillRect(x - 10, row - 18, 36, 36)
+        dot(pen, x + 8, row - lit.hop * 3, 6 * lit.size, lit.color)
+      } else dot(pen, x + 8, row, 6, NONE, 1 - part(time, 2 + n * 0.12, 0.2))
+    }
+    if (time > 2.95) dot(pen, end, y - fall(time, 2.95, 50), 13, first.color, part(time, 2.95, 0.12))
+  },
+}
+
 /** You leave main for another branch, make a commit there, and bring it back. */
 const branched: Scene = {
   lasts: 4.6,
@@ -1665,4 +1702,4 @@ const some: Scene = {
   },
 }
 
-export const scenes: Record<string, Scene> = { tour, merge, into, files, big, part: some, start, begin, clone, join, hosts: places, changes: changed, branch: branched, stash: stashed, clash: clashed, push, auto, agents, submodules, remove, orange, fix, graph, email, sign, lost, trouble, gh, look, storage, update, data, pieces, force, tidy, reset, blame, hunt, places: found, trees, patch, keys, shim, move }
+export const scenes: Record<string, Scene> = { tour, merge, into, files, big, part: some, start, begin, clone, join, hosts: places, changes: changed, ignore: ignored, branch: branched, stash: stashed, clash: clashed, push, auto, agents, submodules, remove, orange, fix, graph, email, sign, lost, trouble, gh, look, storage, update, data, pieces, force, tidy, reset, blame, hunt, places: found, trees, patch, keys, shim, move }

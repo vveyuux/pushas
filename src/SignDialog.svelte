@@ -52,10 +52,11 @@
   let seal = $state<'none' | 'raw' | 'set'>(account.sign ? 'set' : 'none')
   let tilted = $state(false)
   let error = $state('')
-  let trouble = $state<'missing' | 'away' | ''>('')
+  let nokey = $state(false) // GPG was chosen, but there is none on this computer. It still signs with the key it had
+  let trouble = $state<'missing' | 'pushes' | 'away' | ''>('')
   let step = $state<'copy' | 'check' | 'busy'>('copy')
   let waiting = $state(false) // GnuPG takes long, so it asks for a passphrase
-  const view = $derived(waiting ? 'wait' : error ? 'error' : !on ? 'off' : trusted ? 'done' : 'host')
+  const view = $derived(waiting ? 'wait' : nokey ? 'nokey' : error ? 'error' : !on ? 'off' : trusted ? 'done' : 'host')
 
   const asks = $derived(
     needs === 'gpg'
@@ -71,6 +72,7 @@
           copy: t('One thing left: {host} has to know this key as a Signing Key too. That is a second time, even when you push with it already.', { host }),
           check: t('On {host}, choose Signing Key as the Key type, paste the key and press Add SSH key. Then come back here.', { host }),
           missing: t("{host} doesn't have this key as a Signing Key yet. Choose that Key type when you add it, then check again.", { host }),
+          pushes: t("{host} has this key only as an Authentication Key, the kind for pushing. Add the same key once more, with Signing Key as the Key type.", { host }),
           away: answer(`Can't reach ${host}. Check your connection, then try again.`),
         },
   )
@@ -133,10 +135,11 @@
       looking = false
       next = (keys.find((key) => key.id === account.gpg) ?? keys.find(fits) ?? keys[0])?.id ?? ''
       if (!next) {
-        error = t("There is no GPG key that can sign on this computer. Make one with GnuPG or bring yours over, then choose GPG again. You can do without: the SSH key signs just as well.")
+        nokey = true
         return play.fail()
       }
     }
+    nokey = false
     use(next)
   }
 
@@ -154,6 +157,7 @@
     const mine = ++run
     const key = gpg
     on = next
+    nokey = false
     error = trouble = ''
     step = 'copy'
     const tried = queue.then(() => api.setSign(account.id, next, key)).then(() => '', (e) => String(e))
@@ -191,18 +195,22 @@
     onopen((gpg && gpgPage(account.host, account.runs)) || keyPage(account.host, account.runs))
   }
 
-  /** GitHub tells anyone which signing keys someone has, so this needs no login. */
+  const theirs = async (kind: string) => {
+    const reply = await fetch(`https://api.github.com/users/${encodeURIComponent(account.username!)}/${kind}?per_page=100`, { cache: 'no-store' })
+    if (!reply.ok) throw reply.status
+    const keys = (await reply.json()) as { key?: string; key_id?: string }[]
+    return !!body && keys.some((k) => (gpg ? k.key_id && gpg.endsWith(k.key_id) : k.key?.startsWith(body)))
+  }
+
+  /** GitHub tells anyone which keys someone has, so this needs no login. */
   async function check() {
     play.tap()
     if (way !== 'twice' || !account.username) return trust()
     step = 'busy'
     trouble = ''
     try {
-      const reply = await fetch(`https://api.github.com/users/${encodeURIComponent(account.username)}/${gpg ? 'gpg_keys' : 'ssh_signing_keys'}?per_page=100`, { cache: 'no-store' })
-      if (!reply.ok) throw reply.status
-      const theirs = (await reply.json()) as { key?: string; key_id?: string }[]
-      if (body && theirs.some((k) => (gpg ? k.key_id && gpg.endsWith(k.key_id) : k.key?.startsWith(body)))) return trust()
-      trouble = 'missing'
+      if (await theirs(gpg ? 'gpg_keys' : 'ssh_signing_keys')) return trust()
+      trouble = !gpg && (await theirs('keys').catch(() => false)) ? 'pushes' : 'missing'
     } catch {
       trouble = 'away'
     }
@@ -264,7 +272,7 @@
         </Picker>
       {:else}<small class="which"><span title={gpg}>{used ? name(used) : gpg.slice(-16)}</span></small>{/if}
     </span>
-    <Segments label={t('Signs with')} options={[{ name: 'SSH', value: 'ssh' }, { name: 'GPG', value: 'gpg' }]} value={looking || gpg ? 'gpg' : 'ssh'} onpick={choose} />
+    <Segments label={t('Signs with')} options={[{ name: 'SSH', value: 'ssh' }, { name: 'GPG', value: 'gpg' }]} value={looking || gpg || nokey ? 'gpg' : 'ssh'} onpick={choose} />
   </div>
 
   <!-- Every message has its place from the start, so the window keeps its size. -->
@@ -297,7 +305,17 @@
       <p>{t('Commits you made before stay as they are.')}</p>
     </div>
     <div class={{ on: view === 'wait' }} inert={view !== 'wait'}><p>{t('GnuPG asks for the passphrase of this key in a window of its own.')}</p></div>
-    <div class={{ on: view === 'error' }} inert={view !== 'error'}><p class="warn">{error}</p></div>
+    <div class={{ on: view === 'nokey' }} inert={view !== 'nokey'}>
+      <p class="warn">{t('There is no GPG key that can sign on this computer. Make one with GnuPG or bring yours over. You can do without: the SSH key signs just as well.')}</p>
+      <div class="keys">
+        <button class="button main" onclick={() => (play.tap(), choose('ssh'))}>{t('Use the SSH key')}</button>
+        <button class="button" disabled={looking} onclick={() => (play.tap(), choose('gpg'))}>{t('Look again')}</button>
+      </div>
+    </div>
+    <div class={{ on: view === 'error' }} inert={view !== 'error'}>
+      <p class="warn">{error}</p>
+      <div class="keys"><button class="button" onclick={() => (play.tap(), (error = ''))}>{t('Close')}</button></div>
+    </div>
   </div>
   <Above />
 </dialog>

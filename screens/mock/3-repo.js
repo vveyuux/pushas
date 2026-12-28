@@ -621,6 +621,19 @@
       return
     }
     if (c === 'clash') return structuredClone(W.clash)
+    if (c === 'rules') return { text: W.rules ?? null, usual: '# Can be installed or built again\nnode_modules/\n' }
+    if (c === 'try_rules') {
+      await z(60)
+      const lines = a.text.split('\n').filter((l) => l && !l.startsWith('#'))
+      const hit = (p, l) => {
+        const [is, line] = [p.replace(/\/$/, ''), l.replace(/^!/, '').replace(/^\/|\/$/g, '').replace(/\\/g, '')]
+        return line.startsWith('*') ? is.endsWith(line.slice(1)) : is === line
+      }
+      const kept = (p) => lines.reduce((now, l) => (hit(p, l) ? !l.startsWith('!') : now), false)
+      const few = (list) => ({ list, count: list.length })
+      const all = W.loose ?? ['.env', 'build/', 'node_modules/', 'notes [old].txt', 'report.log']
+      return { out: few(all.filter(kept)), loose: few(all.filter((p) => !kept(p))), known: (W.inGit ?? ['logs/kept.log']).filter(kept) }
+    }
     if (c === 'act') {
       W.acts.push(a.act)
       await z(60)

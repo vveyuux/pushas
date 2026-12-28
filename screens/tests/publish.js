@@ -1,0 +1,46 @@
+// The first push goes to the host of the account, and that can be another one than GitHub.
+F.first = { ...F.fresh }
+F.accounts = (l) => (l.some((a) => a.id === 'lab') ? l : [...l, { ...l[0], id: 'lab', label: 'Lab', host: 'gitlab.com', username: 'ann-lab', color: '#fc6d26' }])
+await back(900)
+F.pick = C + 'tea-house'
+F.project = [F.pick]
+await dock(0)
+await acc('Work')
+await send(1000)
+await send(800)
+const link = () => D().querySelector('input.field').value,
+  head = () => D().querySelector('h2').innerText
+ok('to GitHub', link() === 'github.com/ann-acme/tea-house' && /GitHub/.test(head()), [link(), head()])
+const sign = () => D().querySelector('.sign path')?.getAttribute('d'),
+  hub = sign()
+ok('says where it goes', /GitHub/.test(D().querySelector('.row .text span').innerText), D().innerText)
+D().querySelector('button .tag').closest('button').click()
+await z(350)
+ok('and where each account is', vis($$('[role=option]')).some((e) => /Lab/.test(e.innerText) && /GitLab/.test(e.innerText)), vis($$('[role=option]')).map((e) => e.innerText))
+D().querySelector('button .tag').closest('button').click()
+await z(350)
+fits('push')
+await acc('Lab')
+await z(500)
+ok('with its sign and its name on the button', sign() !== hub && [...D().querySelectorAll('.row .button')].some((b) => /GitLab/.test(b.innerText)) && /GitLab/.test(D().querySelector('.row .text span').innerText))
+ok('to GitLab', link() === 'gitlab.com/ann-lab/tea-house' && /GitLab/.test(head()) && last('assign')?.account === 'lab' && last('assign').paths[0] === F.pick, [link(), head(), last('assign')])
+await acc(__th?.['No account'] ?? 'No account')
+await z(400)
+ok('needs an account', main().disabled && last('assign').account === null)
+await acc('Lab')
+await z(400)
+D().querySelector('.row .more').click()
+await z(700)
+ok('another host gets an account', D().querySelector('#account-title, h2') && !D().querySelector('.number'), D().innerText.slice(0, 200))
+await close()
+ok('and back', !!D().querySelector('.number'))
+await press([...D().querySelectorAll('.row .button')].find((b) => b.innerText === (__th?.['Choose what stays out'] ?? 'Choose what stays out')), 700)
+const area = () => D().querySelector('textarea')
+ok('the usual lines are in there already', /node_modules/.test(area().value) && !D().querySelector('footer .main').disabled, area().value)
+fit('what stays out')
+F.first.left = ['.env']
+await press(D().querySelector('footer .main'), 900)
+ok('saves them, and shows what is left out now', acted().act === 'rules' && !area() && D().querySelectorAll('.text li').length === 1, [acted(), D().innerText])
+await send(1300)
+ok('pushes there', last('publish').link === 'gitlab.com/ann-lab/tea-house' && last('publish').commit === true, last('publish'))
+await close()

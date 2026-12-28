@@ -1,5 +1,6 @@
 <script lang="ts" module>
-  export type Paper = { name: string; fill: string }
+  /** Without a fill it is foil. `logo` is that of its host. */
+  export type Paper = { name: string; fill?: string; logo?: string }
 
   /** Papers in shades of one color, dark enough for white text. */
   export const shades = (names: string[], color: string): Paper[] =>
@@ -11,6 +12,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import Foil from './Foil.svelte'
   import Letter from './Letter.svelte'
 
   // The content sits on the front and sets the height, unless the parent has one.
@@ -27,9 +29,11 @@
 <span class={['holder', { open }]}>
   <span class="back"></span>
   {#each papers.slice(0, 3) as paper, depth (depth)}
-    <span class="paper d{depth}" style:background={paper.fill}>
-      <Letter label={paper.name} color="#fff" size={30} />
+    <span class={['paper', `d${depth}`, { shiny: !paper.fill }]} style:background={paper.fill}>
+      {#if !paper.fill}<Foil turn={depth * 2} />{/if}
+      <Letter label={paper.name} color={paper.fill ? '#fff' : '#3d3765'} size={30} />
       <span class="name">{paper.name}</span>
+      {#if paper.logo}<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d={paper.logo} /></svg>{/if}
     </span>
   {/each}
   <svg class="shade" aria-hidden="true"><path d={shape} /></svg>
@@ -62,10 +66,22 @@
     border-radius: 16px;
     background: var(--back, light-dark(#e4e4e8, #3a3a40)) var(--sheen);
     box-shadow: var(--key), 0 16px 26px -10px var(--dusk);
+    transition: box-shadow 200ms ease;
+  }
+
+  .shiny {
+    --unlit: rgb(38 34 74 / 0.13) !important;
+    color: #26223f !important;
+  }
+
+  .paper > :global(svg),
+  .name {
+    position: relative;
   }
 
   .paper {
     --unlit: rgb(255 255 255 / 0.2);
+    color: #fff;
     display: flex;
     gap: 9px;
     inset: 6px 15px auto;
@@ -77,7 +93,6 @@
     /* No outline: the shades tell the papers apart, and they fade out behind the front. */
     -webkit-mask-image: linear-gradient(#000 45%, transparent 92%);
     mask-image: linear-gradient(#000 45%, transparent 92%);
-    color: #fff;
     transition: transform 280ms var(--ease-out);
   }
 
@@ -117,6 +132,15 @@
     height: 100%;
     overflow: visible;
     fill: none;
+  }
+
+  .logo {
+    flex-shrink: 0;
+    width: 15px;
+    height: 15px;
+    margin: 1px 1px 0 auto;
+    fill: currentColor;
+    opacity: 0.8;
   }
 
   /* The light on the edge of the plastic, half of it is cut off. */

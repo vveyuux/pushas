@@ -62,6 +62,7 @@
     onblame,
     onstash,
     onpatch,
+    onrules,
     onshow,
     onopen,
   }: {
@@ -94,6 +95,8 @@
     onstash: (files: string[]) => void
     /** Saves what changed in them as a file. */
     onpatch: (files: string[]) => void
+    /** To the lines of .gitignore. */
+    onrules: () => void
     /** A commit in the history. */
     onshow: (id: string) => void
     onopen: (url: string) => void
@@ -318,6 +321,7 @@
         ...(above ? [out({ folder: above }, `${above}/`)] : []),
         ...(ends && !one.repo ? [out({ kind: ends }, `*.${ends}`)] : []),
       ]),
+      ...(section === 'clash' || one.kind === 'D' ? [] : [{ icon: 'ignore' as const, label: t('What stays out of git…'), run: onrules }]),
     ]
   }
   const stash = (section: Section, items: Item[]) => onstash(paths(section, items.filter((i) => !i.repo)))

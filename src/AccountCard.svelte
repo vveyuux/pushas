@@ -8,11 +8,13 @@
   import { repoCount, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
   import Seal from './Seal.svelte'
+  import Stroke from './Stroke.svelte'
 
   let {
     account,
     names,
     n,
+    movable,
     selected,
     checking,
     lost,
@@ -29,6 +31,8 @@
     account: Account
     names: string[] // of its repos
     n: number
+    /** There are others to change places with. */
+    movable: boolean
     selected: boolean
     checking: boolean
     lost: boolean // its key isn't where it was
@@ -77,7 +81,7 @@
 
 <article bind:this={card} class={{ selected }} style:--color={account.color} style:--n={n}>
   <Folder papers={names.length ? shades(names, account.color) : [{ name: t('No repos yet'), fill: 'light-dark(#8b8b93, #55555c)' }]} open={selected}>
-    {#if names.length}<span class="tab">{repoCount(names.length)}</span>{/if}
+    {#if names.length || movable}<span class="tab">{#if names.length}{repoCount(names.length)}{/if}{#if movable}<span class="grip" title={t('Drag to change the order')}><Stroke name="grip" size={15} /></span>{/if}</span>{/if}
     <div class="top">
       <button class="pick" aria-pressed={selected} onclick={onselect}>
         <Letter label={account.label} color={account.color} size={42} />
@@ -170,6 +174,25 @@
     color: var(--quiet);
     font-size: 12.5px;
     font-weight: 500;
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    height: 19px;
+  }
+
+  .grip {
+    display: flex;
+    cursor: grab;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+
+  .grip :global(path) {
+    stroke-width: 2.4;
+  }
+
+  article:is(:hover, :focus-within) .grip {
+    opacity: 0.75;
   }
 
   .top {

@@ -12,7 +12,12 @@
   let { onclose }: { onclose: () => void } = $props()
 
   const now = $derived(records.find((r) => r.id === music.track)!)
-  setTimeout(prepare, 300) // once the window is there
+  // Once the window is there, and it stays ready for as long as that is open.
+  $effect(() => {
+    const first = setTimeout(prepare, 300)
+    const again = setInterval(prepare, 30_000)
+    return () => (clearTimeout(first), clearInterval(again))
+  })
 
   let at = $state(place()) // seconds into the song
   let cue = $state<number>() // where a hand is winding it to
@@ -131,7 +136,7 @@
           <svg class={{ on: music.on }} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M6 3.5v13L16.5 10z" /><path d="M5 4h3.6v12H5zM11.4 4H15v12h-3.6z" /></svg>
         </button>
         <button class="button round" aria-label={t('Next record')} title={t('Next record')} onclick={() => skip(1)}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3v10l7.5-5zM11.2 3H13v10h-1.8z" /></svg></button>
-        {@render order(music.order !== 'shuffle', music.order === 'one' ? t('Repeat this record') : t('Repeat all records'), `M2 7.5v-1A2.5 2.5 0 0 1 4.5 4H13M11 2l2 2-2 2M14 8.5v1a2.5 2.5 0 0 1-2.5 2.5H3M5 10l-2 2 2 2${music.order === 'one' ? 'M7.2 7.2l1-.7v3' : ''}`, music.order === 'on' ? 'one' : 'on')}
+        {@render order(music.order === 'one', t('Repeat this record'), `M2 7.5v-1A2.5 2.5 0 0 1 4.5 4H13M11 2l2 2-2 2M14 8.5v1a2.5 2.5 0 0 1-2.5 2.5H3M5 10l-2 2 2 2${music.order === 'one' ? 'M7.2 7.2l1-.7v3' : ''}`, music.order === 'one' ? 'on' : 'one')}
       </div>
     </div>
   </div>

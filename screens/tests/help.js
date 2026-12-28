@@ -13,7 +13,7 @@ const drawn = () => {
 }
 await open()
 const count = topics().length
-ok('all topics', count === 44, count)
+ok('all topics', count === 45, count)
 for (let i = 0; i < count; i++) {
   topics()[i].click()
   await z(600)
