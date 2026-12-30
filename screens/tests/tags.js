@@ -112,12 +112,17 @@ const point = (e, kind, [x, y]) => e.dispatchEvent(new PointerEvent(kind, { bubb
   carry = async (e, to, ms = 700, see = () => 0) => {
     const from = middle(e)
     point(e, 'pointerdown', from)
-    const seen = await film(async () => {
-      for (let i = 1; i <= 14; i++) {
-        point(document.body, 'pointermove', from.map((v, n) => v + ((to[n] - v) * i) / 14))
-        await new Promise(requestAnimationFrame)
-      }
+    let there
+    const seen = await film(() => {
+      there = (async () => {
+        for (let i = 1; i <= 14; i++) {
+          point(document.body, 'pointermove', from.map((v, n) => v + ((to[n] - v) * i) / 14))
+          await new Promise(requestAnimationFrame)
+        }
+      })()
     }, 420, see)
+    await there // a busy computer takes longer
+    await z(40)
     ok('one is in the hand', $$('.carried').length === 1 && $('.carried .sticker').getBoundingClientRect().width > 10)
     if (ms) point(document.body, 'pointerup', to), await z(ms)
     return seen

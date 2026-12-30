@@ -110,6 +110,8 @@ addEventListener('keydown', (e) => {
 export function leave(node: HTMLElement) {
   if (node.contains(document.activeElement)) (document.activeElement as HTMLElement).blur() // not `inert`, for which it would be drawn again
   node.dataset.leaving = '' // fades the backdrop, which a transition can't reach
+  // Asked for again on its way out, it stays: Svelte takes `inert` off then, and tells nobody.
+  new MutationObserver((_, watch) => node.inert || (delete node.dataset.leaving, watch.disconnect())).observe(node, { attributeFilter: ['inert'] })
   const shrink = prefersReducedMotion.current ? 0 : 0.05
   return { duration: 200, easing: quadInOut, css: (t: number) => `opacity: ${t}; transform: scale(${1 - shrink + shrink * t})` }
 }

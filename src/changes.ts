@@ -18,6 +18,7 @@ export const changes: Version[] = [
     ],
     better: [
       { en: 'With hundreds of repos, the list, its layouts, the accounts beside it and the filter answer several times as fast.', th: 'ถ้ามี repo เป็นร้อย รายการ การสลับมุมมอง การกด account และช่องค้นหา เร็วขึ้นหลายเท่า' },
+      { en: 'When you choose a tag or an account, or type in the filter, the repos glide to their new places. Those that go fade where they were.', th: 'ตอนเลือก tag เลือก account หรือพิมพ์ค้นหา repo จะเลื่อนไปที่ใหม่อย่างนุ่มนวล ตัวที่ไม่ตรงจางหายตรงที่มันอยู่' },
       { en: 'Every window comes up sooner after you press, and shuts without a stutter.', th: 'ทุกหน้าต่างขึ้นไวกว่าเดิมหลังกด และปิดได้ไม่สะดุด' },
       { en: 'Messages in the corner come up from below and stay solid on the way. When one follows another, the same plate changes its words and its size.', th: 'ข้อความที่มุมจอเลื่อนขึ้นมาจากข้างล่างแบบไม่โปร่งไม่แวบ และเมื่อมีข้อความใหม่ต่อกัน แผ่นเดิมจะเปลี่ยนคำและขนาดให้เลย' },
     ],

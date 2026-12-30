@@ -30,7 +30,7 @@
   import Guide from './Guide.svelte'
   import HelpDialog from './HelpDialog.svelte'
   import { letter } from './keys'
-  import { room, smooth } from './leave'
+  import { hold, room, smooth } from './leave'
   import LostDialog from './LostDialog.svelte'
   import RemoveDialog from './RemoveDialog.svelte'
   import RepoPage from './RepoPage.svelte'
@@ -60,6 +60,7 @@
   import Title from './Title.svelte'
   import Toast from './Toast.svelte'
   import { foil } from './foil'
+  import { flow, GLIDE, places } from './flow'
   import { sorter } from './sorter.svelte'
   import { sortCommits, strangers, tally } from './activity'
   import { changes } from './changes'
@@ -208,15 +209,45 @@
     turn()
   }
 
-  /** The list changes in one go. Rows that come back would play how they came in when the app opened, and lines in them would slide. */
+  /** Another choice of repos begins at the top. */
+  let upward = false
   async function turn() {
-    // Rows that come back would all arrive once more, only to be finished below. With hundreds of them you feel that.
-    list?.querySelectorAll<HTMLElement>('.item, .item .label').forEach((e) => (e.style.animation = 'none'))
+    upward = true
     await tick()
-    for (const motion of list?.getAnimations({ subtree: true }) ?? []) if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish()
-    if (list) scroller().scrollTop = 0
-    if (!prefersReducedMotion.current) list?.firstElementChild?.animate({ opacity: [0, 1] }, { duration: 140, easing: 'ease-out' })
+    if (upward && list) scroller().scrollTop = 0
+    upward = false
   }
+  /** Which rows there are, and in what order. When that changes they glide, whatever changed it. */
+  const lined = $derived([layout, ...listed.filter((r) => shown.includes(r)).map((r) => r.path)].join('\n'))
+  let was: ReturnType<typeof places> | undefined
+  let laid = '' // the layout they were in
+  let tall = 0
+  $effect.pre(() => {
+    void lined
+    untrack(() => {
+      const rows = list?.firstElementChild as HTMLElement | undefined
+      was = laid && rows ? places(rows) : undefined
+      tall = list?.offsetHeight ?? 0
+      // Rows that come back would play how they came in when the app opened, and lines in them would slide.
+      if (was) rows!.querySelectorAll<HTMLElement>('.item, .item .label').forEach((e) => (e.style.animation = 'none'))
+    })
+  })
+  $effect(() => {
+    void lined
+    untrack(() => {
+      const before = laid
+      if (shown.length) laid = layout
+      if (!was || !list) return
+      for (const motion of list.getAnimations({ subtree: true })) if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish()
+      if (upward) scroller().scrollTop = 0
+      upward = false
+      if (prefersReducedMotion.current) return
+      flow(list.firstElementChild as HTMLElement, scroller().getBoundingClientRect(), before === layout ? was : new Map())
+      // In a narrow window it is as tall as its rows.
+      if (tall !== list.offsetHeight) list.animate({ height: [`${tall}px`, `${list.offsetHeight}px`] }, { duration: 300, easing: GLIDE })
+      hold(list)
+    })
+  })
 
   const shownAccount = $derived(accounts.find((a) => a.id === view))
   const title = $derived(view === 'none' ? t('No account') : view === 'wrong' ? t('Wrong account') : (shownAccount?.label ?? t('Repos')))
@@ -1624,7 +1655,7 @@
           type="search"
           placeholder={t('Filter repos')}
           aria-label={t('Filter repos')}
-          bind:value={filter}
+          bind:value={() => filter, (words) => ((filter = words), turn())}
           bind:this={filterBox}
         />
       </header>
@@ -2238,6 +2269,7 @@
   }
 
   .list {
+    position: relative;
     container-type: inline-size;
     flex: 1;
     min-width: 0;
@@ -2346,6 +2378,7 @@
 
   /* Every length in here is a whole number of pixels, and icons sit on even ones. Between two pixels, WebKit moves things when it draws them again. */
   ul {
+    position: relative;
     --columns: 1;
     --gap: 12px;
     display: grid;
@@ -2378,6 +2411,19 @@
   ul[hidden],
   .item[hidden] {
     display: none;
+  }
+
+  /* It fades where it was, see flow.ts. */
+  ul[hidden]:global([data-goes]),
+  .item[hidden]:global([data-goes]) {
+    display: grid;
+    position: absolute;
+    pointer-events: none;
+  }
+
+  ul[hidden]:global([data-goes]) {
+    right: 0;
+    left: 0;
   }
 
   :is(.as-rows, .as-owners) .item {
