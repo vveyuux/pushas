@@ -38,7 +38,7 @@
   }
 
   /* So small that the dots have to touch to be bright. */
-  .words :global(circle) {
-    r: 5px;
+  .words :global(.bulbs) {
+    stroke-width: 10px;
   }
 </style>

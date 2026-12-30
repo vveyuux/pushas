@@ -189,7 +189,7 @@
   @keyframes come {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(-8px); /* from above: below the last one it would be longer than the box, and a bar would blink */
     }
   }
 

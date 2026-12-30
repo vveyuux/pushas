@@ -40,7 +40,7 @@ for (const r of [...D().querySelectorAll('.list .row')].slice(0, 6)) {
   const q = r.getBoundingClientRect()
   r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 60, clientY: q.top + 9 }))
   await z(400)
-  found = [...$$('[popover]:popover-open [role=option]')].find((e) => e.innerText.trim() === say('Put what is staged in it'))
+  found = [...$$('[popover]:not(dialog):popover-open [role=option]')].find((e) => e.innerText.trim() === say('Put what is staged in it'))
   if (found) break
   await hold({ key: 'Escape' }, 300)
 }

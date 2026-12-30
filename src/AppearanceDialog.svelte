@@ -40,7 +40,8 @@
 </script>
 
 <dialog
-  {@attach (node) => (show(node), node.querySelector<HTMLElement>('[popover]')?.showPopover?.())}
+  {@attach show}
+  {@attach (node) => void node.querySelector<HTMLElement>('[popover]')?.showPopover()}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}

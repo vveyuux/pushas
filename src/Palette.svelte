@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { Choice } from './Menu.svelte'
   /** Something to do or go to. `kind` says what it is, and a repo has a letter in the color of its account. */
-  export type Way = Choice & { kind: string; color?: string }
+  export type Way = Choice & { kind: string; color?: string; /** Other words that find it. */ also?: string }
 </script>
 
 <script lang="ts">
@@ -36,7 +36,7 @@
 
   // It stays as it was while it is open: what a repo has is read again and again, and a row would move away under your finger.
   // svelte-ignore state_referenced_locally
-  const all = ways.map((way) => ({ ...way, also: `${english(way.label)} ${way.kind === 'PushAs' ? '' : `${way.kind} ${english(way.kind)}`}` })) // or a push finds all of PushAs
+  const all = ways.map((way) => ({ ...way, also: `${way.also ?? ''} ${english(way.label)} ${way.kind === 'PushAs' ? '' : `${way.kind} ${english(way.kind)}`}` })) // or a push finds all of PushAs
   const found = $derived([...find(all, words).slice(0, MOST), ...(rest ? [{ ...rest, run: () => rest.run(words.trim()) }] : [])])
 
   function move(to: number) {

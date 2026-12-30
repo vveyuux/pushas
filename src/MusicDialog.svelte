@@ -98,7 +98,8 @@
 {/snippet}
 
 <dialog
-  {@attach (node) => (show(node), node.querySelector<HTMLElement>('.go')!.focus())}
+  {@attach show}
+  {@attach (node) => node.querySelector<HTMLElement>('.go')!.focus()}
   out:leave|global
   {onclose}
   oncancel={(e) => (e.preventDefault(), onclose())}

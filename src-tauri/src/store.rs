@@ -154,6 +154,12 @@ struct Saved {
     /// The account a repo had when it was taken off the list, and when its .git was made: another repo at that path is a stranger.
     #[serde(default)]
     left: BTreeMap<String, (String, Option<u64>)>,
+    /// Your own tags on a repo, by path. They stay when it is taken off the list, for when it comes back.
+    #[serde(default)]
+    tags: BTreeMap<String, Vec<String>>,
+    /// The color of each tag, by its name.
+    #[serde(default)]
+    tag_colors: BTreeMap<String, String>,
     /// Git refuses commits in repos without an account.
     #[serde(default)]
     guard: bool,
@@ -190,6 +196,9 @@ impl Saved {
         self.repos.retain(|p| p != from && p != to);
         self.repos.push(to.into());
         self.hidden.remove(to);
+        if let Some(tags) = self.tags.remove(from) {
+            self.tags.insert(to.into(), tags);
+        }
         // Worktrees and their repo know each other by path.
         let _ = git(Some(to), &["worktree", "repair"]);
     }
@@ -232,6 +241,8 @@ pub struct Repo {
     pub signer: Option<String>,
     /// Submodules that aren't in the list, so nothing sets their account.
     inside: Vec<String>,
+    /// Your own, to find it by. Git knows nothing of them.
+    tags: Vec<String>,
 }
 
 /// Bytes on disk. `git` and `rebuildable` are parts of `total`.
@@ -285,6 +296,7 @@ pub struct Snapshot {
     folders: BTreeMap<String, String>,
     guard: bool,
     others: BTreeMap<String, bool>,
+    tag_colors: BTreeMap<String, String>,
     pub repos: Vec<Repo>,
     /// What was moved, renamed or deleted, or is on a drive that isn't connected.
     gone: Vec<Gone>,
@@ -357,6 +369,7 @@ impl Store {
         let mut repos = in_parallel(if gitless { &[] } else { &saved.repos }, |path| {
             let mut repo = self.inspect(path, &saved.accounts);
             repo.folder = saved.folder_account(path).cloned();
+            repo.tags = saved.tags.get(path).cloned().unwrap_or_default();
             repo.inside = submodules(path).into_iter().filter(|p| !saved.repos.contains(p)).collect();
             repo
         });
@@ -374,6 +387,7 @@ impl Store {
             folders: saved.folders.clone(),
             guard: saved.guard,
             others: saved.others.clone(),
+            tag_colors: saved.tag_colors.clone(),
             accounts: saved
                 .accounts
                 .iter()
@@ -1077,6 +1091,28 @@ impl Store {
         })
     }
 
+    /// The tags of these repos and the colors of these tags from now on. The others keep theirs.
+    /// A tag is there as long as it has a color, also without a repo. An empty color takes it away.
+    pub fn set_tags(&self, tags: BTreeMap<String, Vec<String>>, colors: BTreeMap<String, String>) -> Res<()> {
+        self.update(|saved| {
+            for (path, names) in tags {
+                if !saved.repos.contains(&path) {
+                    return Err(format!("{path} isn't in the list."));
+                }
+                let mut kept: Vec<String> = vec![];
+                for name in names.iter().map(|name| name.trim()).filter(|name| !name.is_empty()) {
+                    if !kept.iter().any(|k| k.to_lowercase() == name.to_lowercase()) {
+                        kept.push(name.into());
+                    }
+                }
+                if kept.is_empty() { saved.tags.remove(&path) } else { saved.tags.insert(path, kept) };
+            }
+            saved.tag_colors.extend(colors);
+            saved.tag_colors.retain(|_, color| !color.is_empty());
+            Ok(())
+        })
+    }
+
     /// Writes every account and its folders to a file. Their keys stay here.
     pub fn save_accounts(&self, to: &str) -> Res<()> {
         let saved = self.read()?;
@@ -1497,6 +1533,9 @@ impl Store {
     pub fn remove_repo(&self, path: &str) -> Res<()> {
         self.update(|saved| {
             saved.repos.retain(|p| p != path);
+            if !Path::new(path).join(".git").exists() {
+                saved.tags.remove(path); // what comes there next is another repo
+            }
             // The folders of one repo share their settings, so the account goes with the last of them.
             let shared = |repo: &str| fs::canonicalize(git_dirs(repo).1).ok();
             if Path::new(path).join(".git").exists() && !saved.repos.iter().any(|other| shared(other).is_some_and(|dir| Some(dir) == shared(path))) {
@@ -1669,6 +1708,7 @@ impl Store {
             }
             let inside = |p: &String| if all { Path::new(p).starts_with(path) } else { p == path };
             saved.repos.retain(|p| !inside(p));
+            saved.tags.retain(|p, _| !inside(p));
             if saved.folders.keys().any(|p| all && inside(p)) {
                 saved.folders.retain(|p, _| !inside(p));
                 self.write_rules(saved)?;
@@ -2382,6 +2422,47 @@ pub mod tests {
         let order = || f.store.snapshot().unwrap().accounts.into_iter().map(|it| it.account.id).collect::<Vec<_>>();
         f.store.sort_accounts(&[c.clone(), a.clone(), "gone".into()]).unwrap();
         assert_eq!(order(), [c, a, b], "one it was not told about comes last");
+    }
+
+    #[test]
+    fn tags_go_where_their_repo_goes() {
+        let f = fixture("own tags");
+        let set = |path: &str, names: &[&str]| f.store.set_tags([(path.to_string(), names.iter().map(|n| n.to_string()).collect())].into(), [("shop".into(), "blue".into())].into());
+        let tags = || f.store.snapshot().unwrap().repos.remove(0).tags;
+        assert!(set("/nowhere", &["x"]).is_err());
+        set(&f.repo, &["  shop ", "Client", "", "SHOP"]).unwrap();
+        assert_eq!(tags(), ["shop", "Client"], "each once, in the order you gave them");
+        assert_eq!(f.store.snapshot().unwrap().tag_colors, [("shop".to_string(), "blue".to_string())].into());
+
+        // Off the list and back on it.
+        f.store.remove_repo(&f.repo).unwrap();
+        f.store.add_repos(vec![f.repo.clone()]).unwrap();
+        assert_eq!(tags(), ["shop", "Client"]);
+
+        // To another folder.
+        let to = f.root.join("elsewhere");
+        fs::rename(&f.repo, &to).unwrap();
+        let to = to.to_str().unwrap();
+        f.store.relink(&f.repo, to).unwrap();
+        assert_eq!(tags(), ["shop", "Client"]);
+
+        // One that is gone takes them along: what comes there next is another repo.
+        fs::remove_dir_all(to).unwrap();
+        f.store.remove_repo(to).unwrap();
+        assert!(f.store.read().unwrap().tags.is_empty());
+    }
+
+    #[test]
+    fn a_repo_loses_its_last_tag() {
+        let f = fixture("untag");
+        let set = |names: Vec<String>| f.store.set_tags([(f.repo.clone(), names)].into(), [("shop".into(), "blue".into())].into()).unwrap();
+        set(vec!["shop".into()]);
+        set(vec![]);
+        let saved = f.store.read().unwrap();
+        assert!(saved.tags.is_empty() && f.store.snapshot().unwrap().repos[0].tags.is_empty());
+        assert_eq!(saved.tag_colors.len(), 1, "it is still there for the next repo");
+        f.store.set_tags([].into(), [("shop".into(), "".into())].into()).unwrap();
+        assert!(f.store.read().unwrap().tag_colors.is_empty(), "until you take it away");
     }
 
     #[test]

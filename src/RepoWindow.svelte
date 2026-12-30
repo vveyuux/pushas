@@ -7,6 +7,7 @@
   import { cmd, letter } from './keys'
   import { hold, leave, show, smooth } from './leave'
   import Picker from './Picker.svelte'
+  import { sorter } from './sorter.svelte'
   import { play } from './sound.svelte'
   import Stroke from './Stroke.svelte'
 
@@ -19,6 +20,7 @@
     page,
     onpick,
     onshut,
+    onsort,
     onhome,
     onfind,
   }: {
@@ -32,6 +34,8 @@
     onpick: (repo: Repo) => void
     /** Its tab goes. */
     onshut: (repo: Repo) => void
+    /** A tab goes to another place. */
+    onsort: (from: number, to: number) => void
     /** Back to the list of all repos. */
     onhome: () => void
     onfind: () => void
@@ -74,6 +78,8 @@
   /** The page of a closed tab waits below for the same reason. */
   const wait = (_: HTMLElement) => ({ duration: FADE * 4, css: () => 'z-index: 0' }) // the next one may take a while to draw
 
+  const order = sorter((from, to) => onsort(from, to))
+
   /** A tab makes its own room, and gives it back. */
   function widen(node: HTMLElement) {
     const { width, paddingLeft, paddingRight } = getComputedStyle(node)
@@ -108,11 +114,11 @@
 <dialog {@attach show} class="whole" out:leave|global onclose={onhome} oncancel={(e) => (e.preventDefault(), onhome())} aria-labelledby="graph-title">
   <div class="strip" data-tauri-drag-region>
     <button class="home" title={t('All repos')} aria-label={t('All repos')} onclick={() => (play.folder(false), onhome())}><Stroke name="home" size={18} /><span>{t('Repos')}</span></button>
-    <div class="tabs" role="tablist" aria-label={t('Open repos')} data-tauri-drag-region bind:this={strip}>
+    <div class={['tabs', { moving: order.moving }]} role="tablist" aria-label={t('Open repos')} data-tauri-drag-region bind:this={strip}>
       {#each repos as repo, i (repo.path)}
         {const on = $derived(repo.path === now)}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class={['tab', 'pops', { on }]} style:--color={color(repo)} transition:widen onintroend={reach} onauxclick={(e) => e.button === 1 && shut(repo)}>
+        <div class={['tab', 'slot', 'pops', { on }, order.card(i)]} style:--color={color(repo)} style:transform={order.off(i)} onpointerdown={(e) => order.grab(e, strip!, i)} onkeydown={(e) => order.key(e, strip!, i)} transition:widen onintroend={reach} onauxclick={(e) => e.button === 1 && shut(repo)}>
           <button class="name" role="tab" aria-selected={on} title={[repo.name, repo.remote, i < 9 && `${cmd} ${i + 1}`].filter(Boolean).join('\n')} onclick={() => go(repo)}><i></i><span>{repo.name}</span></button>
           <button class="shut" tabindex={on ? 0 : -1} title={t('Close {name}', { name: repo.name })} aria-label={t('Close {name}', { name: repo.name })} onclick={() => shut(repo)}><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 2l6 6M8 2L2 8" /></svg></button>
         </div>
@@ -130,7 +136,8 @@
   </div>
   <h2 id="graph-title">{repo?.name}</h2>
   <div class="pages" bind:this={pages}>
-    {#each repos.filter((r) => r.path === now || made.has(r.path)) as repo (repo.path)}
+    <!-- Not in the order of the tabs: a page that moves would lose where it was scrolled to, and come in again. -->
+    {#each [...new Set([...made, now])].flatMap((path) => repos.find((r) => r.path === path) ?? []) as repo (repo.path)}
       <div class={['page', { front: repo.path === now }]} role="tabpanel" aria-label={repo.name} hidden={repo.path !== now && repo.path !== under} inert={repo.path !== now} onanimationend={(e) => e.target === e.currentTarget && repo.path === now && (under = '')} out:wait>{@render page(repo, repo.path === now)}</div>
     {/each}
   </div>
@@ -271,6 +278,39 @@
     transition-delay: 90ms;
   }
 
+  /* The one in your hand follows it, and the others make room. */
+  .moving .tab {
+    cursor: grabbing;
+    transition: transform 240ms var(--ease-out);
+    will-change: transform;
+  }
+
+  .moving .tab * {
+    cursor: inherit;
+  }
+
+  .tab.up {
+    z-index: 2;
+  }
+
+  .moving .held {
+    transition: none;
+  }
+
+  /* One from the back is a key of its own as long as you hold it. */
+  .up:not(.on)::after {
+    inset: 3px 1px 5px;
+    border-radius: 10px;
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
+    clip-path: none;
+    transform: none;
+  }
+
+  .held:not(.on)::after {
+    opacity: 1;
+  }
+
   .name {
     display: flex;
     flex: 1;
@@ -295,8 +335,11 @@
   }
 
   .tab:not(.on):hover .name {
-    background: var(--hover);
     color: var(--ink);
+  }
+
+  .tabs:not(.moving) .tab:not(.on):hover .name {
+    background: var(--hover);
   }
 
   .on .name {
@@ -311,7 +354,7 @@
     border-radius: 50%;
     background: var(--bead), var(--color);
     opacity: 0.6;
-    transition: opacity 160ms ease, box-shadow 160ms ease;
+    transition: opacity 160ms ease, box-shadow 160ms ease, transform 220ms var(--ease-out);
   }
 
   .on .name i,
@@ -319,8 +362,14 @@
     opacity: 1;
   }
 
-  .on .name i {
+  .on .name i,
+  .held .name i {
     box-shadow: 0 0 7px color-mix(in srgb, var(--color) 70%, transparent);
+  }
+
+  .held .name i {
+    opacity: 1;
+    transform: scale(1.35);
   }
 
   .shut {
@@ -470,6 +519,10 @@
 
     .front {
       animation: none;
+    }
+
+    .moving .tab {
+      transition: none;
     }
   }
 </style>

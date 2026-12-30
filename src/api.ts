@@ -59,6 +59,8 @@ export type Repo = {
   signer: string | null
   /** Paths of submodules that aren't in the list. */
   inside: string[]
+  /** Your own, to find it by. Git knows nothing of them. */
+  tags: string[]
 }
 
 /** Something that isn't where it was. `drive` isn't connected, `git` is a folder without its .git. `account` is whose key or folder it is. */
@@ -84,6 +86,8 @@ export type Snapshot = {
   guard: boolean
   /** Emails no account has, and if you said they are yours. */
   others: Record<string, boolean>
+  /** The color of each tag, by its name. */
+  tag_colors: Record<string, string>
   keys: string[]
   default_name: string
   default_email: string
@@ -333,6 +337,8 @@ export const api = {
   saveAccount: (account: Account) => invoke<string>('save_account', { account }),
   /** All of them, in the order they are shown. */
   sortAccounts: (ids: string[]) => invoke<void>('sort_accounts', { ids }),
+  /** The tags of these repos from now on, by path, and the colors of these tags, by name. */
+  setTags: (tags: Record<string, string[]>, colors: Record<string, string>) => invoke<void>('set_tags', { tags, colors }),
   deleteAccount: (id: string) => invoke<void>('delete_account', { id }),
   checkAccount: (id: string) => invoke<string>('check_account', { id }),
   confirmEmail: (id: string) => invoke<void>('confirm_email', { id }),

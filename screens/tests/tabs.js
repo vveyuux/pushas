@@ -25,7 +25,7 @@ const was = picked()
 // To another repo and back.
 D().querySelector('.more .trigger').click()
 await z(350)
-const other = [...$$('[popover]:popover-open [role=option]')].find((e) => e.innerText.trim() === 'design-tokens')
+const other = [...$$('[popover]:not(dialog):popover-open [role=option]')].find((e) => e.innerText.trim() === 'design-tokens')
 {
   const seen = await film(() => other.click(), 900, () => [D().querySelectorAll('.strip .tab')[1]?.offsetWidth, [...D().querySelectorAll('.page')].filter((e) => !e.hidden).length, getComputedStyle(D().querySelector('.front')).opacity])
   ok('its tab grows into place', between(seen.map((x) => x[0])), seen.map((x) => x[0]))
@@ -66,7 +66,7 @@ const at = [...shown()[0].querySelectorAll('.list .row')].findIndex((e) => !e.qu
 W.refs.branches[1].id = W.refs.remotes[0].branches[1].id = '0'.repeat(40)
 await twice(row(at))
 {
-  const all = [...$$('[popover]:popover-open [role=option]')],
+  const all = [...$$('[popover]:not(dialog):popover-open [role=option]')],
     list = all[0]?.parentElement.getBoundingClientRect(),
     line = row(at).getBoundingClientRect()
   ok('no branch there, so it asks', acts('switch') === 0 && acts('detach') === 0 && all.length === 2 && !toasts().length, [toasts(), W.acts])

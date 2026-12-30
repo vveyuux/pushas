@@ -20,7 +20,7 @@ const m = () => D().querySelector('footer .trigger'),
   names = async () => {
     m().click()
     await z(350)
-    const o = $$('[popover]:popover-open [role=option]').map((e) => e.innerText.trim())
+    const o = $$('[popover]:not(dialog):popover-open [role=option]').map((e) => e.innerText.trim())
     m().click()
     await z(300)
     return o

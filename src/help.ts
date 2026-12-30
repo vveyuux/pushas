@@ -89,6 +89,18 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'tags',
+      name: 'Tags for your repos',
+      text: [
+        'Tags put repos together: a client, a team, or what you do later. They are buttons with a light in them, over the list. Press one and you see only its repos. Press it again to see all.',
+        'Drag a tag down to a repo to put it on. To take it off, drag it off the repo and let go: its light goes out. Let go over another repo and it goes there. Escape puts it back.',
+        'For all tags of one repo, press the small tag beside its owner, or right-click it and choose Tags. Those that are on burn on the screen. Press one below it and it flies up, or type a new name.',
+        'The plus over the list opens the window with all your tags, ready for a new one: type a name, choose a color and shade, and it flies to its place. Press one there to change its name, color and shade, to choose its repos, or to remove it. A right click on a tag gets you there too.',
+        'Drag tags to put them in your order, in every window and over the list. With many of them, the rest is in a drawer: press the number beside them. A repo shows its first three. Filter repos and Ctrl or Cmd with K find tags too.',
+        'Tags are only in PushAs on this computer. Git and your host know nothing of them. They stay with a repo when you move its folder, and when you take it off the list and add it again.',
+      ],
+    },
+    {
       id: 'remove',
       name: 'Remove a repo',
       text: [
@@ -103,7 +115,7 @@ export const help: Record<Language, Topic[]> = {
       group: 'In a repo',
       name: 'Find your way in a repo',
       text: [
-        'Click a repo, and it opens in a tab. Repos at the top left brings you back to the list. Every repo you opened stays as you left it. Ctrl or Cmd with W closes a tab, and Ctrl with Tab goes to the next one.',
+        'Click a repo, and it opens in a tab. Repos at the top left brings you back to the list. Every repo you opened stays as you left it. Drag a tab to another place, or hold Alt and press an arrow. Ctrl or Cmd with W closes a tab, and Ctrl with Tab goes to the next one.',
         'On the left is everything with a name: branches, remotes, tags, stashes and worktrees. Click one to see it in the history, double-click a branch to switch to it, and right-click for all you can do with it.',
         'History has the commits on top, and the one you choose below them, with its files and lines. Drag the line between the two to give one more room. Double-click it, and both are as big again.',
       ],
@@ -509,6 +521,18 @@ export const help: Record<Language, Topic[]> = {
       ],
     },
     {
+      id: 'tags',
+      name: 'ติด tag ให้ repo',
+      text: [
+        'Tag ช่วยจัด repo เป็นกลุ่ม เช่น ลูกค้า ทีม หรืองานที่ไว้ทำทีหลัง หน้าตาเป็นปุ่มมีไฟอยู่เหนือรายการ กดอันไหนก็เห็นเฉพาะ repo ของอันนั้น กดอีกครั้งก็กลับมาครบ',
+        'ลาก tag ลงมาวางบน repo เพื่อติด ถ้าจะเอาออก ลากมันออกจาก repo แล้วปล่อย ไฟจะดับแล้วหายไป ถ้าปล่อยบน repo อื่นก็ย้ายไปอยู่ที่นั่น กด Escape คือไม่เอาแล้ว',
+        'ถ้าจะดู tag ทั้งหมดของ repo เดียว กดรูป tag เล็กๆ ข้างชื่อเจ้าของ หรือคลิกขวาแล้วเลือก Tag อันที่ติดอยู่จะมีไฟบนจอ กดอันข้างล่างแล้วมันจะบินขึ้นไปติด หรือพิมพ์ชื่อใหม่ก็ได้',
+        'ปุ่มบวกเหนือรายการเปิดหน้าต่างที่มี tag ทั้งหมด พิมพ์ชื่อ เลือกสีกับความเข้ม แล้วกดเพิ่ม มันจะบินลงไปเข้าที่ ถ้ากดอันไหนก็เปลี่ยนชื่อ สี ความเข้ม เลือก repo หรือเอาออกได้ คลิกขวาที่ tag ก็ไปที่เดียวกัน',
+        'ลาก tag เรียงลำดับเองได้ ทั้งในทุกหน้าต่างและเหนือรายการ ถ้ามีเยอะ ที่เหลือจะอยู่ในลิ้นชัก กดตัวเลขข้างๆ เพื่อเปิด ในแถวของ repo จะเห็นสามอันแรก ช่องค้นหา repo กับ Ctrl หรือ Cmd กับ K ก็หา tag ได้',
+        'Tag อยู่ใน PushAs ในเครื่องนี้เท่านั้น git กับ host ไม่รู้เรื่องด้วย ย้าย folder ของ repo หรือเอาออกจากรายการแล้วเพิ่มกลับมา tag ก็ยังอยู่',
+      ],
+    },
+    {
       id: 'remove',
       name: 'เอา repo ออก',
       text: [
@@ -523,7 +547,7 @@ export const help: Record<Language, Topic[]> = {
       group: 'ใน repo',
       name: 'รู้จักหน้า repo',
       text: [
-        'กดที่ repo แล้วจะเปิดเป็นแท็บ ปุ่ม Repo มุมซ้ายบนพากลับไปที่รายการ ตัวที่เปิดไว้จะอยู่เหมือนตอนที่คุณออกมา กด Ctrl หรือ Cmd กับ W เพื่อปิดแท็บ และ Ctrl กับ Tab เพื่อไปแท็บถัดไป',
+        'กดที่ repo แล้วจะเปิดเป็นแท็บ ปุ่ม Repo มุมซ้ายบนพากลับไปที่รายการ ตัวที่เปิดไว้จะอยู่เหมือนตอนที่คุณออกมา ลากแท็บเพื่อสลับที่ได้ หรือกด Alt ค้างแล้วกดลูกศร กด Ctrl หรือ Cmd กับ W เพื่อปิดแท็บ และ Ctrl กับ Tab เพื่อไปแท็บถัดไป',
         'ทางซ้ายคือทุกอย่างที่มีชื่อ ทั้ง branch, remote, tag, stash และ worktree กดหนึ่งครั้งเพื่อดูใน History ดับเบิลคลิกที่ branch เพื่อ switch ไป และคลิกขวาเพื่อดูว่าทำอะไรกับมันได้บ้าง',
         'ใน History รายการ commit อยู่ข้างบน อันที่เลือกอยู่ข้างล่าง พร้อมไฟล์และบรรทัดที่แก้ ลากเส้นตรงกลางเพื่อให้ฝั่งไหนกว้างขึ้นก็ได้ ดับเบิลคลิกที่เส้นแล้วสองฝั่งจะเท่ากันเหมือนเดิม',
       ],

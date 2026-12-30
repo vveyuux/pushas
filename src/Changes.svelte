@@ -340,6 +340,7 @@
 
   // svelte-ignore state_referenced_locally
   let draft = $state<Draft>(drafts[repo.path] ?? { subject: '', body: '', people: [] })
+  let parting = $state(false) // the names of those people slide away, and have their room until then
   let form = $state.raw({ subject: '', body: '', hint: '' }) // how every message here begins
   const amend = $derived(!!draft.was)
   $effect(() => keep(repo.path, $state.snapshot(draft)))
@@ -539,7 +540,7 @@
     </div>
     </div>
 
-    <div class={['box', { free: work.no_lfs || work.halfway?.what === 'bisect' || draft.people.length || form.body || form.hint, said: draft.body || form.hint }]}>
+    <div class={['box', { free: work.no_lfs || work.halfway?.what === 'bisect' || draft.people.length || parting || form.body || form.hint, said: draft.body || form.hint }]}>
       {#if work.no_lfs}<p class="lfs">{t('This repo keeps big files in Git LFS, which is not on this computer.')} <button onclick={() => onopen('https://git-lfs.com')}>{t('Get Git LFS')}</button></p>{/if}
       {#if work.halfway?.what === 'bisect'}
         <HuntBox {work} {busy} {onact} {onshow} />
@@ -563,7 +564,7 @@
         <input class="field" placeholder={t('What does this commit do?')} aria-label={t('What does this commit do?')} autocomplete="off" readonly={sending} bind:value={draft.subject} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && (e.metaKey || e.ctrlKey ? commit() : e.currentTarget.nextElementSibling instanceof HTMLElement && e.currentTarget.nextElementSibling.focus())} />
         <textarea class="field" rows="2" placeholder={form.hint || t('Why, if it needs saying')} aria-label={t('Description')} readonly={sending} bind:value={draft.body} onkeydown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && (e.preventDefault(), commit())}></textarea>
         {#if draft.people.length}
-          <ul class="with" aria-label={t('Written with')} transition:slide={smooth}>
+          <ul class="with" aria-label={t('Written with')} transition:slide={smooth} onoutrostart={() => (parting = true)} onintrostart={() => (parting = false)} onoutroend={() => (parting = false)}>
             {#each draft.people as { name, email } (email)}
               <li><button title={email} aria-label={t('Written with {name}. Take that away', { name })} onclick={() => (play.file(false), (draft.people = draft.people.filter((p) => p.email !== email)))}><Letter label={name} color="var(--lamp)" size={15} /><span>{name}</span><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 2l6 6M8 2L2 8" /></svg></button></li>
             {/each}

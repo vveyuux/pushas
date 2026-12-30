@@ -5,15 +5,19 @@
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
   import { setContext, tick, untrack } from 'svelte'
-  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
   import { prefersReducedMotion } from 'svelte/motion'
+  import { MediaQuery } from 'svelte/reactivity'
   import { fade, slide } from 'svelte/transition'
   import { ask, question as asked } from './ask.svelte'
   import AccountCard from './AccountCard.svelte'
+  import { carry } from './carry'
   import AppearanceDialog from './AppearanceDialog.svelte'
   import AccountDialog from './AccountDialog.svelte'
+  import AllTagsDialog from './AllTagsDialog.svelte'
   import AutoDialog from './AutoDialog.svelte'
   import AskDialog from './AskDialog.svelte'
+  import Beam from './Beam.svelte'
   import ChangesDialog from './ChangesDialog.svelte'
   import CloneDialog from './CloneDialog.svelte'
   import Dock from './Dock.svelte'
@@ -26,7 +30,7 @@
   import Guide from './Guide.svelte'
   import HelpDialog from './HelpDialog.svelte'
   import { letter } from './keys'
-  import { smooth } from './leave'
+  import { room, smooth } from './leave'
   import LostDialog from './LostDialog.svelte'
   import RemoveDialog from './RemoveDialog.svelte'
   import RepoPage from './RepoPage.svelte'
@@ -47,7 +51,11 @@
   import Picker from './Picker.svelte'
   import Segments from './Segments.svelte'
   import Stroke from './Stroke.svelte'
+  import Shelf from './Shelf.svelte'
+  import Sticker from './Sticker.svelte'
   import Tag from './Tag.svelte'
+  import TagDialog from './TagDialog.svelte'
+  import TagsDialog from './TagsDialog.svelte'
   import Tape from './Tape.svelte'
   import Title from './Title.svelte'
   import Toast from './Toast.svelte'
@@ -56,12 +64,13 @@
   import { sortCommits, strangers, tally } from './activity'
   import { changes } from './changes'
   import { api, linked, shares, type Account, type Act, type BarItem, type BarSong, type Commits, type Fresh, type Past, type Place, type Repo, type Snapshot, type Tone } from './api'
-  import { hues, paint, read } from './color'
+  import { fresh as freshColor, hues, paint, read } from './color'
   import { fit, press, rgb } from './gloss'
   import { short, writes } from './glyphs'
   import { emailPage, hostName, keyPage, place, proofPage, web } from './hosts'
   import { answer, commitCount, kindOf, language, repoCount, t } from './i18n.svelte'
   import { logoOf, logos } from './logos'
+  import { few, group, inOrder, plus } from './tags'
   import Recheck from './Recheck.svelte'
   import { records } from './records'
   import { music, play, setMusicVolume, prepare, setOrder, skip as next, spin, unlock } from './sound.svelte'
@@ -73,6 +82,10 @@
   let older = $state.raw<Commits>({}) // every day there is, for going back in time
   let view = $state('all') // 'all', 'none', 'wrong' or an account id
   let filter = $state('')
+  let picked = $state<string>() // a tag, or '' for the repos without one
+  let tagging = $state('') // the path of the repo whose tags are open
+  let grouping = $state.raw<{ name: string }>() // the tag whose repos you choose, without a name for a new one
+  let sorting = $state.raw<{ name: string }>() // the window with all tags, and which one is open in it
   let editing = $state<Account>()
   let measuring = $state(false)
   let styling = $state(false)
@@ -106,6 +119,7 @@
   let checking = $state<string[]>([]) // the accounts being checked
   let scanning = $state(false)
   let graphing = $state.raw<{ repo: Repo; tab?: 'changes' | 'history'; day?: string; wrong?: number }>()
+  let tagLine = $state.raw<string[]>(JSON.parse(localStorage.getItem('tags') ?? '[]')) // your tags, in the order you gave them
   let tabs = $state.raw<string[]>(JSON.parse(localStorage.getItem('tabs') ?? '[]')) // paths of the repos with a tab
   let year = $state(localStorage.getItem('span') === 'year')
   let filterBox = $state<HTMLInputElement>()
@@ -131,12 +145,21 @@
   const own = $derived(new Set([...accounts.map((a) => a.email), data?.default_email ?? '', ...Object.keys(others).filter((email) => others[email])].map((e) => e.toLowerCase())))
   const all = $derived(tally(past ?? {}, repos, accounts, own))
   const asking = $derived(strangers(past ?? {}, own, others))
+  const viewed = $derived(repos.filter((r) => view === 'all' || (view === 'wrong' ? r.path in all.wrong : (r.account ?? (lost.has(r.path) ? 'lost' : 'none')) === view)))
+  /** Your tags, with how many of these repos have each. The last one has no name: the repos without a tag. */
+  const colors = $derived(data?.tag_colors ?? {})
+  const names = $derived(inOrder([...new Set([...Object.keys(colors), ...repos.flatMap((r) => r.tags)])], tagLine, repos))
+  const tags = $derived.by(() => {
+    const count: Record<string, number> = {}
+    for (const r of viewed) for (const tag of r.tags) count[tag] = (count[tag] ?? 0) + 1
+    const all = names.map((name) => ({ name, count: count[name] ?? 0 }))
+    return names.length && repos.some((r) => !r.tags.length) ? [...all, { name: '', count: viewed.filter((r) => !r.tags.length).length }] : all
+  })
+  const tag = $derived(tags.some((it) => it.name === picked) ? picked : undefined) // its last repo can lose it
   const shown = $derived.by(() => {
     const words = filter.toLowerCase()
-    return repos.filter(
-      (r) =>
-        (view === 'all' || (view === 'wrong' ? r.path in all.wrong : (r.account ?? (lost.has(r.path) ? 'lost' : 'none')) === view)) &&
-        `${r.name} ${r.path} ${r.remote ?? ''}`.toLowerCase().includes(words),
+    return viewed.filter(
+      (r) => (tag === undefined || (tag ? r.tags.includes(tag) : !r.tags.length)) && `${r.name} ${r.path} ${r.remote ?? ''} ${r.tags.join(' ')}`.toLowerCase().includes(words),
     )
   })
   /** Always every repo, so another view or layout only hides and moves rows. By owner, the one with the most repos comes first. */
@@ -146,6 +169,31 @@
     for (const r of shown) (owned[place(r.remote).owner] ??= []).push(r)
     return [...Object.values(owned).sort((a, b) => b.length - a.length).flat(), ...repos.filter((r) => !shown.includes(r))]
   })
+  /** The rows you have been near. The others are empty until then: with hundreds of repos, every press and every window would take all of them along. */
+  const met = new Set<string>()
+  let nearer = $state(0)
+  const drawn = $derived.by(() => {
+    void nearer
+    for (const r of shown.slice(0, 30)) met.add(r.path) // what a press shows is there in the same frame
+    return new Set(met)
+  })
+  const narrow = new MediaQuery('max-width: 820px') // everything scrolls together there, as in the styles
+  const scroller = () => (narrow.current ? list!.parentElement! : list!)
+  const nears = new Map<Element, IntersectionObserver>()
+  function comesNear(node: HTMLElement) {
+    const root = node.closest(narrow.current ? '.cards' : '.list')!
+    let watch = nears.get(root)
+    if (!watch) {
+      const see = (rows: IntersectionObserverEntry[]) => {
+        const come = rows.filter((row) => row.isIntersecting)
+        for (const { target } of come) met.add((target as HTMLElement).dataset.path!), watch!.unobserve(target)
+        if (come.length) nearer++
+      }
+      nears.set(root, (watch = new IntersectionObserver(see, { root, rootMargin: '1200px 0px' })))
+    }
+    watch.observe(node)
+    return () => watch.unobserve(node)
+  }
   /** When you last committed there, as far as the chart goes back. */
   function last(repo: Repo) {
     const day = Object.keys(commits[repo.path] ?? {}).sort().at(-1)
@@ -162,9 +210,11 @@
 
   /** The list changes in one go. Rows that come back would play how they came in when the app opened, and lines in them would slide. */
   async function turn() {
+    // Rows that come back would all arrive once more, only to be finished below. With hundreds of them you feel that.
+    list?.querySelectorAll<HTMLElement>('.item, .item .label').forEach((e) => (e.style.animation = 'none'))
     await tick()
     for (const motion of list?.getAnimations({ subtree: true }) ?? []) if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish()
-    if (list) list.scrollTop = 0
+    if (list) scroller().scrollTop = 0
     if (!prefersReducedMotion.current) list?.firstElementChild?.animate({ opacity: [0, 1] }, { duration: 140, easing: 'ease-out' })
   }
 
@@ -179,6 +229,7 @@
   /** The same again would still draw all of it, and hold up whatever moves meanwhile. */
   const fresh = <T,>(next: T, now: T) => (JSON.stringify(next) === JSON.stringify(now) ? now : next)
   let latest = 0
+  let settled = 0 // the last one that got to its end
   let stamp = $state('') // how the repos were when they were last read
   let seen = '' // what the commits on screen were read for
   const now = () => JSON.stringify([stamp, year, new Date().toDateString(), [...own], accounts.map((a) => a.name), data?.default_name])
@@ -191,11 +242,11 @@
     const next = await api.load()
     if (data && turn !== latest) return // but the first answer always counts, `launch` waits for it
     data = fresh(next, data)
-    if (next.gitless) return // the opening screen waits for it
+    if (next.gitless) return void (settled = turn) // the opening screen waits for it
     if (view === 'none' && !missing) view = 'all' // its button is gone
     trace()
     const key = now()
-    if (key === seen) return // nothing new, so the chart is left alone
+    if (key === seen) return void (settled = turn) // nothing new, so the chart is left alone
     const days = await (counting ?? count())
     if (turn !== latest) return
     commits = fresh(days, commits)
@@ -229,6 +280,7 @@
     if (turn !== latest) return
     older = fresh(days, older)
     seen = key
+    settled = turn
   }
 
   // Commits made in an editor or a terminal show up by themselves, but not in a window nobody sees.
@@ -253,16 +305,16 @@
   let said = 0
   setContext('toasts', { get toasts() { return toasts }, said: () => said })
   const drop = (id: number) => (messages = messages.filter((m) => m.id !== id))
-  /** Each account keeps its own message, and the rest share one. */
   const hush = (about?: Account) => (messages = messages.filter((m) => m.about?.id !== about?.id))
   /** The message goes when you press its button. */
   const closing = (id: number, { label, run, or }: Act): Act => ({ label, run: () => (drop(id), run()), or: or && closing(id, or) })
   function say(text: string, tone: Tone = '', about?: Account, act?: Act) {
-    hush(about)
     settle()
     const id = ++said
     const at = tone ? spotted() : undefined
-    messages.push({ id, text: answer(text), tone, about, at, act: act && closing(id, act), lasts: tone === 'bad' || at ? undefined : act ? LASTS * 2 : LASTS })
+    // Each account keeps its own message, and the rest share one. The next one takes the place of the last.
+    const n = messages.findIndex((m) => m.about?.id === about?.id)
+    messages.splice(n < 0 ? messages.length : n, 1, { id, text: answer(text), tone, about, at, act: act && closing(id, act), lasts: tone === 'bad' || at ? undefined : act ? LASTS * 2 : LASTS })
     if (tone === 'bad') play.fail()
     else if (!at) setTimeout(() => drop(id), act ? LASTS * 2 : LASTS)
     return id
@@ -294,6 +346,27 @@
     node.style.left = `${left}px`
     node.style[up ? 'bottom' : 'top'] = `${up ? innerHeight - at.top + 14 : at.bottom + 14}px`
     node.style.setProperty('--from', `${at.left - left}px ${up ? '100%' : '0'}`)
+  }
+
+  let calm = $state(true) // the corner had nothing to say for a moment. What you do often says something right after it cleared the last answer
+  $effect(() => {
+    if (messages.some((m) => !m.at)) return void (calm = false)
+    const timer = setTimeout(() => (calm = true), 600)
+    return () => clearTimeout(timer)
+  })
+  /** What is on screen. The corner says that there is an update when it has nothing else to say, on the same plate. */
+  function notes(since?: number) {
+    const all = messages.filter((m) => m.id > (since ?? 0)).map((m) => ({ ...m, kind: m.tone || ('good' as const), key: m.at ? `${m.id}` : `in ${m.about?.id ?? ''}` }))
+    if (since !== undefined || messages.some((m) => !m.at)) return all
+    const wait = updating
+      ? { kind: 'busy' as const, text: t('Updating. PushAs opens again by itself.') }
+      : update && ready && !later && calm && { kind: 'update' as const, text: t('PushAs {version} is ready', { version: update }) }
+    return wait ? [...all, { ...wait, id: wait.kind, key: 'in ', at: undefined, about: undefined, act: undefined, lasts: undefined }] : all
+  }
+  /** The others make room. They hang at the right and stand on the bottom, whatever their size. */
+  const shift = (_: Element, { from, to }: { from: DOMRect; to: DOMRect }) => {
+    const [x, y] = [from.right - to.right, from.bottom - to.bottom]
+    return { duration: (x || y) && !prefersReducedMotion.current ? 300 : 0, easing: cubicOut, css: (_: number, u: number) => `transform: translate(${x * u}px, ${y * u}px)` }
   }
 
   /** What opens last is on top, so this waits for the window it is in. */
@@ -669,6 +742,7 @@
     play.tap()
     localStorage.setItem('checked', 'on')
     filter = ''
+    picked = undefined
     view = next
     if (next !== 'all') unread = false // they are on their way to something else
     await enter()
@@ -773,6 +847,7 @@
     if (reviewing) return reviewed(next)
     if (!ready) return
     filter = ''
+    picked = undefined
     show(next)
     if (scene === 'welcome') enter()
   }
@@ -782,6 +857,143 @@
     play.tap()
     const { fix, pushed } = (view === 'wrong' && all.wrong[repo.path]) || { fix: 0, pushed: 0 }
     graphing = { repo, tab: 'history', wrong: fix + pushed }
+  }
+
+  function pickTag(name: string) {
+    play.lamp(tag !== name)
+    picked = tag === name ? undefined : name
+    turn()
+  }
+  let saving = 0
+  let behind = false // something was read meanwhile, and may have the old ones
+  async function setTags(next: Record<string, string[]>, paint: Record<string, string> = {}) {
+    if (!Object.keys({ ...next, ...paint }).length) return
+    behind ||= settled !== latest
+    const mine = (settled = ++latest)
+    for (const repo of data!.repos) if (next[repo.path]) repo.tags = next[repo.path]
+    data!.tag_colors = Object.fromEntries(Object.entries({ ...data!.tag_colors, ...paint }).filter(([, color]) => color)) // without a color it is gone
+    saving++
+    try {
+      await api.setTags(next, paint)
+    } catch (e) {
+      behind = true
+      fail(e)
+    }
+    // Else the screen has it all. To read every repo again takes a while.
+    if (--saving || !(behind || latest !== mine)) return
+    behind = false
+    refresh().catch(() => {})
+  }
+  /** A tag gets this name, color and these repos. The list shows them right away. */
+  function setGroup(old: string, name: string, color: string, paths: string[]) {
+    play.success()
+    const here = tag === old || (!old && paths.length > 0)
+    if (old) lineUp(names.includes(name) ? names.filter((it) => it !== old || it === name) : names.map((it) => (it === old ? name : it)))
+    else if (!names.includes(name)) lineUp([name, ...names])
+    setTags(group(repos, old, name, paths), { ...(old && { [old]: '' }), [name]: color })
+    if (here) picked = name
+    turn()
+  }
+  function dropTag(name: string) {
+    const color = colors[name]
+    const before = Object.fromEntries(repos.filter((r) => r.tags.includes(name)).map((r) => [r.path, r.tags]))
+    play.tap()
+    setTags(group(repos, name, name, []), { [name]: '' })
+    say(t('Removed the tag {name} from {repos}.', { name, repos: repoCount(Object.keys(before).length) }), '', undefined, { label: t('Undo'), run: () => setTags(before, { [name]: color }) })
+    turn()
+  }
+  const openTags = (repo: Repo) => (play.tap(), (tagging = repo.path))
+  const openTag = (name = '') => (play.tap(), (grouping = { name }))
+  const openAll = (name = '') => (play.tap(), (sorting = { name }))
+  function lineUp(next: string[]) {
+    tagLine = next
+    localStorage.setItem('tags', JSON.stringify(next))
+  }
+  /** It comes first, where you see it, and waits for a repo. */
+  function newTag(name: string, color: string) {
+    lineUp([name, ...names])
+    setTags({}, { [name]: color })
+  }
+  let aim = $state.raw<{ name: string; path?: string }>() // the tag in your hand, and the repo it would go on
+  let landing: (() => void) | undefined // when it lies there
+  function aimTag(name: string, at?: { x: number; y: number }) {
+    if (!at) {
+      landing?.()
+      landing = aim = undefined
+      return
+    }
+    const box = scroller()
+    const { top, bottom } = box.getBoundingClientRect()
+    if (at.y > bottom - 40 && at.y < bottom + 60) box.scrollTop += (at.y - bottom + 40) / 6
+    else if (at.y > top && at.y < top + 30) box.scrollTop -= (top + 30 - at.y) / 6
+    const path = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('.item')?.dataset.path
+    const repo = path && !lost.has(path) ? repos.find((r) => r.path === path) : undefined
+    const next = path === pulled?.path ? path : repo && !repo.tags.includes(name) ? path : undefined
+    if (aim?.name === name && aim.path === next) return
+    if (next) play.tick(4)
+    aim = { name, path: next }
+  }
+  function dropOn() {
+    if (!aim?.path) return
+    const { name, path } = aim
+    const from = pulled && repos.find((r) => r.path === pulled!.path)
+    if (path !== from?.path) landing = () => (play.lamp(true), setTags({ ...(from && { [from.path]: without(from, name) }), [path]: plus(repos.find((r) => r.path === path)!.tags, name) }))
+    return () => list!.querySelector<HTMLElement>('.taking .hollow')
+  }
+  const without = (repo: Repo, name: string) => repo.tags.filter((tag) => tag !== name)
+  /** The others on that repo close up. */
+  async function takeOff(repo: Repo, name: string) {
+    play.lamp(false)
+    const lamps = () => [...(list?.querySelector(`[data-path="${CSS.escape(repo.path)}"]`)?.querySelectorAll<HTMLElement>('.marks .sticker') ?? [])]
+    const was = new Map(lamps().map((lamp) => [lamp, lamp.getBoundingClientRect()]))
+    setTags({ [repo.path]: without(repo, name) })
+    await tick()
+    if (prefersReducedMotion.current) return
+    for (const lamp of lamps()) {
+      const from = was.get(lamp)
+      const to = lamp.getBoundingClientRect()
+      if (!from) lamp.animate({ opacity: [0, 1] }, 200)
+      else if (from.left !== to.left || from.top !== to.top) lamp.animate({ transform: [`translate(${from.left - to.left}px, ${from.top - to.top}px)`, 'none'] }, { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+    }
+  }
+  let pulled = $state.raw<{ name: string; path: string }>() // the tag in your hand is from this repo
+  /** Take a tag from its repo: to another one, or away. */
+  function pull(event: PointerEvent, repo: Repo, name: string) {
+    let place: ReturnType<typeof dropOn>
+    carry(event, event.currentTarget as HTMLElement, {
+      lift: () => (pulled = { name, path: repo.path }),
+      move: (x, y) => aimTag(name, { x, y }),
+      drop(put) {
+        if (!put) aim = pulled
+        place = dropOn()
+        if (place) return
+        pulled = aim = undefined
+        takeOff(repo, name)
+        return false
+      },
+      place: () => place!(),
+      end() {
+        aimTag(name)
+        pulled = undefined
+      },
+    })
+  }
+
+  let held = $state.raw<{ name: string; repo?: Repo }>() // the tag that was right-clicked, and where
+  let tagSpot = $state<HTMLElement>() // its menu
+  const tagChoices = ({ name, repo }: { name: string; repo?: Repo }): Choice[] => [
+    ...(repo ? [{ icon: 'close' as const, label: t('Take off this repo'), run: () => takeOff(repo, name) }] : []),
+    { icon: 'rename', label: t('Name and color'), run: () => openAll(name) },
+    { icon: 'list', label: t('Choose repos'), run: () => openTag(name) },
+    { icon: 'trash', label: t('Remove tag'), bad: true, run: () => dropTag(name) },
+  ]
+  async function menuTag(event: MouseEvent, name: string, repo?: Repo) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!name) return
+    held = { name, repo }
+    await tick()
+    openAt(event, tagSpot)
   }
 
   let aimed = $state.raw<Repo>() // the row that was right-clicked
@@ -810,6 +1022,7 @@
   const rowChoices = (repo: Repo): Choice[] => [
     { icon: 'compare', label: t('Changes'), run: () => (graphing = { repo, tab: 'changes' }) },
     { icon: 'history', label: t('History'), run: () => (graphing = { repo, tab: 'history' }) },
+    { icon: 'tag', label: t('Tags'), run: () => openTags(repo) },
     { icon: 'edit', gap: true, label: t('Open in your editor'), run: () => editRepo(repo) },
     { icon: 'terminal', label: t('Open in the terminal'), run: () => terminal(repo) },
     { icon: 'folder', label: t('Show the folder'), run: () => reveal(repo.path) },
@@ -1113,6 +1326,7 @@
     const folder = (name: string) => accounts.some((a) => a.id === name)
     if (folder(next) || folder(view)) play.folder(folder(next))
     else play.tap()
+    if (next === 'all' && view === 'all') picked = undefined // all of them
     view = next
     turn()
     messages = []
@@ -1135,12 +1349,10 @@
   const order = sorter(async (from, to) => {
     const next = [...accounts]
     next.splice(to, 0, ...next.splice(from, 1))
-    // One that moves in the page would come in once more, and lose the focus.
+    // One that moves in the page would come in once more.
     shelf!.querySelectorAll<HTMLElement>('article, .more > *').forEach((e) => (e.style.animation = 'none'))
-    const focused = document.activeElement as HTMLElement | null
     latest++ // what is being read still has the old order
     data!.accounts = next
-    tick().then(() => focused && shelf?.contains(focused) && focused.focus({ preventScroll: true }))
     try {
       await api.sortAccounts(next.map((a) => a.id))
     } catch (e) {
@@ -1205,7 +1417,8 @@
     skip()
     unlock()
     drag(event)
-    pressed = { when: performance.now(), at: new DOMRect(event.clientX, event.clientY) }
+    // A button in the corner is answered in the corner.
+    pressed = (event.target as Element).closest('.toasts > :not(.here)') ? undefined : { when: performance.now(), at: new DOMRect(event.clientX, event.clientY) }
     elsewhere(event)
     if (!event.button && (event.target as Element).closest('button:enabled:not([role=switch], [aria-pressed], .days, .tick), .opens')) play.press()
   }
@@ -1229,12 +1442,19 @@
     keep(tabs.filter((path) => path !== repo.path))
   }
 
+  function sortTabs(open: Repo[], from: number, to: number) {
+    const next = open.map((r) => r.path)
+    next.splice(to, 0, ...next.splice(from, 1))
+    keep([...next, ...tabs.filter((path) => !next.includes(path))]) // also of those that aren't in the list right now
+  }
+
   function find() {
     const app = (icon: Way['icon'], label: string, run: () => void): Way => ({ icon, label, run, kind: 'PushAs' })
-    const to = (next: string) => () => ((graphing = undefined), show(next))
+    const to = (next: string, name?: string) => () => ((graphing = undefined), (filter = ''), show(next), (picked = name))
     finding = [
       ...(rooms[graphing?.repo.path ?? '']?.ways() ?? []),
-      ...repos.filter((r) => !lost.has(r.path) && r.path !== graphing?.repo.path).map((repo) => ({ icon: 'folder' as const, label: repo.name, kind: label(repo.account ?? '') || t('Repo'), color: accounts.find((a) => a.id === repo.account)?.color ?? 'var(--ring)', run: () => (graphing = { repo }) })),
+      ...repos.filter((r) => !lost.has(r.path) && r.path !== graphing?.repo.path).map((repo) => ({ icon: 'folder' as const, label: repo.name, kind: label(repo.account ?? '') || t('Repo'), color: accounts.find((a) => a.id === repo.account)?.color ?? 'var(--ring)', also: repo.tags.join(' '), run: () => (graphing = { repo }) })),
+      ...names.map((name) => ({ icon: 'tag' as const, label: name, kind: t('Tag'), run: to('all', name) })),
       ...(repos.some((r) => r.account && r.remote) ? [app('fetch', t('Fetch all'), fetchAll)] : []),
       app('folder', t('Add folder'), addFolder),
       app('pull', t('Clone a repo'), clone),
@@ -1244,6 +1464,7 @@
       ...(repos.length ? [app('list', t('All repos'), to('all'))] : []),
       ...(missing ? [app('list', t('Repos without an account'), to('none'))] : []),
       ...(accounts.length ? [app('auto', t('Automatic accounts'), () => (automating = true))] : []),
+      ...(repos.length ? [app('tag', t('Tag repos'), () => openTag()), app('tag', t('Your tags'), () => openAll(tag))] : []),
       app('look', t('Appearance'), () => (styling = true)),
       ...(repos.length ? [app('storage', t('Storage per project'), () => (measuring = true)), app('edit', t('Editor'), () => (equipping = {}))] : []),
       app('terminal', t('PushAs in the terminal'), () => (typing = true)),
@@ -1408,6 +1629,13 @@
         />
       </header>
 
+      {#if names.length}
+        <div class="shelves" transition:room>
+          <Shelf {tags} {colors} picked={tag} onpick={pickTag} onmenu={(e, name) => menuTag(e, name)} onsort={lineUp} onnew={() => openAll()} onedit={() => openAll(tag || names[0])} onover={aimTag} ondrop={dropOn} />
+          <span class="over" bind:this={tagSpot}>{#if held}<Menu choices={tagChoices(held)} label={held.name} unseen />{/if}</span>
+        </div>
+      {/if}
+
       <div class="cards">
         <section class="list" aria-label={t('Repos')} bind:this={list}>
           <ul class={`as-${layout}`} hidden={!shown.length}>
@@ -1425,11 +1653,21 @@
               {/if}
               <!-- The name is the button of the row, for the keyboard. -->
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-              <li class={['item', { opens: !lost.has(repo.path), aimed: repo === aimed }]} style:--n={Math.min(n, 12)} hidden={!shown.includes(repo)} onclick={(e) => pressRow(e, repo)} oncontextmenu={(e) => menuRow(e, repo)}>
+              <li class={['item', { opens: !lost.has(repo.path), aimed: repo === aimed, taking: aim?.path === repo.path, has: aim && repo.tags.includes(aim.name) && repo.path !== pulled?.path }]} style:--n={Math.min(n, 12)} hidden={!shown.includes(repo)} data-path={repo.path} {@attach comesNear} onclick={(e) => pressRow(e, repo)} oncontextmenu={(e) => menuRow(e, repo)}>
+                {#if drawn.has(repo.path)}
+                {const takes = $derived(aim?.path === repo.path)}
+                {const mine = $derived(pulled?.path === repo.path)}
+                {const worn = $derived(takes && !mine ? plus(repo.tags, aim!.name) : repo.tags)}
+                {#if takes}<Beam color={colors[aim!.name]} round={11} />{/if}
                 <span class="letter"><Letter label={repo.name} color={account?.color ?? 'var(--ring)'} size={42} /></span>
                 <div class="repo" title={`${repo.path}\n${repo.remote ?? t('No remote yet')}${repo.email && `\n${t('Commits as {email}', { email: repo.email })}`}`}>
                   <strong>{#if lost.has(repo.path)}{repo.name}{:else}<button class="open" onclick={() => openRepo(repo)}>{#each repo.name.split(/(?<=[-_.])/) as part, i (i)}{part}<wbr />{/each}</button>{/if}</strong>
-                  <span class="remote">{at.owner || (lost.has(repo.path) ? repo.path : t('No remote yet'))}{#if at.name && at.name !== repo.name}<small>/{at.name}</small>{/if}</span>
+                  <span class="under"><span class="remote">{at.owner || (lost.has(repo.path) ? repo.path : t('No remote yet'))}{#if at.name && at.name !== repo.name}<small>/{at.name}</small>{/if}</span>
+                    <span class="marks">
+                      {#each few(worn, takes && !mine ? aim!.name : tag) as name (name)}<Sticker {name} color={colors[name]} lit={tag === name} small hollow={(takes && name === aim!.name) || (mine && name === pulled!.name)} title={`${t('Only repos with {name}', { name })}\n${t('Drag it off to take it off')}`} onclick={() => pickTag(name)} oncontextmenu={(e) => menuTag(e, name, repo)} onpointerdown={(e) => pull(e, repo, name)} />{/each}
+                      {#if worn.length > 3}<Sticker name="+{worn.length - 3}" small title={repo.tags.filter((name) => !few(repo.tags, tag).includes(name)).join(', ')} onclick={() => openTags(repo)} />{/if}
+                      <button class="tool stick" aria-label={t('Tags of {name}', { name: repo.name })} title={t('Tags')} onclick={() => openTags(repo)}><Stroke name="tag" size={15} /></button>
+                    </span></span>
                   {#if view === 'wrong' && all.wrong[repo.path]}
                     {const { fix, pushed } = $derived(all.wrong[repo.path])}
                     <span class="split" transition:slide={smooth}>
@@ -1476,15 +1714,16 @@
                   none={repo.folder ? t('Same as its folder') : undefined}
                   onpick={(id) => assign([repo], id)}
                 />{/if}</div>
+                {/if}
               </li>
             {/each}
           </ul>
           <span class="over" bind:this={spot}>{#if aimed}<Menu choices={rowChoices(aimed)} label={aimed.name} unseen />{/if}</span>
           {#if !shown.length}
             <div class="blank appears">
-              {#if filter}
-                <h2>{t('No repos match “{filter}”', { filter })}</h2>
-                <button class="button" onclick={() => (filter = '')}>{t('Clear filter')}</button>
+              {#if filter || tag !== undefined}
+                <h2>{t('No repos match “{filter}”', { filter: [tag === '' ? t('No tag') : tag, filter].filter(Boolean).join(' + ') })}</h2>
+                <button class="button" onclick={() => ((filter = ''), (picked = undefined))}>{t('Clear filter')}</button>
               {:else if !accounts.length}
                 <h2>{t('Who do you push as?')}</h2>
                 <p>{t('Add each of your git accounts once. Then choose one for every repo, and git uses it from any terminal or editor.')}</p>
@@ -1585,25 +1824,17 @@
 
 {#snippet toasts(since?: number)}
   <div class="toasts" popover={since === undefined ? undefined : 'manual'} {@attach (node) => over(node, since)}>
-    {#each messages.filter((m) => m.id > (since ?? 0)) as { id, text, tone, about, act, lasts, at } (`${id}${at ? ' here' : ''}`)}
-      <div class={{ here: at }} animate:flip={{ duration: prefersReducedMotion.current ? 0 : 240 }} {@attach beside(at)}>
-        <Toast {text} {about} {act} kind={tone || 'good'} here={!!at} {lasts} onclose={() => drop(id)} />
+    {#each notes(since) as { key, id, text, kind, about, act, lasts, at } (key)}
+      <div class={{ here: at }} animate:shift {@attach beside(at)}>
+        <Toast turn={id} {text} {about} {act} {kind} here={!!at} {lasts} onclose={typeof id === 'number' ? () => drop(id) : undefined} children={kind === 'update' ? ways : undefined} />
       </div>
-    {:else}
-      {#if since === undefined}{@render waits()}{/if}
     {/each}
   </div>
 {/snippet}
 
-{#snippet waits()}
-  {#if updating}
-    <Toast text={t('Updating. PushAs opens again by itself.')} kind="busy" />
-  {:else if update && ready && !later}
-    <Toast text={t('PushAs {version} is ready', { version: update })} kind="update">
-      <button class="button" onclick={() => (play.tap(), (later = true))}>{t('Later')}</button>
-      <button class="button main" onclick={install}>{t('Update')}</button>
-    </Toast>
-  {/if}
+{#snippet ways()}
+  <button class="button" onclick={() => (play.tap(), (later = true))}>{t('Later')}</button>
+  <button class="button main" onclick={install}>{t('Update')}</button>
 {/snippet}
 
 {@render toasts()}
@@ -1654,7 +1885,7 @@
 {#if graphing && data}
   {const now = $derived(graphing.repo.path)}
   {const open = $derived([...tabs, ...(tabs.includes(now) ? [] : [now])].flatMap((path) => repos.find((r) => r.path === path) ?? (path === now ? graphing!.repo : [])))}
-  <RepoWindow repos={open} rest={repos.filter((r) => !open.includes(r) && !lost.has(r.path))} {now} {accounts} onpick={(repo) => (graphing = { repo })} onshut={(repo) => shutTab(repo, open)} onhome={() => (graphing = undefined)} onfind={find}>
+  <RepoWindow repos={open} rest={repos.filter((r) => !open.includes(r) && !lost.has(r.path))} {now} {accounts} onpick={(repo) => (graphing = { repo })} onshut={(repo) => shutTab(repo, open)} onsort={(from, to) => sortTabs(open, from, to)} onhome={() => (graphing = undefined)} onfind={find}>
   {#snippet page(repo, front)}
   <RepoPage
     bind:this={rooms[repo.path]}
@@ -1677,6 +1908,20 @@
 {/if}
 
 {#if finding}<Palette ways={finding} onclose={() => (finding = undefined)} />{/if}
+
+{#if repos.some((r) => r.path === tagging)}
+  {const repo = $derived(repos.find((r) => r.path === tagging)!)}
+  <TagsDialog {repo} color={accounts.find((a) => a.id === repo.account)?.color ?? 'var(--ring)'} {names} {colors} fresh={freshColor(Object.values(colors))} onset={(next, paint) => setTags({ [repo.path]: next }, paint)} onclose={() => (tagging = '')} />
+{/if}
+
+{#if sorting}
+  <AllTagsDialog name={sorting.name} {names} {colors} {repos} fresh={freshColor(Object.values(colors))} onmake={newTag} onpaint={(name, color) => setTags({}, { [name]: color })} onrename={(old, name) => setGroup(old, name, colors[old], repos.filter((r) => r.tags.includes(old)).map((r) => r.path))} onsort={lineUp} onrepos={openTag} onremove={dropTag} onclose={() => (sorting = undefined)} />
+{/if}
+
+{#if grouping}
+  {const { name } = $derived(grouping)}
+  <TagDialog {name} color={colors[name] ?? freshColor(Object.values(colors))} {repos} {accounts} {names} onset={(next, color, paths) => setGroup(name, next, color, paths)} onclose={() => (grouping = undefined)} />
+{/if}
 
 {#if measuring}
   <StorageDialog {repos} onclose={() => (measuring = false)} />
@@ -1850,8 +2095,8 @@
   }
 
   /* So small that the dots have to touch to be bright. */
-  :is(.plate, .many) :global(circle) {
-    r: 5px;
+  :is(.plate, .many) :global(.bulbs) {
+    stroke-width: 10px;
   }
 
   /* A light runs through the green letters. */
@@ -1977,6 +2222,12 @@
     height: 10px;
     border-radius: 50%;
     box-shadow: var(--led);
+  }
+
+  .shelves {
+    position: relative;
+    z-index: 5;
+    flex-shrink: 0;
   }
 
   .cards {
@@ -2120,7 +2371,7 @@
     min-height: 60px;
     padding: 6px 10px 6px 14px;
     border-radius: 11px;
-    transition: background-color 180ms ease, box-shadow 180ms ease;
+    transition: background-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
     animation: arrive 240ms var(--ease-out) calc(var(--n) * 14ms) backwards;
   }
 
@@ -2490,7 +2741,7 @@
       grid-row: 1 / 3;
     }
 
-    .as-rows .remote {
+    .as-rows .under {
       grid-area: remote;
     }
 
@@ -2505,6 +2756,7 @@
 
   /* The name needs the room. What to do next takes the place of the letter, and the history is behind the name. */
   @container (max-width: 440px) {
+    .tool.stick,
     :is(.as-rows, .as-owners) .graph,
     .as-rows .item:has(.next :global(.key:not(.plain))) .letter,
     .as-rows .next:has(:global(.plain)) {
@@ -2553,7 +2805,62 @@
     border-radius: 3px;
   }
 
+  /* Where it is, and beside that what you call it, or under it where there is no room. */
+  .under {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 9px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  /* The one the tag in your hand goes on. Those that have it already step back. */
+  .taking,
+  :is(.as-rows, .as-owners) .taking {
+    position: relative;
+    background-color: var(--hover);
+    box-shadow: var(--key);
+  }
+
+  .has {
+    opacity: 0.45;
+  }
+
+  .marks {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    max-width: 100%;
+  }
+
+  /* A name you can read goes before a low row. */
+  .marks > :global(.sticker) {
+    flex-shrink: 0;
+  }
+
+  .tool.stick {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin-right: -27px; /* no new line only for this */
+    border-radius: 6px;
+    color: transparent;
+  }
+
+  .item:hover .stick,
+  .stick:focus-visible {
+    color: var(--quiet);
+  }
+
+  /* Only the name is there, so its tags stand under that. A right click gives it the first one. */
+  .as-owners .under:not(:has(:global(.sticker))) {
+    display: none;
+  }
+
   .remote {
+    max-width: 100%;
     line-height: 20px;
     overflow: hidden;
     color: var(--quiet);

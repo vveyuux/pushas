@@ -1,0 +1,183 @@
+<script lang="ts">
+  /** A tag of a repo: a button with a bulb behind glass in its color. */
+  let {
+    name,
+    color = '#74747e',
+    count,
+    lit = false,
+    small = false,
+    hollow = false,
+    title = name,
+    onclick,
+    oncontextmenu,
+    onpointerdown,
+  }: {
+    name: string
+    /** Without one the glass is clear. */
+    color?: string
+    /** How many repos have it. */
+    count?: number
+    /** The bulb burns: the one you look at, or one that is on this repo. */
+    lit?: boolean
+    /** On a repo in the list. */
+    small?: boolean
+    /** Its place while it is in your hand, or where it would go. As big as it is, so nothing moves when it lies there. */
+    hollow?: boolean
+    title?: string
+    onclick?: () => void
+    oncontextmenu?: (event: MouseEvent) => void
+    onpointerdown?: (event: PointerEvent) => void
+  } = $props()
+</script>
+
+<button type="button" class={['sticker', { lit, small, hollow }]} style:--color={color} aria-pressed={small ? undefined : lit} {title} onclick={() => onclick?.()} {oncontextmenu} {onpointerdown}>
+  <span>{name}</span>{#if count !== undefined}<small>{count}</small>{/if}
+</button>
+
+<style>
+  /* The frame. It is dark by day too, as around every screen here. */
+  .sticker {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    flex: 0 1 auto;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    max-width: 200px;
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(#55555d, #222226);
+    /* No blur here or on the glass. There are dozens of these, and each blur is drawn again in every frame while they move. */
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 0 0 1px rgb(0 0 0 / 0.55), 0 2px 0 color-mix(in srgb, var(--dusk) 60%, transparent), 0 3px 0 color-mix(in srgb, var(--dusk) 40%, transparent), 0 4px 0 -1px color-mix(in srgb, var(--dusk) 30%, transparent);
+    color: color-mix(in oklab, var(--color) 38%, #fff);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    transition: color 160ms ease, transform 160ms var(--ease-out);
+  }
+
+  /* The glass, and over it the same glass with the light on. */
+  .sticker::before,
+  .sticker::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    z-index: -1;
+    border-radius: 7px;
+  }
+
+  .sticker::before {
+    background:
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.055) 0 1px, transparent 1px 3px),
+      linear-gradient(rgb(0 0 0 / 0.42), transparent 4px),
+      linear-gradient(rgb(255 255 255 / 0.2), transparent 42%),
+      radial-gradient(70% 90% at 50% 100%, color-mix(in oklab, var(--color) 70%, #000), transparent),
+      color-mix(in oklab, var(--color) 38%, #0b0b0d);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.7);
+  }
+
+  /* A bulb is on at once and goes out slowly. */
+  .sticker::after {
+    background:
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.12) 0 1px, transparent 1px 3px),
+      radial-gradient(65% 85% at 50% 55%, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.24)),
+      var(--color);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 0 8px var(--color), 0 0 16px color-mix(in oklab, var(--color) 70%, transparent);
+    visibility: hidden; /* or it is drawn all the same */
+    opacity: 0;
+    transition: opacity 300ms ease, visibility 0s 300ms;
+  }
+
+  .lit::after {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 90ms ease;
+  }
+
+  .sticker:hover:not(.lit) {
+    color: color-mix(in oklab, var(--color) 14%, #fff);
+  }
+
+  /* Stays in while it burns. */
+  .lit {
+    color: #121214;
+    transform: translateY(1px);
+    transition-duration: 90ms;
+  }
+
+  .sticker:active {
+    transform: translateY(1.5px) scale(0.975);
+  }
+
+  span {
+    overflow: hidden;
+    padding-block: 5px 7px; /* room for the marks above and below Thai letters, and more below: so the middle of the small letters is that of the number, and of the glass */
+    text-overflow: ellipsis;
+  }
+
+  small {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    opacity: 0.85;
+  }
+
+  /* A socket with a glow in it, that waits for the bulb. */
+  .hollow {
+    background: color-mix(in srgb, var(--color) 20%, rgb(0 0 0 / 0.3));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color) 75%, transparent), 0 0 9px color-mix(in srgb, var(--color) 50%, transparent);
+  }
+
+  .hollow > * {
+    visibility: hidden;
+  }
+
+  .hollow::before,
+  .hollow::after {
+    display: none;
+  }
+
+  .small {
+    max-width: 136px;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 7px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 0 0 1px rgb(0 0 0 / 0.5), 0 2px 0 color-mix(in srgb, var(--dusk) 60%, transparent);
+    font-size: 11.5px;
+  }
+
+  .small::before,
+  .small::after {
+    inset: 2px;
+    border-radius: 5px;
+  }
+
+  .small::after {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 0 8px color-mix(in oklab, var(--color) 80%, transparent);
+  }
+
+  .small span {
+    padding-block: 3px 5px;
+  }
+
+  /* The whole list changes at once with these, see turn(). */
+  .small,
+  .small::after {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sticker,
+    .sticker::after {
+      transition: none;
+    }
+
+    .sticker:active {
+      transform: none;
+    }
+  }
+</style>

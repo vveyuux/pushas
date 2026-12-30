@@ -5,7 +5,11 @@ const z = (ms) => new Promise((r) => setTimeout(r, ms)),
   $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
   D = () => $$('dialog[open]:not([data-leaving])').at(-1),
-  F = __F
+  F = __F,
+  // Nothing hears a press while a window goes, and on a busy computer that takes a while.
+  gone = async () => {
+    for (let i = 0; i < 40 && $('dialog[data-leaving]'); i++) await z(50)
+  }
 const vis = (l) => l.filter((e) => e.offsetParent),
   type = (e, v) => {
     e.value = v
@@ -18,6 +22,7 @@ const vis = (l) => l.filter((e) => e.offsetParent),
   close = async () => {
     D().dispatchEvent(new Event('cancel', { cancelable: true }))
     await z(420)
+    await gone()
   }
 const dock = async (i) => {
   $('nav .plus').closest('button').click()
@@ -96,7 +101,8 @@ const code = () => D().querySelector('.deck .code') ?? D().querySelector('.peek.
 const acted = () => W.acts.at(-1),
   acts = (n) => W.acts.filter((a) => a.act === n).length,
   by = (l, at = D()) => [...at.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? '').startsWith(l)),
-  act = () => $('.toast .text .button'),
+  // A window has its own copy of the messages, and what is behind it can't be pressed.
+  act = () => (D() ?? document).querySelector('.toast .text .button') ?? $('.toast .text .button'),
   press = async (e, ms = 350) => {
     e.click()
     await z(ms)
@@ -110,7 +116,7 @@ const acted = () => W.acts.at(-1),
   menu = async (t, i) => {
     t.click()
     await z(350)
-    const o = [...$$('[popover]:popover-open [role=option]')],
+    const o = [...$$('[popover]:not(dialog):popover-open [role=option]')],
       x = typeof i === 'number' ? o.at(i) : o.find((e) => e.innerText.trim().startsWith(i))
     if (!x) throw Error('no choice ' + i + ' in ' + o.map((e) => e.innerText.trim()))
     x.click()
@@ -212,6 +218,7 @@ const T0 = (() => {
 const esc = async () => {
   D().dispatchEvent(new Event('cancel', { cancelable: true }))
   await z(500)
+  await gone()
 }
 // Goes through every window of the app, and calls `look` in each.
 const tour = async (look) => {

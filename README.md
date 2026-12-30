@@ -74,9 +74,22 @@ If you haven't pushed the wrong commits yet, **Fix** in the history of the repo 
 
 The first time, PushAs looks through every commit you ever made and tells you how many have the wrong account. It also asks about emails it doesn't know that come with your name.
 
+### Put your repos in groups
+
+Give repos tags of your own, such as a client, a team, or what you do later. They are buttons with a light in them, each in a color and shade you choose: press one and only its repos are left. Drag a tag down to a repo to put it on, and drag it off to take it off. All your tags are in one window too, where you make new ones, change a name, color or shade, choose the repos of one, and drag them into your order. When there are many, the rest waits in a drawer over the list. The filter and **Ctrl or Cmd with K** find them too. Only PushAs knows your tags: nothing of them is in git.
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/tags-dark.webp">
+  <img src="docs/tags-light.webp" alt="The list of repos with tags over it. One tag is lit, and only the three repos that have it are shown">
+</picture>
+
+</div>
+
 ### Work in a repo
 
-Click a repo, and it opens in a tab. **Changes** shows what is different since the last commit, and follows along while you work in your editor. Stage whole files, parts or single lines, write what you did, and commit. The account and email the commit gets are right above the message, and people who wrote it with you can go on it too. A message you didn't finish is still there tomorrow. **< >** opens the repo or a file in your editor; with more than one, PushAs asks once which one you use. Did you forget something that belongs in an older commit? The small arrow next to **Change the last commit** puts it there.
+Click a repo, and it opens in a tab, which you can drag to another place. **Changes** shows what is different since the last commit, and follows along while you work in your editor. Stage whole files, parts or single lines, write what you did, and commit. The account and email the commit gets are right above the message, and people who wrote it with you can go on it too. A message you didn't finish is still there tomorrow. **< >** opens the repo or a file in your editor; with more than one, PushAs asks once which one you use. Did you forget something that belongs in an older commit? The small arrow next to **Change the last commit** puts it there.
 
 <div align="center">
 
@@ -109,7 +122,7 @@ Branches, remotes, tags and stashes are on the left of both. Double-click a bran
 
 </div>
 
-**Ctrl or Cmd with K** finds everything by name: a repo, a branch, a setting, or something to do.
+**Ctrl or Cmd with K** finds everything by name: a repo, a tag, a branch, a setting, or something to do.
 
 ### Keep files out of git
 

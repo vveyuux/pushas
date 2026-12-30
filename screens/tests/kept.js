@@ -93,7 +93,7 @@ F.net = 100
 F.fail.push = ['[aim] feature follows ann/fix, which has another name. Push to that one, or make feature on github.com?']
 await press(by(T0.push), 700)
 {
-  const ways = [...$('.toast .text').querySelectorAll('.button')]
+  const ways = [...D().querySelector('.toast .text').querySelectorAll('.button')]
   ok('two ways to go', ways.length === 2 && /ann\/fix/.test(ways[0].innerText) && /feature/.test(ways[1].innerText), ways.map((w) => w.innerText))
   await press(ways[0], 700)
   ok('goes where you said', last('push').to === 'ann/fix', last('push'))

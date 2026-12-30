@@ -18,7 +18,7 @@ const whole = async (name, root) => {
     )) {
       b.click()
       await new Promise((r) => setTimeout(r, 40))
-      const l = document.querySelector('[popover]:popover-open')
+      const l = document.querySelector('[popover]:not(dialog):popover-open')
       if (l) {
         const cut = [...l.querySelectorAll('.label')].filter((e) => e.scrollWidth > e.clientWidth)
         if (cut.length) bad.add('menu ' + b.getAttribute('aria-label') + ': ' + cut.map((e) => e.innerText + ' ' + e.scrollWidth + '>' + e.clientWidth))

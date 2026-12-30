@@ -13,7 +13,7 @@ const clickOn = async (n, o = {}) => {
     const b = e.getBoundingClientRect()
     e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.left + 40, clientY: b.top + 14 }))
     await z(450)
-    return $$('[popover]:popover-open [role=option]')
+    return $$('[popover]:not(dialog):popover-open [role=option]')
   }
 await clickOn('App.svelte')
 await shut()

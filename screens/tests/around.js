@@ -13,7 +13,7 @@ ok('without a pull', count('pull') === 0 && !$('.list[popover]:popover-open'), c
 ok('a pull can rebase', acted().act === 'pulls' && acted().rebase === true && toasts().length === 1, acted())
 how().click()
 await z(350)
-ok('and it says which one it is', $('[popover]:popover-open [aria-selected=true]')?.id.endsWith('-1'))
+ok('and it says which one it is', $('[popover]:not(dialog):popover-open [aria-selected=true]')?.id.endsWith('-1'))
 await hold({ key: 'Escape' })
 await clear()
 await aside()
@@ -112,7 +112,7 @@ await clear()
   const m = $('.list[popover]:popover-open')?.getBoundingClientRect()
   ok('a click on a folder opens its menu there', m && Math.abs(m.left - q.left - 40) < 3, m && [m.left, q.left])
 }
-$('[popover]:popover-open [role=option]').click()
+$('[popover]:not(dialog):popover-open [role=option]').click()
 await z(1300)
 ok('goes into the other folder', $$('dialog[open]:not([data-leaving])').length === 1 && D().querySelector('h2').innerText === other.name, [
   $$('dialog[open]').length,

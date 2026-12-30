@@ -5,7 +5,12 @@ ok('five things in it', D().querySelectorAll('.card').length === 5)
 D().querySelector('button.paper').click()
 await z(250)
 ok('one less', num() === '5', num())
-D().querySelector('[data-path$=client-work]').click()
+{
+  // The bar comes only when there is more than fits, and never on the way.
+  const view = D().querySelector('.view'),
+    seen = await film(() => D().querySelector('[data-path$=client-work]').click(), 320, () => view.matches('.long'))
+  ok('no scroll bar for a moment', !seen.some((on, i) => i && on && !seen[i - 1]), seen)
+}
 await z(900)
 ok('goes in', D().querySelectorAll('.where nav button').length === 2 && D().querySelectorAll('button.paper').length === 3)
 fits('level 2')

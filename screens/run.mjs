@@ -36,7 +36,9 @@ for (const language of ['en', 'th']) {
 }
 const help = read('help.js')
 for (const name of names) {
-  const end = `ok('no errors',!__err.length,__err);return out.join('\\n')`
+  // A window that is gone must not keep the page from being pressed.
+  const free = `await z(400);if(!$('dialog')){let heard;addEventListener('click',()=>heard=true,{once:true});$('.shell').click();ok('the page can be pressed again',heard&&($('.shell').inert===$('.shell').matches('.away')))}`
+  const end = `${free}\nok('no errors',!__err.length,__err);return out.join('\\n')`
   writeFileSync(join(out, `${name}.js`), `${help}\ntry{\n${read(`tests/${name}.js`)}\n}catch(e){out.push('THROW '+e.message)}\n${end}`)
 }
 

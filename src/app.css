@@ -573,6 +573,8 @@ button.cap:active {
 }
 
 dialog {
+  max-width: calc(100% - 38px);
+  max-height: calc(100% - 38px);
   padding: 24px;
   border: 0;
   border-radius: 22px;
@@ -845,4 +847,73 @@ dialog[data-leaving]::backdrop {
   .picks li button i {
     transition: none;
   }
+}
+
+/* What scrolls in here fades at both ends, and lies further in than that. It is always the same, as a mask that changes draws all of it again in every frame. */
+.fades {
+  -webkit-mask-image: linear-gradient(transparent, #000 13px, #000 calc(100% - 13px), transparent);
+  mask-image: linear-gradient(transparent, #000 13px, #000 calc(100% - 13px), transparent);
+}
+
+/* It keeps the room for its bar, which is there when there is more than fits. See `bar` in leave.ts. */
+.calm {
+  padding-right: 14px;
+  overflow: hidden;
+}
+
+.calm.long {
+  padding-right: 0;
+  overflow-y: scroll;
+}
+
+/* A button in the end of a field. It comes up where it is, so the field keeps its size. */
+.within {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+}
+
+.within .button {
+  height: 28px;
+  min-height: 0;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  transition: opacity 160ms ease, transform 140ms var(--ease-out), background-color 140ms ease, box-shadow 140ms ease;
+}
+
+/* A tag in the hand, see carry.ts. */
+.carried {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  pointer-events: none;
+  will-change: transform; /* moving it draws nothing again */
+}
+
+/* Its light on what is under it, and its shadow. It lets go of both when it comes down. */
+.carried::before,
+.carried::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  transition: opacity 180ms ease;
+}
+
+.carried::before {
+  inset: -54px -64px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color) 42%, transparent), color-mix(in srgb, var(--color) 14%, transparent) 55%, transparent);
+}
+
+.carried::after {
+  inset: 8px -12px -24px;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
+}
+
+.carried.down::before,
+.carried.down::after {
+  opacity: 0;
 }

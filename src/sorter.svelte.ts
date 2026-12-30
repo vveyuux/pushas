@@ -1,9 +1,10 @@
+import { tick } from 'svelte'
 import { prefersReducedMotion } from 'svelte/motion'
 import { play } from './sound.svelte'
 
-const LAND = 240 // as long as the cards take to their places, see `.moving` in App.svelte
+const LAND = 240 // as long as the cards take to their places, see `.moving` in App.svelte and RepoWindow.svelte
 
-/** Cards in a row or a column to drag into another order. The others make room, and `move` hears of it when the card has landed. */
+/** Cards or tabs in a row or a column to drag into another order. The others make room, and `move` hears of it when the card has landed. */
 export function sorter(move: (from: number, to: number) => void) {
   let drag = $state.raw<{ from: number; to: number; by: number; room: number; held: boolean }>()
   let across = $state(false)
@@ -26,13 +27,16 @@ export function sorter(move: (from: number, to: number) => void) {
     land = () => {
       clearTimeout(timer)
       land = drag = undefined
-      if (to !== from) move(from, to)
+      if (to === from) return
+      const focused = document.activeElement as HTMLElement | null
+      move(from, to)
+      tick().then(() => focused?.isConnected && focused !== document.activeElement && focused.focus({ preventScroll: true })) // one that moves in the page loses it
     }
   }
 
   function grab(event: PointerEvent, box: HTMLElement, from: number) {
     // A finger scrolls them.
-    if (event.button || event.pointerType === 'touch' || stop || (event.target as Element).closest('.check, .seal, .button')) return
+    if (event.button || event.pointerType === 'touch' || stop || (event.target as Element).closest('.check, .seal, .button, .shut')) return
     const places = measure(box)
     const { all, gap } = places
     if (all.length < 2) return

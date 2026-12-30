@@ -10,7 +10,7 @@ for (let i = 2; i < 9; i++) {
   const q = e.getBoundingClientRect()
   e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 60, clientY: q.top + 9 }))
   await z(450)
-  const o = [...$$('[popover]:popover-open [role=option]')].find((x) => x.innerText.trim() === T0.worked)
+  const o = [...$$('[popover]:not(dialog):popover-open [role=option]')].find((x) => x.innerText.trim() === T0.worked)
   if (o) {
     o.click()
     await z(900)

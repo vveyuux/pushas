@@ -70,7 +70,7 @@ function write(pen: Pen, text: string, x: number, y: number, { color = INK, size
   pen.globalAlpha = 1
 }
 
-function box(pen: Pen, x: number, y: number, w: number, h: number, r: number, fill: string) {
+function box(pen: Pen, x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient) {
   pen.fillStyle = fill
   pen.beginPath()
   pen.roundRect(x, y, w, h, r)
@@ -1702,4 +1702,66 @@ const some: Scene = {
   },
 }
 
-export const scenes: Record<string, Scene> = { tour, merge, into, files, big, part: some, start, begin, clone, join, hosts: places, changes: changed, ignore: ignored, branch: branched, stash: stashed, clash: clashed, push, auto, agents, submodules, remove, orange, fix, graph, email, sign, lost, trouble, gh, look, storage, update, data, pieces, force, tidy, reset, blame, hunt, places: found, trees, patch, keys, shim, move }
+/** A tag goes down to two of four repos. One press on it, and only those are left. */
+const tagged: Scene = {
+  lasts: 4.2,
+  draw(pen, time, w, h) {
+    const wide = Math.min(w - 44, 400)
+    const [left, top] = [(w - wide) / 2, h / 2 - 38]
+    const press = part(time, 2, 0.12) - part(time, 2.16, 0.2)
+    const burns = part(time, 2.08, 0.1)
+    // A button with a bulb behind green glass.
+    const lamp = (x: number, y: number, size: number, alpha: number) => {
+      if (!alpha) return
+      const name = 'client'
+      pen.font = `600 ${size}px Anuphan, system-ui, sans-serif`
+      const [long, tall, edge] = [pen.measureText(name).width + size * 2, size * 2.2, size / 5]
+      const shape = (inset: number, fill: string | CanvasGradient) => box(pen, x + inset, y - tall / 2 + inset, long - inset * 2, tall - inset * 2, size * 0.7 - inset, fill)
+      const down = (...colors: string[]) => {
+        const fill = pen.createLinearGradient(0, y - tall / 2, 0, y + tall / 2)
+        colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color))
+        return fill
+      }
+      pen.globalAlpha = alpha
+      shape(-1, '#000')
+      shape(0, down('#66666f', '#222226'))
+      shape(edge, down('#2f5a48', '#10382a', '#0f4a35'))
+      if (burns) {
+        pen.globalAlpha = alpha * burns
+        pen.save()
+        pen.shadowColor = second.color
+        pen.shadowBlur = size * 1.6
+        shape(edge, down('#6fd6ae', '#a5f0d0', '#5cc99f'))
+        pen.restore()
+      }
+      write(pen, name, x + size, y + 1, { size, alpha: alpha * (1 - burns), color: '#b4ddcd' })
+      write(pen, name, x + size, y + 1, { size, alpha: alpha * burns, color: '#121214' })
+    }
+    pen.save()
+    pen.translate(left + 30, top - 28)
+    pen.scale(1 - press * 0.05, 1 - press * 0.05)
+    lamp(-30, 0, 15, out(time, 0.3))
+    pen.restore()
+    for (const [n, name] of [repos[0], 'website', repos[1], repos[2]].entries()) {
+      const has = n % 2 === 0
+      const gone = has ? 0 : out(time, 2.2, 0.3)
+      const y = top + 14 + (n - (n === 2 ? glide(time, 2.35, 0.6) : 0)) * 34
+      const at = 0.6 + n * 0.3
+      dot(pen, left + 8, y, 6, n % 3 ? second.color : first.color, 1 - gone)
+      write(pen, name, left + 28, y + 1, { alpha: 1 - gone, max: 120 })
+      if (has && time > at) {
+        // Down from the one above, leaning into the way it goes.
+        const way = glide(time, at, 0.5)
+        const [x, down] = [left + 128 * way, top - 28 + (y - top + 28) * way]
+        pen.save()
+        pen.translate(x + 28, down)
+        pen.rotate(Math.sin(way * Math.PI) * 0.16)
+        lamp(-28, 0, 15 - way * 3, Math.min(1, part(time, at, 0.08)))
+        pen.restore()
+      }
+      for (let x = left + 230; x < left + wide; x += 26) dot(pen, x, y, 1.6, NONE, (1 - gone) * 0.5)
+    }
+  },
+}
+
+export const scenes: Record<string, Scene> = { tags: tagged, tour, merge, into, files, big, part: some, start, begin, clone, join, hosts: places, changes: changed, ignore: ignored, branch: branched, stash: stashed, clash: clashed, push, auto, agents, submodules, remove, orange, fix, graph, email, sign, lost, trouble, gh, look, storage, update, data, pieces, force, tidy, reset, blame, hunt, places: found, trees, patch, keys, shim, move }

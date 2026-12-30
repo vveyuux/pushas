@@ -158,8 +158,8 @@
   }
 
   /* So small that the dots have to touch to be bright. */
-  .screen :global(circle) {
-    r: 5px;
+  .screen :global(.bulbs) {
+    stroke-width: 10px;
   }
 
   @media (prefers-reduced-motion: reduce) {

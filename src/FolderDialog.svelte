@@ -9,7 +9,7 @@
   import Folder, { shades } from './Folder.svelte'
   import { behind, hostName } from './hosts'
   import { answer, repoCount, t } from './i18n.svelte'
-  import { leave, show } from './leave'
+  import { bar, leave, show } from './leave'
   import Letter from './Letter.svelte'
   import { logoOf } from './logos'
   import { play } from './sound.svelte'
@@ -121,7 +121,7 @@
     {/if}
   </div>
 
-  <div class="view" bind:this={view} style:height={tall ? `${tall}px` : null}>
+  <div class="view calm" bind:this={view} {@attach bar} style:height={tall ? `${tall}px` : null}>
     {#key now}
       <div class={['grid', { deeper }]} bind:offsetHeight={tall} out:pass>
         {#each now.entries as entry, n (entry.path)}
@@ -277,7 +277,6 @@
     display: grid;
     min-height: 120px;
     margin: 0 -24px;
-    overflow: hidden auto;
     transition: height 320ms var(--ease-out);
   }
 
@@ -288,7 +287,7 @@
     gap: 26px 24px;
     align-self: start;
     justify-content: center;
-    padding: 30px 16px 28px; /* three folders fit beside a scrollbar */
+    padding: 30px 14px 28px 28px; /* three folders fit, and beside the scrollbar they are in the middle */
   }
 
   /* The level that goes takes no clicks. */

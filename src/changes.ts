@@ -7,6 +7,27 @@ export type Version = { version: string; day: string; brief?: Line; new?: Line[]
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.8.2',
+    day: '2026-12-30',
+    brief: { en: 'Put tags on your repos and see one group at a time, and drag the tabs of open repos into the order you like.', th: 'ติด tag ให้ repo แล้วดูทีละกลุ่มได้ และลากสลับแท็บของ repo ที่เปิดอยู่ได้' },
+    new: [
+      { en: 'Put tags on your repos, as client, team or later. They are buttons with a light in them, over the list: press one and only its repos are left. Drag a tag down to a repo to put it on, and drag it off to take it off.', th: 'ติด tag ให้ repo ได้ เช่น ลูกค้า ทีม หรือทำทีหลัง เป็นปุ่มมีไฟอยู่เหนือรายการ กดอันไหนก็เห็นเฉพาะ repo กลุ่มนั้น ลาก tag ลงมาวางบน repo ก็ติดเลย ลากออกก็หลุด' },
+      { en: 'All your tags are in one window. Make a new one there, change a name, color or shade, choose the repos of one, drag them into your order, or remove one, with a way back.', th: 'Tag ทั้งหมดอยู่ในหน้าต่างเดียว สร้างใหม่ เปลี่ยนชื่อ สี ความเข้ม เลือก repo ลากเรียง หรือเอาออกได้ที่นั่น เอาออกแล้วก็เอากลับมาได้' },
+      { en: 'When there are many tags, the rest is in a drawer. Typing a tag or pressing Ctrl or Cmd with K finds its repos. Only PushAs knows your tags, git does not.', th: 'ถ้ามี tag เยอะ ที่เหลือจะอยู่ในลิ้นชัก พิมพ์ชื่อ tag หรือกด Ctrl หรือ Cmd กับ K ก็เจอ repo ของมัน มีแค่ PushAs ที่รู้จัก tag ของคุณ ไม่ได้เขียนลงใน git' },
+      { en: 'Drag the tab of an open repo to another place. With the keyboard, hold Alt and press an arrow. The order is kept.', th: 'ลากแท็บของ repo ที่เปิดอยู่เพื่อสลับที่ได้ ถ้าใช้คีย์บอร์ดให้กด Alt ค้างแล้วกดลูกศร ลำดับจะจำไว้ให้' },
+    ],
+    better: [
+      { en: 'With hundreds of repos, the list, its layouts, the accounts beside it and the filter answer several times as fast.', th: 'ถ้ามี repo เป็นร้อย รายการ การสลับมุมมอง การกด account และช่องค้นหา เร็วขึ้นหลายเท่า' },
+      { en: 'Every window comes up sooner after you press, and shuts without a stutter.', th: 'ทุกหน้าต่างขึ้นไวกว่าเดิมหลังกด และปิดได้ไม่สะดุด' },
+      { en: 'Messages in the corner come up from below and stay solid on the way. When one follows another, the same plate changes its words and its size.', th: 'ข้อความที่มุมจอเลื่อนขึ้นมาจากข้างล่างแบบไม่โปร่งไม่แวบ และเมื่อมีข้อความใหม่ต่อกัน แผ่นเดิมจะเปลี่ยนคำและขนาดให้เลย' },
+    ],
+    fixed: [
+      { en: 'In the windows to choose repos from a folder and what stays out of git, a scroll bar came up for a moment and pushed things aside.', th: 'หน้าต่างเลือก repo จาก folder กับหน้าต่างเลือกว่าอะไรไม่เข้า git มีแถบเลื่อนโผล่ขึ้นมาแวบหนึ่ง แล้วดันของข้างในขยับ' },
+      { en: 'When the names of people who wrote a commit with you went away, the field for the message shrank for a moment and showed a scroll bar.', th: 'ตอนชื่อคนที่เขียน commit ด้วยกันหายไป ช่องข้อความหดลงแวบหนึ่งแล้วมีแถบเลื่อนโผล่' },
+      { en: 'Pressing Update made the message jump up and fade while another one came in under it.', th: 'กดอัปเดตแล้วข้อความกระโดดขึ้นแล้วจางไป ขณะที่อีกอันซ้อนขึ้นมาข้างใต้' },
+    ],
+  },
+  {
     version: '0.8.1',
     day: '2026-12-29',
     brief: { en: 'Choose what stays out of git, drag your accounts into the order you like, and music that starts and stops at once.', th: 'เลือกได้ว่าอะไรไม่เข้า git ลากสลับลำดับ account ได้ และเพลงเล่นกับหยุดทันทีที่กด' },

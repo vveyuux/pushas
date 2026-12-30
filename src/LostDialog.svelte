@@ -125,8 +125,8 @@
     animation: come 360ms var(--ease-out) calc(var(--n) * 45ms) backwards;
   }
 
-  .stage :global(circle) {
-    transition: fill 420ms ease calc(var(--n) * 55ms);
+  .stage :global(.bulbs) {
+    transition: stroke 420ms ease calc(var(--n) * 55ms);
   }
 
   ul {

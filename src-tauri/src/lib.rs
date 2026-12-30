@@ -315,6 +315,11 @@ fn sort_accounts(store: State<Store>, ids: Vec<String>) -> Reply<()> {
 }
 
 #[tauri::command(async)]
+fn set_tags(store: State<Store>, tags: BTreeMap<String, Vec<String>>, colors: BTreeMap<String, String>) -> Reply<()> {
+    store.set_tags(tags, colors)
+}
+
+#[tauri::command(async)]
 fn finished(store: State<Store>, path: String) -> Reply<Vec<Finished>> {
     store.finished(&path)
 }
@@ -721,6 +726,7 @@ pub fn run() {
             fix,
             save_accounts,
             sort_accounts,
+            set_tags,
             rules,
             try_rules,
             read_accounts,

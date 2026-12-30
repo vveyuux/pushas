@@ -16,7 +16,7 @@ const m = () => D().querySelector('footer .trigger'),
       await z(120)
       m().click()
       await z(300)
-      const it = $$('[popover]:popover-open [role=option]').find((e) => e.innerText.trim() === T0.does[3])
+      const it = $$('[popover]:not(dialog):popover-open [role=option]').find((e) => e.innerText.trim() === T0.does[3])
       if (it && !n--) {
         it.click()
         return z(700)

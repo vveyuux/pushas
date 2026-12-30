@@ -8,7 +8,7 @@ const right = async (name) => {
       q = e.getBoundingClientRect()
     e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 60, clientY: q.top + 9 }))
     await z(400)
-    return $$('[popover]:popover-open [role=option]')
+    return $$('[popover]:not(dialog):popover-open [role=option]')
   },
   offer = (all, words) => all.find((e) => e.innerText.trim().startsWith(words)),
   away = async () => (await hold({ key: 'Escape' }, 300), await shut()),

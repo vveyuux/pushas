@@ -228,7 +228,7 @@ export function aside(sound: () => void) {
 
 let rolled = 0
 
-export const play: Kit & { assign: (index: number) => void; success: () => void; fail: () => void; file: (into: boolean) => void; stamp: () => void } = {
+export const play: Kit & { assign: (index: number) => void; success: () => void; fail: () => void; lamp: (on: boolean) => void; file: (into: boolean) => void; stamp: () => void } = {
   press: () => kits[sound.kit].press(),
   tap: () => kits[sound.kit].tap(),
   tick: (step) => kits[sound.kit].tick(step),
@@ -249,6 +249,14 @@ export const play: Kit & { assign: (index: number) => void; success: () => void;
     note(pitch * 2, 0.05, 0.22, 0.03)
   },
   success: () => [659, 784, 1047].forEach((pitch, i) => note(pitch, i * 0.07, 0.24, 0.06)),
+  /** A light switch on the wall. It springs over and hits the other side, lower when it goes off. */
+  lamp(on) {
+    hit(on ? 2600 : 2100, 1.2, 0.006, on ? 0.3 : 0.26)
+    const after = on ? 0.014 : 0.017
+    hit(on ? 1700 : 1150, 3.5, on ? 0.022 : 0.026, 0.58, after)
+    thud(on ? 430 : 310, on ? 300 : 190, on ? 0.035 : 0.045, 0.22, after)
+    hit(on ? 4800 : 3600, 1.5, 0.004, on ? 0.2 : 0.14, after + 0.001)
+  },
   /** A sheet slides onto a pile, or off it again. */
   file(into) {
     hit(into ? 1500 : 2300, 0.8, 0.07, 0.11, 0, into ? 2700 : 1200, 0.02)

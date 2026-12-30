@@ -35,3 +35,10 @@ function fromHex(hex: string) {
   const y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360]
 }
+
+/** For the next tag: a color none of the others has, or the one that the fewest have. */
+export function fresh(colors: string[]) {
+  const used = colors.map((color) => read(color).hue)
+  const times = (hue: number) => used.filter((it) => it === hue).length
+  return paint([...hues].sort((a, b) => times(a) - times(b))[0], 6)
+}

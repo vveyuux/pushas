@@ -23,6 +23,7 @@
         [['Ctrl', 'Tab'], 'The next repo'],
         [[C, '1'], 'The first one, and so on up to 9'],
         [[C, 'W'], 'Close its tab'],
+        [[A, '←', '→'], 'Move its tab'],
         [[click, click], 'Double click a branch: switch to it'],
       ],
     },

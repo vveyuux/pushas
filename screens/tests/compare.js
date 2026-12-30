@@ -63,7 +63,7 @@ ok('a range', n >= 3, n)
     q = e.getBoundingClientRect()
   e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: q.left + 60, clientY: q.top + 9 }))
   await z(450)
-  const o = $$('[popover]:popover-open [role=option]')
+  const o = $$('[popover]:not(dialog):popover-open [role=option]')
   ok(
     'a right click is about all of them',
     o.length === D().querySelectorAll('.tray .do').length && D().querySelectorAll('.row.marked').length === n,

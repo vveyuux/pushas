@@ -53,7 +53,11 @@ ok('come back when you change that commit', chips().join() === 'Bo Chan' && D().
   chips(),
   D().querySelector('.box textarea').value,
 ])
-await press(D().querySelector('.toggle'), 500)
+{
+  const seen = await film(() => D().querySelector('.toggle').click(), 500, () => ((e) => [e.offsetHeight, e.offsetWidth - e.clientWidth, boxH()])(D().querySelector('.box textarea')))
+  ok('they glide away', between(seen.map((x) => x[2])), seen)
+  ok('and what you write in keeps its size, without a bar', seen.every(([high, bar]) => high >= seen[0][0] && bar < 4), seen)
+}
 ok('and go with it', !chips().length && !subj().value, chips())
 W.people = []
 await ask()

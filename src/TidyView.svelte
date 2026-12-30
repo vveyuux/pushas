@@ -605,7 +605,7 @@
     stroke-width: 1.6;
   }
 
-  .screen > svg:not(:has(circle)) {
+  .screen > svg:not(:has(.bulbs)) {
     margin: 0 5px;
   }
 
