@@ -4,6 +4,10 @@
 
 # PushAs
 
+[![Latest version](https://img.shields.io/github/v/release/vveyuux/pushas?label=version&labelColor=2b2b30&color=c8551b)](https://github.com/vveyuux/pushas/releases/latest)
+[![For macOS, Windows and Linux](https://img.shields.io/badge/for-macOS_%C2%B7_Windows_%C2%B7_Linux-55555c?labelColor=2b2b30)](#download)
+[![MIT license](https://img.shields.io/badge/license-MIT-55555c?labelColor=2b2b30)](LICENSE)
+
 **Ever pushed to a work repo with your personal email?**
 
 Git uses one name and email everywhere, unless you set up each repo by hand.<br>With two accounts on one computer, you forget once, and notice after the push.
