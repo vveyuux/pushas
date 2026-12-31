@@ -30,7 +30,7 @@
   } = $props()
 </script>
 
-<button type="button" class={['sticker', { lit, small, hollow }]} style:--color={color} aria-pressed={small ? undefined : lit} {title} onclick={() => onclick?.()} {oncontextmenu} {onpointerdown}>
+<button type="button" class={['sticker', { lit, small, hollow, high: !/[\p{Ll}\p{Lo}]/u.test(name) }]} style:--color={color} aria-pressed={small ? undefined : lit} {title} onclick={() => onclick?.()} {oncontextmenu} {onpointerdown}>
   <span>{name}</span>{#if count !== undefined}<small>{count}</small>{/if}
 </button>
 
@@ -121,7 +121,7 @@
 
   span {
     overflow: hidden;
-    padding-block: 5px 7px; /* room for the marks above and below Thai letters, and more below: so the middle of the small letters is that of the number, and of the glass */
+    padding-block: 5.5px 6.5px; /* room for the marks above and below Thai letters. It stands on one line with the number */
     text-overflow: ellipsis;
   }
 
@@ -170,6 +170,15 @@
 
   .small span {
     padding-block: 3px 5px;
+  }
+
+  /* Only capitals and digits: nothing goes below the line, so that is a bit lower to have them in the middle of the glass. */
+  .high span {
+    padding-block: 6.5px 5.5px;
+  }
+
+  .small.high span {
+    padding-block: 3.5px 4.5px;
   }
 
   /* The whole list changes at once with these, see turn(). */

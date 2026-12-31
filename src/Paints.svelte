@@ -6,12 +6,12 @@
   import { play } from './sound.svelte'
 
   /** A color, and with the knob how light or deep it is. */
-  let { color = $bindable() }: { color: string } = $props()
+  let { color = $bindable(), of = hues }: { color: string; /** Which there are to choose from. */ of?: number[] } = $props()
 
   const id = $props.id()
   let { hue, tone } = $state(untrack(() => read(color)))
   let tuning = $state(false)
-  const choices = untrack(() => (hues.includes(hue) ? hues : [hue, ...hues.slice(1)]))
+  const choices = untrack(() => (of.includes(hue) ? of : [hue, ...of.slice(1)]))
   let box: HTMLElement
 
   /** Escape closes the knob first, then the window it is in. */

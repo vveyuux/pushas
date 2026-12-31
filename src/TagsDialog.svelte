@@ -8,6 +8,7 @@
   import type { Repo } from './api'
   import Beam from './Beam.svelte'
   import { carry, placeAt } from './carry'
+  import { tagHues } from './color'
   import { t } from './i18n.svelte'
   import Key from './Key.svelte'
   import { bar, leave, pop, room, show } from './leave'
@@ -143,7 +144,7 @@
     <input class="field" autofocus autocomplete="off" autocapitalize="off" spellcheck="false" maxlength={MOST} aria-label={t('Find a tag, or name a new one')} placeholder={t('Find a tag, or name a new one')} bind:value={words} bind:this={input} oninput={() => (last = undefined)} onkeydown={(e) => e.key === 'Enter' && take(e)} />
     {#if typed && !there}<span class="within" transition:pop><button class="button main">{t('Create')}</button></span>{/if}
   </form>
-  {#if typed && !there}<div class="paints" transition:room>{#key fresh}<Paints bind:color={paint} />{/key}</div>{/if}
+  {#if typed && !there}<div class="paints" transition:room>{#key fresh}<Paints of={tagHues} bind:color={paint} />{/key}</div>{/if}
 
   <div class="low">
   {#if carried && !has(carried)}<Beam color={colors[carried]} round={14} />{/if}

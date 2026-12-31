@@ -67,6 +67,8 @@ export const strokes = {
   move: ['M2.5 4.5h7v5h-7zM10.5 10.5h7v5h-7z', 'M12.5 5h2.5v3M13.3 6.7L15 8.4l1.7-1.7'],
   report: ['M3.5 4h13v9.5H9L5.5 16.5v-3h-2z', 'M10 6.3v3.2M10 11.4v.01'],
   home: ['M4 4h4.5v4.5H4zM11.5 11.5H16V16h-4.5z', 'M11.5 4H16v4.5h-4.5zM4 11.5h4.5V16H4z'],
+  /** Lines from long to short, and which way they go. */
+  sort: ['M3.5 5.5h7M3.5 10h5M3.5 14.5h3', 'M14 4.5v11M11 12.5l3 3 3-3'],
   filter: ['', 'M3.5 5.5h13M6 10h8M8.5 14.5h3'],
   list: ['', 'M3.5 5.5h13M3.5 10h13M3.5 14.5h8'],
 } satisfies Record<string, [still: string, moves: string]>

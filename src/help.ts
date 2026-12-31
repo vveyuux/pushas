@@ -398,7 +398,7 @@ export const help: Record<Language, Topic[]> = {
       id: 'look',
       name: 'Look and sound',
       text: [
-        'The icons above the list show it as rows, as cards, or by owner. Appearance in Settings has the app icon, background, theme and language. Point at an icon or a background to try it.',
+        'The icons above the list show it as rows, as cards, or by owner. The button beside the filter sorts it by name, by where you committed last, or by tag. Or drag a repo to another place, and My order brings that back later. Appearance in Settings has the app icon, background, theme and language. Point at an icon or a background to try it.',
         'On a Mac, PushAs is in the menu bar too, also when the window is closed. A dot turns orange while a wrong commit can still be fixed. Turn it off in Appearance.',
         'Sound in Settings is a wheel. Push it to the side for the volume, all the way left is off. On the record player, press the record to play, turn it to wind, and press the key in the corner to give the app its color.',
       ],
@@ -830,7 +830,7 @@ export const help: Record<Language, Topic[]> = {
       id: 'look',
       name: 'หน้าตาและเสียง',
       text: [
-        'icon เหนือรายการใช้เปลี่ยนเป็นแบบแถว แบบการ์ด หรือจัดกลุ่มตามเจ้าของ ส่วน icon ของแอป พื้นหลัง โหมดสว่างหรือมืด และภาษา อยู่ที่ “หน้าตา” ในตั้งค่า ชี้ที่ icon หรือพื้นหลังเพื่อลองดูก่อนได้',
+        'icon เหนือรายการใช้เปลี่ยนเป็นแบบแถว แบบการ์ด หรือจัดกลุ่มตามเจ้าของ ปุ่มข้างช่องค้นหาใช้เรียงตามชื่อ commit ล่าสุด หรือ tag หรือจะลาก repo ไปวางเองก็ได้ แล้วเลือก “ลำดับของฉัน” เมื่ออยากกลับมา ส่วน icon ของแอป พื้นหลัง โหมดสว่างหรือมืด และภาษา อยู่ที่ “หน้าตา” ในตั้งค่า ชี้ที่ icon หรือพื้นหลังเพื่อลองดูก่อนได้',
         'บน Mac มี PushAs อยู่บนแถบเมนูด้วย ปิดหน้าต่างแล้วก็ยังอยู่ จุดเป็นสีส้มเมื่อมี commit ผิดที่ยังแก้ได้ ปิดได้ใน “หน้าตา”',
         '“เสียง” ในตั้งค่าเป็นล้อหมุน ดันไปด้านข้างเพื่อปรับความดัง สุดทางซ้ายคือปิด บนเครื่องเล่นแผ่น กดที่แผ่นเพื่อเล่น จับหมุนเพื่อกรอ กดปุ่มตรงมุมแล้วแอปจะเป็นสีของแผ่นนั้น',
       ],

@@ -275,7 +275,7 @@ Give a folder an account, and every repo in it uses that account, also the ones 
 
 ### Make it yours
 
-Your repos as rows, as cards, or grouped by owner. Light or dark, six backgrounds, an app color that changes with each song, nine app icons, three sound styles, a record player with six lo-fi records, English or Thai. The layouts are above the list, and the rest is in **Settings**, the last button in the dock.
+Your repos as rows, as cards, or grouped by owner, sorted by name, last commit or tag, or dragged into your own order. Light or dark, six backgrounds, an app color that changes with each song, nine app icons, three sound styles, a record player with six lo-fi records, English or Thai. The layouts and the order are above the list, and the rest is in **Settings**, the last button in the dock.
 
 <div align="center">
 

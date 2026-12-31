@@ -487,6 +487,14 @@ impl Store {
         Ok(saved.repos.into_iter().zip(counts).collect())
     }
 
+    /// When you last committed in each repo, in seconds, and 0 where you never did.
+    pub fn latest(&self) -> Res<BTreeMap<String, u64>> {
+        let saved = self.read()?;
+        let mine = saved.emails();
+        let last = in_parallel(&saved.repos, |path| self.history(path).iter().filter(|m| mine.contains(&m.email)).map(|m| m.last).max().unwrap_or(0));
+        Ok(saved.repos.into_iter().zip(last).collect())
+    }
+
     /// Every commit with one of your emails, or with only your name, so the app can ask if that email is yours.
     pub fn past(&self) -> Res<Past> {
         let saved = self.read()?;
@@ -2778,6 +2786,18 @@ pub mod tests {
         }
         let day = f.store.commits(31).unwrap().remove(&f.repo).unwrap().into_values().next().unwrap();
         assert_eq!(day, BTreeMap::from([("work@example.com".into(), 2), ("home@example.com".into(), 1)]));
+    }
+
+    #[test]
+    fn when_you_last_committed_and_not_a_teammate() {
+        let f = fixture("latest");
+        f.store.save_account(account("work")).unwrap();
+        assert_eq!(f.store.latest().unwrap()[&f.repo], 0);
+        for (who, date) in [("work", "2001-01-01T12:00:05Z"), ("work", "2000-01-01T12:00:00Z"), ("teammate", "2002-01-01T12:00:00Z")] {
+            let (author, date) = (format!("--author=x <{who}@example.com>"), format!("--date={date}"));
+            git(Some(&f.repo), &["commit", "-q", "--allow-empty", "-m", "x", &date, &author]).unwrap();
+        }
+        assert_eq!(f.store.latest().unwrap()[&f.repo], 978_350_405);
     }
 
     #[test]

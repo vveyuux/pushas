@@ -61,6 +61,7 @@
   import Toast from './Toast.svelte'
   import { foil } from './foil'
   import { flow, GLIDE, places } from './flow'
+  import { inLine, put, type Order } from './order'
   import { sorter } from './sorter.svelte'
   import { sortCommits, strangers, tally } from './activity'
   import { changes } from './changes'
@@ -146,7 +147,11 @@
   const own = $derived(new Set([...accounts.map((a) => a.email), data?.default_email ?? '', ...Object.keys(others).filter((email) => others[email])].map((e) => e.toLowerCase())))
   const all = $derived(tally(past ?? {}, repos, accounts, own))
   const asking = $derived(strangers(past ?? {}, own, others))
-  const viewed = $derived(repos.filter((r) => view === 'all' || (view === 'wrong' ? r.path in all.wrong : (r.account ?? (lost.has(r.path) ? 'lost' : 'none')) === view)))
+  let sort = $state((localStorage.getItem('repo-sort') ?? 'name') as Order)
+  let mine = $state.raw<string[]>(JSON.parse(localStorage.getItem('repo-order') ?? '[]')) // paths of the repos in your own order
+  let made = $state.raw<Record<string, number>>(JSON.parse(localStorage.getItem('repo-latest') ?? '{}')) // kept, so they are in line before git has said it again
+  const ordered = $derived.by(() => inLine(repos, sort, { mine, latest: made, tags: names }))
+  const viewed = $derived(ordered.filter((r) => view === 'all' || (view === 'wrong' ? r.path in all.wrong : (r.account ?? (lost.has(r.path) ? 'lost' : 'none')) === view)))
   /** Your tags, with how many of these repos have each. The last one has no name: the repos without a tag. */
   const colors = $derived(data?.tag_colors ?? {})
   const names = $derived(inOrder([...new Set([...Object.keys(colors), ...repos.flatMap((r) => r.tags)])], tagLine, repos))
@@ -165,10 +170,10 @@
   })
   /** Always every repo, so another view or layout only hides and moves rows. By owner, the one with the most repos comes first. */
   const listed = $derived.by(() => {
-    if (layout !== 'owners') return repos
+    if (layout !== 'owners') return ordered
     const owned: Record<string, Repo[]> = {}
     for (const r of shown) (owned[place(r.remote).owner] ??= []).push(r)
-    return [...Object.values(owned).sort((a, b) => b.length - a.length).flat(), ...repos.filter((r) => !shown.includes(r))]
+    return [...Object.values(owned).sort((a, b) => b.length - a.length).flat(), ...ordered.filter((r) => !shown.includes(r))]
   })
   /** The rows you have been near. The others are empty until then: with hundreds of repos, every press and every window would take all of them along. */
   const met = new Set<string>()
@@ -203,6 +208,44 @@
     return new Intl.RelativeTimeFormat(language.now, { numeric: 'auto' }).format(-back, 'day')
   }
 
+  function keepOrder(next: Order, line = mine) {
+    localStorage.setItem('repo-sort', (sort = next))
+    localStorage.setItem('repo-order', JSON.stringify((mine = line)))
+  }
+  async function readLast() {
+    made = fresh(await api.latest().catch(() => made), made)
+    localStorage.setItem('repo-latest', JSON.stringify(made))
+  }
+  async function sortRepos(next: Order) {
+    play.tap()
+    if (next === 'latest') await readLast()
+    // Your own begins as they lie now.
+    keepOrder(next, next === 'mine' && !mine.length ? ordered.map((r) => r.path) : mine)
+    turn()
+  }
+  /** Drag a row to another place. Whatever they were sorted by, from then on it is your own order. */
+  const lane = sorter(
+    (from, to) => {
+      const before = { sort, mine }
+      keepOrder('mine', put(ordered.map((r) => r.path), inList[from].path, inList[to].path, to > from))
+      play.slide()
+      if (before.sort !== 'mine') say(t('The repos are in your own order now.'), '', undefined, { label: t('Undo'), run: () => keepOrder(before.sort, before.mine) })
+    },
+    {
+      slots: (list) => [...list.querySelectorAll<HTMLElement>(':scope > .item:not([hidden])')],
+      // By owner it stays with its owner.
+      range(from, count) {
+        if (layout !== 'owners') return [0, count - 1]
+        const whose = inList.map((r) => place(r.remote).owner)
+        return [whose.indexOf(whose[from]), whose.lastIndexOf(whose[from])]
+      },
+      scroller: () => scroller(),
+    },
+  )
+  function grabRow(event: PointerEvent, repo: Repo) {
+    if (!(event.target as Element).closest('button:not(.open), .tag, .problem')) lane.grab(event, list!.firstElementChild as HTMLElement, nth.get(repo.path)!)
+  }
+
   function arrange(next: Layout) {
     localStorage.setItem('layout', next)
     layout = next
@@ -218,7 +261,9 @@
     upward = false
   }
   /** Which rows there are, and in what order. When that changes they glide, whatever changed it. */
-  const lined = $derived([layout, ...listed.filter((r) => shown.includes(r)).map((r) => r.path)].join('\n'))
+  const inList = $derived(listed.filter((r) => shown.includes(r)))
+  const nth = $derived(new Map(inList.map((r, i) => [r.path, i])))
+  const lined = $derived([layout, ...inList.map((r) => r.path)].join('\n'))
   let was: ReturnType<typeof places> | undefined
   let laid = '' // the layout they were in
   let tall = 0
@@ -280,6 +325,7 @@
     if (key === seen) return void (settled = turn) // nothing new, so the chart is left alone
     const days = await (counting ?? count())
     if (turn !== latest) return
+    if (sort === 'latest') await readLast() // with them, so the rows move once
     commits = fresh(days, commits)
     look(turn, key)
   }
@@ -1610,7 +1656,7 @@
         <h1><Title text={title} color={shownAccount?.color ?? 'var(--ink)'} /></h1>
         {#if astray}<button class="pill" onclick={() => (play.tap(), (missed = true))}>{astray === 1 ? t("1 thing is gone") : t('{n} things are gone', { n: astray })}</button>{/if}
         {#if view === 'wrong'}
-          <span class="tally">{commitCount(all.fix + all.pushed)}{#if all.fix}, {t('{n} can be fixed', { n: all.fix.toLocaleString('en') })}{/if}</span>
+          <span class="tally">{commitCount(all.fix + all.pushed)}{#if all.fix}<span class="fixes">, {t('{n} can be fixed', { n: all.fix.toLocaleString('en') })}</span>{/if}</span>
           <Recheck onrecheck={recheck} />
         {:else if missing && view !== 'none'}
           <button class="pill appears" onclick={() => show('none')}>{t('{n} without an account', { n: missing })}</button>
@@ -1658,6 +1704,18 @@
           bind:value={() => filter, (words) => ((filter = words), turn())}
           bind:this={filterBox}
         />
+        {#if repos.length > 1}
+          <Picker
+            class="sorts"
+            options={[{ value: 'mine', label: t('My order'), note: t('Drag them') }, { value: 'name', label: t('Name') }, { value: 'latest', label: t('Last commit') }, ...(names.length ? [{ value: 'tag', label: t('Tag') }] : [])]}
+            value={sort}
+            label={t('Sort repos')}
+            onpick={(by) => sortRepos(by as Order)}
+          >
+            {#snippet mark(option)}<Stroke name={({ mine: 'grip', name: 'list', latest: 'history', tag: 'tag' } as const)[option.value as Order]} size={18} />{/snippet}
+            <span class="sorting" title={t('Sort repos')}><Stroke name="sort" size={20} /></span>
+          </Picker>
+        {/if}
       </header>
 
       {#if names.length}
@@ -1669,7 +1727,7 @@
 
       <div class="cards">
         <section class="list" aria-label={t('Repos')} bind:this={list}>
-          <ul class={`as-${layout}`} hidden={!shown.length}>
+          <ul class={[`as-${layout}`, { moving: lane.moving }]} hidden={!shown.length}>
             {#each listed as repo, n (repo.path)}
               {const at = $derived(place(repo.remote))}
               {const account = $derived(accounts.find((a) => a.id === repo.account))}
@@ -1684,7 +1742,7 @@
               {/if}
               <!-- The name is the button of the row, for the keyboard. -->
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-              <li class={['item', { opens: !lost.has(repo.path), aimed: repo === aimed, taking: aim?.path === repo.path, has: aim && repo.tags.includes(aim.name) && repo.path !== pulled?.path }]} style:--n={Math.min(n, 12)} hidden={!shown.includes(repo)} data-path={repo.path} {@attach comesNear} onclick={(e) => pressRow(e, repo)} oncontextmenu={(e) => menuRow(e, repo)}>
+              <li class={['item', lane.card(nth.get(repo.path) ?? -1), { opens: !lost.has(repo.path), aimed: repo === aimed, taking: aim?.path === repo.path, has: aim && repo.tags.includes(aim.name) && repo.path !== pulled?.path }]} style:--n={Math.min(n, 12)} style:transform={nth.has(repo.path) ? lane.off(nth.get(repo.path)!) : undefined} hidden={!nth.has(repo.path)} data-path={repo.path} {@attach comesNear} onpointerdown={(e) => grabRow(e, repo)} onkeydown={(e) => nth.has(repo.path) && lane.key(e, list!.firstElementChild as HTMLElement, nth.get(repo.path)!)} onclick={(e) => pressRow(e, repo)} oncontextmenu={(e) => menuRow(e, repo)}>
                 {#if drawn.has(repo.path)}
                 {const takes = $derived(aim?.path === repo.path)}
                 {const mine = $derived(pulled?.path === repo.path)}
@@ -2248,6 +2306,26 @@
     line-height: 20px;
   }
 
+  .sorting {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: var(--tile) var(--sheen);
+    box-shadow: var(--key);
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .sorting:hover {
+    background-color: var(--tile-hover);
+  }
+
+  .sorting:active,
+  :global(.sorts[aria-expanded='true'] > .sorting) {
+    box-shadow: var(--pressed);
+  }
+
   .spot {
     width: 10px;
     height: 10px;
@@ -2411,6 +2489,27 @@
   ul[hidden],
   .item[hidden] {
     display: none;
+  }
+
+  /* One in your hand follows it, and the others make room. */
+  ul.moving {
+    cursor: grabbing;
+  }
+
+  .moving .item {
+    transition: transform 240ms var(--ease-out), background-color 180ms ease, box-shadow 180ms ease;
+    pointer-events: none;
+  }
+
+  .list .item.up {
+    z-index: 3;
+    background: var(--card) var(--sheen);
+    box-shadow: var(--key), 0 18px 28px -8px rgb(0 0 0 / 0.4);
+  }
+
+  .item.held {
+    transition: background-color 180ms ease, box-shadow 180ms ease;
+    will-change: transform;
   }
 
   /* It fades where it was, see flow.ts. */
@@ -3151,22 +3250,7 @@
     }
   }
 
-  @media (max-width: 820px) {
-    .toasts {
-      right: 12px;
-      bottom: 78px;
-      max-width: calc(100vw - 24px);
-    }
-
-    .shell {
-      padding: 0 12px;
-    }
-
-    main {
-      padding: 12px;
-      border-radius: 20px;
-    }
-
+  @media (max-width: 1020px) {
     /* Always two lines, so the list stays where it is when one of the keys comes or goes. */
     header {
       flex-wrap: wrap;
@@ -3185,6 +3269,10 @@
       order: 2;
     }
 
+    header :global(.sorts) {
+      order: 1;
+    }
+
     header .field {
       flex: 1 1 110px;
       order: 1;
@@ -3197,6 +3285,30 @@
       min-width: 0;
       max-height: 36px; /* two lines of dots; the card has the whole name */
       padding-left: 4px;
+    }
+  }
+
+  /* Each repo says it too. */
+  @media (max-width: 480px) {
+    .fixes {
+      display: none;
+    }
+  }
+
+  @media (max-width: 820px) {
+    .toasts {
+      right: 12px;
+      bottom: 78px;
+      max-width: calc(100vw - 24px);
+    }
+
+    .shell {
+      padding: 0 12px;
+    }
+
+    main {
+      padding: 12px;
+      border-radius: 20px;
     }
 
     /* One scroller for everything, with the accounts in a row on top. */
@@ -3302,6 +3414,7 @@
     }
 
     .moving .slot,
+    .moving .item,
     .slot > :global(article) {
       transition: none;
     }

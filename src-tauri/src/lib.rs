@@ -68,6 +68,11 @@ fn commits(store: State<Store>, days: u32) -> Reply<Commits> {
 }
 
 #[tauri::command(async)]
+fn latest(store: State<Store>) -> Reply<BTreeMap<String, u64>> {
+    store.latest()
+}
+
+#[tauri::command(async)]
 fn past(store: State<Store>) -> Reply<Past> {
     store.past()
 }
@@ -645,6 +650,7 @@ pub fn run() {
             stamp,
             commits,
             commits_on,
+            latest,
             past,
             set_emails,
             graph,

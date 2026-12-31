@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fresh, hues, paint } from './color.ts'
+import { fresh, hues, paint, read, tagHues, TONES } from './color.ts'
 import { few, group, inOrder, plus } from './tags.ts'
 
 const repos = [
@@ -30,11 +30,16 @@ test('nothing changes when nothing changes', () => {
 test('the next tag has a color of its own as long as there is one', () => {
   assert.equal(fresh([]), paint(hues[0], 6))
   assert.equal(fresh([paint(hues[0], 2)]), paint(hues[1], 6))
-  assert.equal(fresh([...hues, hues[0]].map((hue) => paint(hue, 6))), paint(hues[1], 6))
+  assert.equal(fresh([...tagHues, hues[0]].map((hue) => paint(hue, 6))), paint(hues[1], 6))
+  assert.equal(fresh(hues.map((hue) => paint(hue, 6))), paint(tagHues.find((hue) => !hues.includes(hue)), 6)) // orange
 })
 
 test('your order first, then the most used', () => {
   assert.deepEqual(inOrder(['Later', 'client', 'new', 'shop'], ['shop', 'gone'], repos), ['shop', 'client', 'Later', 'new'])
+})
+
+test('every color is read back as it was painted', () => {
+  for (const hue of tagHues) for (let tone = 1; tone <= TONES; tone++) assert.deepEqual(read(paint(hue, tone)), { hue, tone })
 })
 
 test('a row shows three, and always the one you look at', () => {

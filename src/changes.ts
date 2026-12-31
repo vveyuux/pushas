@@ -7,6 +7,20 @@ export type Version = { version: string; day: string; brief?: Line; new?: Line[]
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.8.3',
+    day: '2026-12-31',
+    brief: { en: 'Sort your repos, or drag them into your own order. And tags can be orange.', th: 'เรียง repo ได้หลายแบบ หรือลากเรียงเองก็ได้ และ tag มีสีส้มแล้ว' },
+    new: [
+      { en: 'Sort your repos by name, by where you committed last, or by tag, with the button beside the filter.', th: 'เรียง repo ตามชื่อ commit ล่าสุด หรือ tag ได้ จากปุ่มข้างช่องค้นหา' },
+      { en: 'Or drag a repo to another place: as rows, as cards, and by owner. With the keyboard, hold Alt and press an arrow. Your order is kept, also when you sort them another way for a while.', th: 'หรือลาก repo ไปวางตรงไหนก็ได้ ทั้งแบบแถว การ์ด และแบ่งตามเจ้าของ ถ้าใช้คีย์บอร์ดให้กด Alt ค้างแล้วกดลูกศร ลำดับของคุณจะจำไว้ให้ ถึงจะไปเรียงแบบอื่นก่อนก็กลับมาได้' },
+      { en: 'Tags can be orange.', th: 'Tag มีสีส้มแล้ว' },
+    ],
+    fixed: [
+      { en: 'A tag in capitals or digits, as HR or 2026, stood too high in its button.', th: 'Tag ที่เป็นตัวพิมพ์ใหญ่หรือตัวเลข เช่น HR หรือ 2026 ลอยสูงไป ไม่อยู่กลางปุ่ม' },
+      { en: 'In a window that is a bit narrow, the title over the list was cut off.', th: 'หน้าต่างที่แคบลงมาหน่อย หัวข้อเหนือรายการโดนตัด' },
+    ],
+  },
+  {
     version: '0.8.2',
     day: '2026-12-30',
     brief: { en: 'Put tags on your repos and see one group at a time, and drag the tabs of open repos into the order you like.', th: 'ติด tag ให้ repo แล้วดูทีละกลุ่มได้ และลากสลับแท็บของ repo ที่เปิดอยู่ได้' },

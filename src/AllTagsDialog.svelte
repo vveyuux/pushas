@@ -6,6 +6,7 @@
   import Above from './Above.svelte'
   import type { Repo } from './api'
   import { carry, fly, placeAt } from './carry'
+  import { tagHues } from './color'
   import { repoCount, t } from './i18n.svelte'
   import Key from './Key.svelte'
   import { bar, leave, pop, room, show } from './leave'
@@ -177,7 +178,7 @@
     {#if changed || !chosen}<span class="within" transition:pop><button class="button main" disabled={!changed}>{chosen ? (twin ? t('Join') : t('Rename')) : twin ? t('Edit tag') : t('Add')}</button></span>{/if}
   </form>
   {#if changed && twin}<p class="twin" transition:room>{chosen ? t('There is a tag {name} already. The two become one.', { name: twin }) : t('There is a tag {name} already.', { name: twin })}</p>{/if}
-  <div class="paints">{#key chosen || fresh}<Paints bind:color={() => color, (next) => (chosen ? onpaint(chosen, next) : (paint = next))} />{/key}</div>
+  <div class="paints">{#key chosen || fresh}<Paints of={tagHues} bind:color={() => color, (next) => (chosen ? onpaint(chosen, next) : (paint = next))} />{/key}</div>
 
   <div class="tray fades calm" role="group" aria-label={t('Your tags')} bind:this={tray} {@attach bar}><div class="pegs">
     <span class="peg"><Sticker name="+ {t('New tag')}" lit={!chosen} onclick={() => pick('')} /></span>

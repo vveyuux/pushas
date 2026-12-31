@@ -315,6 +315,8 @@ export const api = {
   /** Changes when something is committed, pushed or set in a repo. Cheap enough to ask every second. */
   stamp: () => invoke<string>('stamp'),
   commits: (days: number) => invoke<Commits>('commits', { days }),
+  /** When you last committed in each, in seconds. */
+  latest: () => invoke<Record<string, number>>('latest'),
   past: () => invoke<Past>('past'),
   setEmails: (emails: Record<string, boolean>) => invoke<void>('set_emails', { emails }),
   commitsOn: (day: string) => invoke<Record<string, Commit[]>>('commits_on', { day }),

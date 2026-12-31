@@ -5,6 +5,7 @@
   import { repoCount, t } from './i18n.svelte'
   import Letter from './Letter.svelte'
   import Maker from './Maker.svelte'
+  import { tagHues } from './color'
   import Paints from './Paints.svelte'
   import Sheet from './Sheet.svelte'
   import { play } from './sound.svelte'
@@ -54,7 +55,7 @@
   {#if !name}
   <!-- svelte-ignore a11y_autofocus -->
   <input class="field name" autofocus autocomplete="off" autocapitalize="off" spellcheck="false" maxlength={MOST} aria-label={t('Name')} placeholder={t('Name, as client or team')} bind:value={words} />
-  <div class="paints"><Paints bind:color={paint} /></div>
+  <div class="paints"><Paints of={tagHues} bind:color={paint} /></div>
   {/if}
   <div class="find">
     <input class="field" type="search" placeholder={t('Filter repos')} aria-label={t('Filter repos')} bind:value={filter} onkeydown={(e) => e.key === 'Enter' && e.preventDefault()} />

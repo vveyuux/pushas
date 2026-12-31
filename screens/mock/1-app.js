@@ -204,8 +204,10 @@ localStorage.removeItem('span')
       subject: words[Math.floor(rnd(back * 7 + n + i) * 10)],
     }))
   T.invoke = async (cmd, args) => {
-    if (!['commits', 'commits_on', 'graph'].includes(cmd)) return inner(cmd, args)
+    if (!['commits', 'commits_on', 'graph', 'latest'].includes(cmd)) return inner(cmd, args)
     const { repos } = await inner('load')
+    // The last ones by name committed last, but one never did.
+    if (cmd === 'latest') return Object.fromEntries(repos.map((r, i) => [r.path, i === 2 ? 0 : 1_700_000_000 + i * 60]))
     if (cmd === 'commits') {
       await new Promise((r) => setTimeout(r, 200))
       return Object.fromEntries(

@@ -297,6 +297,7 @@ await carry(lampOf('soon')(), middle(lampOf('client')()).map((v, n) => v + (n ? 
 ok('its place is open while you hold it', D().querySelectorAll('.tray .hollow').length === 1)
 await comesDown('in the window', lampOf('soon'))
 ok('drag it to another place', !all().startsWith('soon,') && kept() === all() && shelf().replace(/ \d+\*?/g, '').startsWith(all()), [all(), kept(), shelf()])
+ok('there is orange', D().querySelectorAll('.swatch').length === 8)
 await press(D().querySelector('.acts .key'), 600)
 ok('it goes, and the next one is open', !all().includes('soon') && !!field().value && !strip('soon') && !!act(), [all(), field().value])
 await press(act(), 600)
@@ -307,9 +308,27 @@ ok('or with the key that deletes', !all().includes('soon'), all())
 await clear()
 await esc()
 ok('and it shuts', !D())
+for (const n of ['HR', '2026']) __tags.colors[n] = 'oklch(0.705 0.190 52)'
 for (const n of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n']) __tags.colors['more tags ' + n] = 'oklch(0.615 0.190 215)'
 await back(700)
 if ($('.drawer.open')) await press($('.drawer'), 500)
+{
+  // Where the letters are drawn, not their box: from the middle of the glass.
+  const pen = document.createElement('canvas').getContext('2d'),
+    off = (e) => {
+      const look = getComputedStyle(e),
+        line = document.createElement('i')
+      pen.font = `${look.fontWeight} ${look.fontSize} ${look.fontFamily}`
+      const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = pen.measureText(e.textContent)
+      line.style.cssText = 'display:inline-block;width:0;height:0'
+      e.append(line)
+      const y = line.getBoundingClientRect().bottom - (up - down) / 2 - middle(e.closest('.sticker'))[1]
+      line.remove()
+      return y
+    },
+    seen = strips().filter((e) => /^(HR|2026|client)$/.test(e.querySelector('span').textContent)).flatMap((e) => [...e.querySelectorAll('span, small')].map((s) => [s.textContent, off(s)]))
+  ok('names and numbers are in the middle of the glass', seen.length === 6 && seen.every(([, y]) => Math.abs(y) < 1.1), seen)
+}
 ok('many stay on one line', $('.shelf .clip').offsetHeight === 60 && short() < strips().length && new Set(strips().filter((e) => !e.closest('[inert]')).map((e) => e.getBoundingClientRect().top)).size === 1, [short(), strips().length, $('.shelf .clip').offsetHeight])
 ok('and nothing of the others shows', strips().filter((e) => e.closest('[inert]')).every((e) => !e.checkVisibility({ opacityProperty: true })))
 {

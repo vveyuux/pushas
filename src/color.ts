@@ -1,11 +1,12 @@
 // Account colors are a hue and a tone from 1 (light) to 11 (deep). OKLCH keeps every hue equally bright.
 
-/** No orange: it only ever means "look at this". */
+/** Accounts have no orange: beside them it means "look at this". */
 export const hues = [264, 160, 350, 300, 215, 92, 125]
+export const tagHues = hues.toSpliced(5, 0, 52)
 export const TONES = 11
 
-// Yellow turns brown at the brightness that suits the others.
-const lightest = (hue: number) => (hue === 92 ? 0.95 : 0.84)
+// Yellow and orange turn brown at the brightness that suits the others.
+const lightest = (hue: number) => (hue === 92 ? 0.95 : hue === 52 ? 0.93 : 0.84)
 
 /** How far a knob is turned at this tone, in degrees from the top. */
 export const turned = (tone: number) => (tone - (TONES + 1) / 2) * 22.5
@@ -19,7 +20,7 @@ const near = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180) < 1
 export function read(color: string) {
   const saved = color.match(/^oklch\(([\d.]+) [\d.]+ ([\d.]+)\)$/)
   let [light, hue] = saved ? [+saved[1], +saved[2]] : fromHex(color)
-  hue = hues.find((h) => near(h, hue)) ?? Math.round(hue)
+  hue = tagHues.find((h) => near(h, hue)) ?? Math.round(hue)
   return { hue, tone: Math.min(TONES, Math.max(1, Math.round((lightest(hue) - light) / 0.045) + 1)) }
 }
 
@@ -40,5 +41,5 @@ function fromHex(hex: string) {
 export function fresh(colors: string[]) {
   const used = colors.map((color) => read(color).hue)
   const times = (hue: number) => used.filter((it) => it === hue).length
-  return paint([...hues].sort((a, b) => times(a) - times(b))[0], 6)
+  return paint([...tagHues].sort((a, b) => times(a) - times(b))[0], 6)
 }
