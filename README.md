@@ -374,7 +374,7 @@ PushAs only writes normal git settings, so git does the work itself.
 - **Finding what broke it** is `git bisect`, and **Where you were** is the reflog of git, which keeps lost commits for 30 days or more.
 - **`pushas`** in the terminal is a small file in a folder of your own, such as `~/.local/bin`. PushAs never changes the settings of your shell, and turned off, the file is gone.
 - **Connecting a folder** adds the remote and fetches it. Without commits of your own, the folder takes over its history and only gets the files it misses. With commits, both histories are merged, and where they have nothing in common, your version of a file stays.
-- **Networks that block SSH:** if port 22 is closed, PushAs uses port 443, which GitHub, GitLab and Bitbucket offer for this. That goes in the file of the account too.
+- **Networks that block SSH:** if port 22 is closed, PushAs uses port 443, which GitHub, GitLab and Bitbucket offer for this. That goes in the file of the account too, until the round button on its card finds port 22 open again.
 - **Finding things again** works by the time a `.git`, folder or key was made, which stays the same when you move or rename it. PushAs looks around the old place and in the folders of your other repos, never through your whole disk.
 - **New commits** show up because PushAs looks once a second if a branch file in your repos changed, only while its window is open. It reads the history again only for the repo that did.
 

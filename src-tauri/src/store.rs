@@ -115,7 +115,7 @@ pub struct Account {
     /// The public key when it was last there, to find the key again or see that it is another one now.
     #[serde(default)]
     pub seen: Option<String>,
-    /// Port 22 was closed the last time, so it goes through 443. See `sync::DOORS`.
+    /// Port 22 was closed while 443 was not, so it goes through that one until a check finds 22 open. See `sync::DOORS`.
     #[serde(default)]
     pub door: bool,
     /// Git signs every commit with its key. See `sign`.
@@ -715,11 +715,13 @@ impl Store {
         let account = self.account(id)?;
         let done = work(&account);
         let cut = matches!(&done, Err(e) if e.starts_with("[network]")) && sync::door(&account.host).is_some();
-        let other = Account { door: !account.door, ..account };
+        let other = Account { door: !account.door, ..account.clone() };
         let reply = if cut { sync::knock(&other).map(|(_, reply)| reply).ok() } else { None };
         match reply.filter(|reply| !sync::unreachable(reply)) {
             None => return done,
             Some(reply) if sync::strange(&reply) => return Err(sync::stranger(&other.host)),
+            // A network that was not up yet, as right after sleep, is up by now. Then port 22 was never closed.
+            _ if other.door && sync::knock(&account).is_ok_and(|(_, reply)| !sync::unreachable(&reply)) => return work(&account),
             _ => {}
         }
         self.set_door(&other)?;
@@ -1339,19 +1341,24 @@ impl Store {
         if !Path::new(&account.key).is_file() {
             return Err(format!("There's no key at {}.", account.key));
         }
+        // Port 22 first, also when it was closed the last time: it can be open again.
+        let before = std::mem::take(&mut account.door);
         let (mut open, mut reply) = sync::knock(&account)?;
-        let mut other = false;
         if sync::unreachable(&reply) && sync::door(&account.host).is_some() {
-            let through = Account { door: !account.door, ..account.clone() };
+            let through = Account { door: true, ..account.clone() };
             let again = sync::knock(&through)?;
             if !sync::unreachable(&again.1) {
-                (open, reply) = again;
-                other = !sync::strange(&reply);
+                // Or the network was only not up yet, see `online`.
+                let later = sync::knock(&account)?;
+                let closed = sync::unreachable(&later.1);
+                (open, reply) = if closed { again } else { later };
+                if closed && !sync::strange(&reply) {
+                    account = through;
+                }
             }
-            if other {
-                account = through;
-                self.set_door(&account)?;
-            }
+        }
+        if account.door != before && !sync::unreachable(&reply) && !sync::strange(&reply) {
+            self.set_door(&account)?;
         }
         let host = &account.host;
         let way = hosts::way(host);
@@ -1386,7 +1393,7 @@ impl Store {
             return Err(e);
         }
         match username {
-            Some(user) if other && account.door => Ok(format!("{host} knows this key as {user}. This network closes port 22, so PushAs goes through port 443.")),
+            Some(user) if account.door && !before => Ok(format!("{host} knows this key as {user}. This network closes port 22, so PushAs goes through port 443.")),
             Some(user) => Ok(format!("{host} knows this key as {user}.")),
             None if open && way.blind && !proof => Ok(format!("{host} answers, but it only looks at the key when you open a repo. Clone or fetch one to see if it knows yours.")),
             None if open => Ok(format!("{host} accepted the key but didn't say whose it is.")),
@@ -3761,6 +3768,42 @@ pub mod tests {
         assert!(f.store.check_account(&home).unwrap().ends_with("so PushAs goes through port 443."));
         let git_lab = f.store.save_account(Account { host: "git.acme.example".into(), ..account("lab") }).unwrap();
         assert!(f.store.check_account(&git_lab).unwrap_err().starts_with("[network]"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_network_that_was_not_up_yet_has_not_closed_a_port() {
+        let f = fixture("woke up");
+        let id = f.store.save_account(account("work")).unwrap();
+        f.store.assign(&[f.repo.clone()], Some(&id)).unwrap();
+        // The first one to knock comes too early, as when a Mac wakes for a moment and it is time to fetch.
+        let up = f.root.join("up");
+        let mark = up.to_str().unwrap().replace('\'', r"'\''");
+        host(&f, &format!("[ -e '{mark}' ] || {{ touch '{mark}'; echo 'ssh: connect to host github.com port 22: Operation timed out' >&2; return 255; }}"));
+        hosted(&f, "acme/api");
+        commit_file(&f.repo, "a", "1");
+        f.store.push(&f.repo, None).unwrap();
+        assert!(up.exists() && !f.store.account(&id).unwrap().door, "it tries port 22 again before it says so");
+
+        fs::remove_file(&up).unwrap();
+        assert!(f.store.check_account(&id).unwrap().ends_with("knows this key as ann."));
+        assert!(up.exists() && !f.store.account(&id).unwrap().door);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_check_goes_back_to_the_usual_port_once_it_is_open() {
+        let f = fixture("door opens");
+        let id = f.store.save_account(account("work")).unwrap();
+        hosted_door(&f);
+        f.store.check_account(&id).unwrap();
+        host(&f, "echo 'ssh: connect to host github.com: Network is unreachable' >&2; return 255");
+        assert!(f.store.check_account(&id).unwrap_err().starts_with("[network]"));
+        assert!(f.store.account(&id).unwrap().door, "without a network it learns nothing");
+        host(&f, "");
+        assert!(f.store.check_account(&id).unwrap().ends_with("knows this key as ann."));
+        let own = f.store.account(&id).unwrap();
+        assert!(!own.door && !fs::read_to_string(f.store.include_file(&id)).unwrap().contains(":443/"));
     }
 
     #[cfg(unix)]

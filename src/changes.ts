@@ -7,6 +7,15 @@ export type Version = { version: string; day: string; brief?: Line; new?: Line[]
 /** What changed, newest first. The first one is the version of the app, `pnpm test` checks that. */
 export const changes: Version[] = [
   {
+    version: '0.8.4',
+    day: '2026-12-31',
+    brief: { en: 'An account stays on its usual port when the network is only late, as right after sleep.', th: 'Account ไม่ย้าย port เองแล้ว เวลาที่เน็ตแค่มาช้า เช่น ตอนเครื่องเพิ่งตื่น' },
+    fixed: [
+      { en: 'When a computer woke up and its network was not there yet, PushAs took it for a network that blocks SSH, and moved the account to port 443. Now it tries the usual port once more before it decides.', th: 'ตอนเครื่องเพิ่งตื่นแล้วเน็ตยังไม่มา PushAs เข้าใจผิดว่าเน็ตปิด SSH แล้วย้าย account ไป port 443 ตอนนี้จะลอง port ปกติอีกครั้งก่อนตัดสินใจ' },
+      { en: 'An account that went through port 443 stayed there. The round button on its card now tries the usual port first, and goes back to it when it answers.', th: 'Account ที่ย้ายไป port 443 แล้วค้างอยู่อย่างนั้น ตอนนี้กดปุ่มกลมบนการ์ด แอปจะลอง port ปกติก่อน ถ้าติดก็กลับไปใช้เลย' },
+    ],
+  },
+  {
     version: '0.8.3',
     day: '2026-12-31',
     brief: { en: 'Sort your repos, or drag them into your own order. And tags can be orange.', th: 'เรียง repo ได้หลายแบบ หรือลากเรียงเองก็ได้ และ tag มีสีส้มแล้ว' },

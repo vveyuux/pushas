@@ -203,7 +203,7 @@ export const th = {
   'Trust this folder': 'เชื่อใจ folder นี้',
   'Only do this when you know who made {path}. Programs in a repo can run when git works there.': 'ทำเฉพาะเมื่อรู้ว่าใครสร้าง {path} เพราะโปรแกรมใน repo อาจถูกรันตอน git ทำงานในนั้น',
   'Git works in {name} now.': 'ใช้ git ใน {name} ได้แล้ว',
-  'A network closed port 22, so this account goes through port 443.': 'มีเครือข่ายที่ปิด port 22 account นี้เลยใช้ port 443 แทน',
+  'Port 22 did not answer, so this account goes through port 443. The round button tries port 22 again.': 'port 22 ไม่ตอบ account นี้เลยใช้ port 443 แทน กดปุ่มกลมเพื่อลอง port 22 อีกครั้ง',
 
   // Starting git, and the first push
   'Choose a folder inside': 'เลือก folder ข้างใน',

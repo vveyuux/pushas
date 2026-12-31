@@ -134,7 +134,7 @@
           <button class="button main" onclick={oncopy}>{t('Copy public key')}</button>
           <button class="button" onclick={() => onopen()}>{t('Open {host}', { host: account.host })}</button>
         {/if}
-        {#if account.door && !lost}<p>{t('A network closed port 22, so this account goes through port 443.')}</p>{/if}
+        {#if account.door && !lost}<p>{t('Port 22 did not answer, so this account goes through port 443. The round button tries port 22 again.')}</p>{/if}
         <button class="button" onclick={onedit}>{t('Edit')}</button>
         <button class="button" onclick={onsign}>{t('Signature')}</button>
         <button class="button danger" onclick={ondelete}>{t('Delete')}</button>
