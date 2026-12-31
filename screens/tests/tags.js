@@ -124,6 +124,8 @@ const point = (e, kind, [x, y]) => e.dispatchEvent(new PointerEvent(kind, { bubb
     await there // a busy computer takes longer
     await z(40)
     ok('one is in the hand', $$('.carried').length === 1 && $('.carried .sticker').getBoundingClientRect().width > 10)
+    const [copy, real] = [$('.carried .sticker'), e.matches('.sticker') ? e : e.querySelector('.sticker')]
+    ok('it lies right on the real one', !copy.offsetLeft && !copy.offsetTop && (!real?.isConnected || (copy.offsetHeight === real.offsetHeight && Math.abs(copy.offsetWidth - real.offsetWidth) < 2)), [copy.offsetLeft, copy.offsetTop, copy.offsetWidth, copy.offsetHeight, real?.offsetWidth, real?.offsetHeight])
     if (ms) point(document.body, 'pointerup', to), await z(ms)
     return seen
   },

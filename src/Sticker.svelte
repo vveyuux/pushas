@@ -44,20 +44,26 @@
     gap: 8px;
     align-items: center;
     min-width: 0;
-    max-width: 200px;
-    height: 32px;
+    max-width: 202px;
+    height: 34px;
+    margin: -1px; /* the line around it takes no room */
     padding: 0 14px;
-    border: 0;
-    border-radius: 10px;
-    background: linear-gradient(#55555d, #222226);
-    /* No blur here or on the glass. There are dozens of these, and each blur is drawn again in every frame while they move. */
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 0 0 1px rgb(0 0 0 / 0.55), 0 2px 0 color-mix(in srgb, var(--dusk) 60%, transparent), 0 3px 0 color-mix(in srgb, var(--dusk) 40%, transparent), 0 4px 0 -1px color-mix(in srgb, var(--dusk) 30%, transparent);
+    border: 1px solid rgb(0 0 0 / 0.55);
+    border-radius: 11px;
+    background: linear-gradient(rgb(255 255 255 / 0.28) 1px, transparent 1px) padding-box, linear-gradient(#55555d, #222226) padding-box;
+    /* There are dozens of these and a shadow takes long to draw, also without a blur. So only the edge below is one. */
+    box-shadow: 0 3px 0 -1px var(--dusk);
     color: color-mix(in oklab, var(--color) 38%, #fff);
     font-size: 13.5px;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
     transition: color 160ms ease, transform 160ms var(--ease-out);
+  }
+
+  /* The copy in your hand lies right on it, line and all. */
+  :global(.carried) > .sticker {
+    margin: 0;
   }
 
   /* The glass, and over it the same glass with the light on. */
@@ -71,13 +77,13 @@
   }
 
   .sticker::before {
+    outline: 1px solid rgb(0 0 0 / 0.7); /* not a border: each of these would be cut to its curve one by one */
     background:
       repeating-linear-gradient(90deg, rgb(255 255 255 / 0.055) 0 1px, transparent 1px 3px),
       linear-gradient(rgb(0 0 0 / 0.42), transparent 4px),
       linear-gradient(rgb(255 255 255 / 0.2), transparent 42%),
       radial-gradient(70% 90% at 50% 100%, color-mix(in oklab, var(--color) 70%, #000), transparent),
       color-mix(in oklab, var(--color) 38%, #0b0b0d);
-    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.7);
   }
 
   /* A bulb is on at once and goes out slowly. */
@@ -128,7 +134,8 @@
 
   /* A socket with a glow in it, that waits for the bulb. */
   .hollow {
-    background: color-mix(in srgb, var(--color) 20%, rgb(0 0 0 / 0.3));
+    border-color: transparent;
+    background: color-mix(in srgb, var(--color) 20%, rgb(0 0 0 / 0.3)) padding-box;
     box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color) 75%, transparent), 0 0 9px color-mix(in srgb, var(--color) 50%, transparent);
   }
 
@@ -142,11 +149,12 @@
   }
 
   .small {
-    max-width: 136px;
-    height: 22px;
+    max-width: 138px;
+    height: 24px;
     padding: 0 9px;
-    border-radius: 7px;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 0 0 1px rgb(0 0 0 / 0.5), 0 2px 0 color-mix(in srgb, var(--dusk) 60%, transparent);
+    border-color: rgb(0 0 0 / 0.5);
+    border-radius: 8px;
+    box-shadow: 0 2px 0 -1px color-mix(in srgb, var(--dusk) 60%, transparent);
     font-size: 11.5px;
   }
 

@@ -218,6 +218,7 @@
     max-width: 100%;
     height: 32px;
     margin-right: 9px;
+    will-change: transform; /* each a layer of its own, or the light of one that goes on or off draws all of them again */
     transition: opacity 160ms ease;
   }
 
