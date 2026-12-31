@@ -275,6 +275,8 @@ Give a folder an account, and every repo in it uses that account, also the ones 
 
 ### Make it yours
 
+PushAs looks like a piece of hi-fi gear: real keys, glass lamps and dot-matrix displays, with the calm and motion of a modern app. We call it [Hi-Fi Skeuomorphism](DESIGN.md).
+
 Your repos as rows, as cards, or grouped by owner, sorted by name, last commit or tag, or dragged into your own order. Light or dark, six backgrounds, an app color that changes with each song, nine app icons, three sound styles, a record player with six lo-fi records, English or Thai. The layouts and the order are above the list, and the rest is in **Settings**, the last button in the dock.
 
 <div align="center">
@@ -386,6 +388,8 @@ pnpm tauri dev
 ```
 
 Before a pull request, run `pnpm check`, `pnpm test` and `cargo test` in `src-tauri`. On a Mac, `pnpm screens` opens every window in three sizes and both languages, with a mock in the place of Rust, and checks what is in it. `pnpm screens tidy` runs only one of them.
+
+How things look, move and sound, and why, is in [DESIGN.md](DESIGN.md).
 
 ## Credits
 
